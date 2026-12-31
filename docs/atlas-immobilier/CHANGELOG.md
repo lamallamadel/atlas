@@ -1,3 +1,13 @@
+# Changelog — agents-ia-sf33-lot-1-ecran-2026-12-31
+
+- Nouvel écran « Agents IA » (`/pro/agents-ia`, menu Administration, palette de commandes) pour l'administrateur et le manager d'une agence : une carte par agent IA (assistant du portail, suivi des leads, estimation du bien, diffusion des annonces) avec son état, ce qu'il fait et ne fait jamais, ce qu'il attend et le lien pour le lever, plus la consommation du mois (requêtes d'IA, messages) et une carte Atlas IA.
+- Cinq états : Allumé, Allumé sans IA, Éteint, En attente, Bloqué. L'administrateur allume et éteint ; éteindre demande une confirmation qui dit ce qui s'arrête. Le manager lit. L'agent et le comptable sont refusés. L'équipe Atlas ne lit qu'en accès support et n'allume jamais à la place de l'agence.
+- Allumer un agent IA auquel il manque un prérequis que l'agence peut lever (WhatsApp, modèles approuvés) garde la décision : la carte passe En attente et l'agent IA démarre seul ensuite. Hors forfait, l'allumage est refusé (409 `AGENT_BLOCKED`) sans rien écrire. Proposition appliquée, à confirmer (D-AGT-09) : suivi des leads et estimation à partir du niveau Agence.
+- Assistant du portail : sur le domaine d'une agence, la fenêtre n'apparaît plus que si l'administrateur de cette agence a allumé l'agent IA. Avant, la propriété du serveur l'ouvrait à toutes les agences ; elle reste le coupe-circuit général. Agence suspendue ou en lecture seule : l'assistant quitte son domaine.
+- Serveur : quatre clés de module `module.agent.portal`, `module.agent.follow_up`, `module.agent.valuation`, `module.agent.syndication`, coupées par défaut ; `GET /api/v1/agents` et `PUT /api/v1/agents/{key}` ; réglages dans la section `agents` de `organization_settings.settings` ; un événement d'audit par allumage et extinction. Aucune migration.
+- Déploiement : un serveur qui définit `ATLAS_FEATURES_OFF_BY_DEFAULT` doit y ajouter les quatre clés avant la mise en production, car la variable remplace la liste par défaut.
+- Pas encore là : le panneau de réglages, l'essai et l'historique de chaque agent IA (suite du lot 1) ; les trois chiffres sur 7 jours et le « à traiter » de chaque carte, affichés « — » jusqu'au lot de leur agent IA.
+
 # Changelog — dossiers-par-type-lot-6-pieces-2026-12-31
 
 - Pièces attendues par type de dossier. Achat : pièce d'identité, accord de principe de la banque, justificatif d'apport. Location : pièce d'identité, contrat de travail, trois derniers bulletins de paie, attestation de salaire. Mandat : titre foncier, plan cadastral (vente), attestation du syndic, pièce d'identité du propriétaire, mandat signé. Un prospect et une demande de démo n'en ont pas.
@@ -10,6 +20,7 @@
 - Corrigé au passage : la barre de progression du design system ne changeait pas de teinte quand son état changeait, et n'avait pas de page Storybook ; la zone de dépôt et la liste des documents avaient un fond blanc en thème sombre.
 - Aide : la page « Dossiers » décrit les pièces attendues, en français et en arabe.
 - SF-03 : EX-CRM-058 à 063 faites, R-CRM-14 à 16 tenues, CA-CRM-22 à 26. Parcours 50. Restent ouverts : la durée de conservation des justificatifs (Q6) et le dépôt par le client (Q7).
+
 # Changelog — agents-ia-sf33-lot-0-passage-de-main-2026-12-31
 
 - Assistant du portail : le texte que l'agent lit dans le dossier après un passage de main est écrit par le serveur. Une phrase de résumé avec le titre de l'annonce, les critères de la recherche, puis les échanges sur l'annonce transmise.

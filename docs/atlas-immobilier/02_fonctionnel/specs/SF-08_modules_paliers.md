@@ -107,7 +107,7 @@ Le catalogue réel est l'énumération `entitlement/Feature` (24 clés). Les cl�
 
 | À partir de | Modules |
 |---|---|
-| Agence | `module.visit_booking`, `module.closing`, `module.win_loss`, `module.next_actions`, `module.conversion_score`, `addon.public_api`, `addon.mcp` |
+| Agence | `module.visit_booking`, `module.closing`, `module.win_loss`, `module.next_actions`, `module.conversion_score`, `addon.public_api`, `addon.mcp`, `module.agent.follow_up`, `module.agent.valuation` (SF-33, proposition de D-AGT-09 à confirmer ; hors niveau, la carte de l'agent IA est Bloquée et l'allumage répond 409 `AGENT_BLOCKED`) |
 | Premium | `module.journey`, `module.neuf` |
 | Réseau | `module.meeting` |
 
@@ -158,6 +158,7 @@ Le backend envoie au cerveau l'en-tête `X-LLM-Tier` : `FAST` (modèle par défa
 | Assistants IA (SF-10) | Visibles |
 | Coop habitat (SF-11), `module.coop_habitat` | Masqué, coupé par défaut |
 | API publique (SF-12), `addon.public_api` | Masquée, coupée par défaut |
+| Agents IA (SF-33), `module.agent.portal`, `module.agent.follow_up`, `module.agent.valuation`, `module.agent.syndication` | Masqués, coupés par défaut ; ouverts, chaque agent IA reste éteint tant que l'administrateur de l'agence ne l'allume pas |
 | Application mobile | Masquée : workflows de build lancés à la main seulement |
 
 L'ancien découpage en plans (`plan.free`, `plan.pro_starter`, `plan.pro_growth`, `plan.promoteur`, `plan.enterprise`) et la table `org_feature` avec limites n'ont jamais été construits ; ils sont retirés de cette spec.
@@ -172,7 +173,7 @@ L'ancien découpage en plans (`plan.free`, `plan.pro_starter`, `plan.pro_growth`
 - **Catalogue :** `entitlement/Feature`, qui reprend les clés ci-dessus plus `addon.esign` (signature électronique) et `addon.public_api` (API publique : lecture des dossiers par clé d'API et webhooks sortants, ajouté le 2026-12-14).
 - **Stockage :** table `feature_flag` (`org_id`, `feature_key`, `enabled`), sans nouvelle migration.
   - Sans ligne, un module est **actif**, sauf ceux que liste `atlas.features.off-by-default` (variable `ATLAS_FEATURES_OFF_BY_DEFAULT`).
-  - **Coupés par défaut au lancement (décision du 2026-12-14) :** `module.coop_habitat` et `addon.public_api`. Le super-admin les active agence par agence. Marque blanche et IA restent actives.
+  - **Coupés par défaut au lancement (décision du 2026-12-14) :** `module.coop_habitat` et `addon.public_api`. Depuis le 2026-12-31, les quatre clés `module.agent.*` de SF-33 le sont aussi ; un serveur qui définit la variable doit les y ajouter, car elle remplace la liste. Le super-admin les active agence par agence. Marque blanche et IA restent actives.
   - Les tests d'intégration tournent avec la liste vide (tous les modules actifs) ; `EntitlementDefaultsTest` garde l'état par défaut de la production.
   - Le socle `core.*` est toujours actif et ne peut pas être désactivé.
 - **Contrôle :** `EntitlementService.require(feature)`, appelé par `@RequiresFeature` sur un contrôleur ou une méthode.
