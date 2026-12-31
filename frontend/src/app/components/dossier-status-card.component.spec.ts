@@ -239,4 +239,28 @@ describe('DossierStatusCardComponent', () => {
     httpMock.expectOne('/api/v1/dossiers/7/transitions').flush(BUYER);
     expect(fixture.componentInstance.sale()?.statusCode).toBe('CRM_CLOSED_WON');
   });
+
+  it('EX-CRM-052 : avec deux clôtures perdues, la raison demandée est celle de la colonne où la carte est déposée', () => {
+    const reasons = [{ code: 'PRICE_TOO_HIGH', label: 'Prix trop élevé' }];
+    const two = {
+      ...BUYER,
+      transitions: [
+        { statusCode: 'CRM_CLOSED_LOST', label: 'Perdu', stage: 'LOST', requires: [], reasons },
+        { statusCode: 'CRM_DISQUALIFIED', label: 'Disqualifié', stage: 'LOST', requires: [], reasons },
+      ],
+    };
+    const open = (code: string | null) => {
+      const fixture = TestBed.createComponent(DossierStatusCardComponent);
+      fixture.componentRef.setInput('dossier', { ...DOSSIER, statusCode: 'CRM_VISIT_PLANNED' });
+      fixture.componentRef.setInput('open', 'LOST');
+      fixture.componentRef.setInput('openCode', code);
+      fixture.detectChanges();
+      httpMock.expectOne('/api/v1/dossiers/7/transitions').flush(two);
+      return fixture.componentInstance.pending()?.statusCode;
+    };
+    expect(open('CRM_DISQUALIFIED')).toBe('CRM_DISQUALIFIED');
+    // Sans étape précisée, ou avec une étape que le dossier ne peut pas atteindre : la première clôture.
+    expect(open(null)).toBe('CRM_CLOSED_LOST');
+    expect(open('CRM_ARCHIVED')).toBe('CRM_CLOSED_LOST');
+  });
 });

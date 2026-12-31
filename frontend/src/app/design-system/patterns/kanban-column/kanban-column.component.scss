@@ -226,7 +226,8 @@
     padding: 2px 7px;
     border-radius: var(--ds-radius-pill);
     background: var(--ds-marine-hl);
-    color: var(--ds-marine);
+    /* marine-light : 8:1 en clair, 6:1 en sombre sur marine-hl ; marine n'y faisait que 4,3:1 en sombre. */
+    color: var(--ds-marine-light);
     letter-spacing: 0.2px;
   }
 

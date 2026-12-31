@@ -37,6 +37,14 @@ export function transitionErrorMessage(err: unknown): string {
 }
 
 /**
+ * Le passage demande une raison avant d'être envoyé. Une clôture perdue la demande toujours quand
+ * l'agence en propose (gagnés et perdus). Même règle sur la fiche et dans le tableau (EX-CRM-052).
+ */
+export function moveNeedsReason(t: DossierTransitionOption): boolean {
+  return (t.requires.includes('lossReason') || t.requires.includes('wonReason') || t.stage === 'LOST') && t.reasons.length > 0;
+}
+
+/**
  * Statut du dossier et étapes suivantes (ADR 0004) : les actions viennent du workflow du type de
  * dossier, telles que le serveur les autorise. Une perte demande sa raison avant d'être envoyée.
  */
@@ -192,6 +200,8 @@ export class DossierStatusCardComponent {
   readonly label = input<string | null>(null);
   /** Issue demandée depuis le tableau : son formulaire s'ouvre avec la page. */
   readonly open = input<'WON' | 'LOST' | null>(null);
+  /** Étape exacte visée par le dépôt dans le tableau, quand le workflow a plusieurs clôtures. */
+  readonly openCode = input<string | null>(null);
   /** Rendez-vous à venir du dossier : « Perdu » les annule. */
   readonly upcoming = input(0);
   /** Émis avec le dossier à jour après un changement de statut. */
@@ -301,7 +311,8 @@ export class DossierStatusCardComponent {
   private opened = false;
 
   private openRequested(s: DossierTransitions): void {
-    const move = this.open() && !this.opened ? s.transitions.find(t => t.stage === this.open()) : undefined;
+    const closings = this.open() && !this.opened ? s.transitions.filter(t => t.stage === this.open()) : [];
+    const move = closings.find(t => t.statusCode === this.openCode()) ?? closings[0];
     if (!move) return;
     this.opened = true;
     if (move.stage === 'WON' || this.needsReason(move)) this.choose(move);
@@ -324,8 +335,7 @@ export class DossierStatusCardComponent {
   }
 
   needsReason(t: DossierTransitionOption): boolean {
-    // Une clôture perdue demande toujours sa raison quand l'agence en propose (gagnés et perdus).
-    return (t.requires.includes('lossReason') || t.requires.includes('wonReason') || t.stage === 'LOST') && t.reasons.length > 0;
+    return moveNeedsReason(t);
   }
 
   private send(t: DossierTransitionOption, extra: { lossReason?: string; wonReason?: string }): void {

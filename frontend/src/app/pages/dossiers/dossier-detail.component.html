@@ -25,7 +25,7 @@
       }
     </div>
     @if (dossier) {
-      <app-dossier-status-card [dossier]="dossier" [label]="statusLabel" [open]="closing" [upcoming]="upcomingAppointments.length" (changed)="onStatusChanged($event)"></app-dossier-status-card>
+      <app-dossier-status-card [dossier]="dossier" [label]="statusLabel" [open]="closing" [openCode]="closingCode" [upcoming]="upcomingAppointments.length" (changed)="onStatusChanged($event)"></app-dossier-status-card>
     }
   </div>
 

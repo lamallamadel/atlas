@@ -666,7 +666,52 @@ describe('DossiersComponent', () => {
       expect(lastList()).toEqual(expect.objectContaining({ caseType: undefined }));
     });
 
-    it('le tableau garde ses six colonnes, pour les seuls dossiers du type choisi', () => {
+    it('EX-CRM-052 : avec un type, le tableau charge une colonne par étape du type, dans l’ordre du serveur', () => {
+      fixture.detectChanges();
+      component.setType(SALE);
+      (dossierApiService.list as any).mockClear();
+      component.showKanban();
+      const calls = (dossierApiService.list as any).mock.calls.map((c: any[]) => c[0]);
+      expect(calls.map((c: any) => c.statusCode)).toEqual(sale.stages.map(s => s.statusCode));
+      expect(calls.every((c: any) => c.caseType === SALE && c.status === undefined && c.size === 25)).toBe(true);
+      expect(component.boardStages.map(s => s.label)).toEqual(['Mandat signé', 'Offre déposée', 'En commercialisation', 'Négociation', 'Perdu']);
+      expect(Object.keys(component.boardTotals)).toEqual(sale.stages.map(s => s.statusCode));
+      expect(component.boardHint).toContain('Étapes du type Mandat de vente');
+    });
+
+    it('EX-CRM-052 : sans type, le tableau garde ses six colonnes communes', () => {
+      fixture.detectChanges();
+      (dossierApiService.list as any).mockClear();
+      component.showKanban();
+      const calls = (dossierApiService.list as any).mock.calls.map((c: any[]) => c[0]);
+      expect(calls.map((c: any) => c.status)).toEqual(['NEW', 'QUALIFYING', 'QUALIFIED', 'APPOINTMENT', 'WON', 'LOST']);
+      expect(calls.every((c: any) => c.caseType === undefined && c.statusCode === undefined)).toBe(true);
+      expect(component.boardStages).toEqual([]);
+      expect(component.boardHint).toContain('Colonnes communes');
+    });
+
+    it('EX-CRM-052 : changer de type dans le tableau remplace ses colonnes ; « Tous les types » rend les six', () => {
+      fixture.detectChanges();
+      component.showKanban();
+      component.setType(SALE);
+      expect(component.boardStages).toHaveLength(5);
+      (dossierApiService.list as any).mockClear();
+      component.setType('');
+      expect(component.boardStages).toEqual([]);
+      expect((dossierApiService.list as any).mock.calls.map((c: any[]) => c[0].status)).toHaveLength(6);
+    });
+
+    it('EX-CRM-052 : « Voir plus » d’une colonne du type lit la page suivante de cette étape', () => {
+      fixture.detectChanges();
+      component.setType(SALE);
+      component.showKanban();
+      component.loadMoreOf('CRM_NEGOTIATION');
+      expect(lastList()).toEqual(expect.objectContaining({ caseType: SALE, statusCode: 'CRM_NEGOTIATION', page: 1 }));
+      expect(lastList().status).toBeUndefined();
+    });
+
+    it('EX-CRM-052 : sans réponse des compteurs, le tableau du type garde les six colonnes communes', () => {
+      (dossierApiService.facets as any).mockReturnValue(throwError(() => new Error('500')));
       fixture.detectChanges();
       component.setType(SALE);
       (dossierApiService.list as any).mockClear();
@@ -674,6 +719,16 @@ describe('DossiersComponent', () => {
       const calls = (dossierApiService.list as any).mock.calls.map((c: any[]) => c[0]);
       expect(calls).toHaveLength(6);
       expect(calls.every((c: any) => c.caseType === SALE && c.statusCode === undefined)).toBe(true);
+      expect(component.boardFailed).toBe(false);
+    });
+
+    it('EX-CRM-052 : une carte déposée sur une clôture ouvre le dossier avec l’étape visée', () => {
+      fixture.detectChanges();
+      navigate.mockClear();
+      component.closeFromBoard({ dossier: { id: 12 } as any, stage: 'LOST', statusCode: 'CRM_CLOSED_LOST' });
+      expect(navigate).toHaveBeenCalledWith(['/pro/dossiers', 12], { queryParams: { conclure: 'perdu', vers: 'CRM_CLOSED_LOST' } });
+      component.closeFromBoard({ dossier: { id: 12 } as any, stage: 'WON', statusCode: 'CRM_CLOSED_WON' });
+      expect(navigate).toHaveBeenLastCalledWith(['/pro/dossiers', 12], { queryParams: { conclure: 'gagne', vers: 'CRM_CLOSED_WON' } });
     });
 
     it('sans réponse des compteurs, la liste s’affiche et le filtre garde les états communs', () => {

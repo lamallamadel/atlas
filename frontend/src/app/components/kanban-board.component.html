@@ -1,5 +1,6 @@
 @if (!loading()) {
-  <div class="kanban-board" data-tour="kanban" tabindex="0" role="region" aria-label="Tableau des dossiers">
+  <!-- cdkScrollable : une carte tenue près d'un bord fait défiler le tableau jusqu'aux étapes hors de vue. -->
+  <div class="kanban-board" cdkScrollable data-tour="kanban" tabindex="0" role="region" aria-label="Tableau des dossiers">
     <div class="kanban-columns">
       @for (col of dsKanbanColumns; track trackByColumnId($index, col)) {
         <ds-kanban-column
@@ -7,7 +8,7 @@
           [connectedTo]="kanbanConnectedLists"
           [loading]="false"
           [loadingMore]="loadingMore() === col.id"
-          (loadMore)="loadMore.emit($any(col.id))"
+          (loadMore)="loadMore.emit(col.id)"
           (cardClick)="onKanbanCardClick($event)"
           (cardDropped)="onKanbanCardDropped($event)" />
       }

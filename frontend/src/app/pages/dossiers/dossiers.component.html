@@ -209,14 +209,16 @@
           <ds-button variant="ghost" size="sm" (dsClick)="loadBoard()">Réessayer</ds-button>
         </div>
       } @else {
+        <p class="pro-muted">{{ boardHint }}</p>
         <app-kanban-board
           [dossiers]="board"
+          [stages]="boardStages"
           [totals]="boardTotals"
           [loading]="boardLoading"
           [loadingMore]="boardMore"
           (loadMore)="loadMoreOf($event)"
           (dossierUpdated)="loadBoard()"
-          (closeRequested)="closeFromBoard($event.dossier, $event.status)"
+          (closeRequested)="closeFromBoard($event)"
           (dossierClick)="goToDossier($event.id)">
         </app-kanban-board>
       }

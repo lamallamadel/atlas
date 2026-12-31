@@ -1,3 +1,12 @@
+# Changelog — dossiers-par-type-lot-4-2026-12-31
+
+- Tableau des dossiers : avec un type choisi, une colonne par étape de ce type, dans l'ordre du workflow de l'agence et avec ses libellés (dix colonnes pour un mandat de vente). Sans type, les six colonnes communes restent. Une ligne au-dessus du tableau dit ce que sont les colonnes.
+- Déposer une carte suit les règles de la fiche, lues sur le serveur au moment du dépôt : un passage non permis est refusé, la carte revient et le message dit les étapes possibles ; « Gagné » et une perte avec raison ouvrent le dossier pour conclure ; un passage soumis à accord laisse la carte en place et part chez le manager. La liste de passages écrite dans l'écran est retirée.
+- Une carte tenue près d'un bord fait défiler le tableau jusqu'aux étapes hors de vue, quelle que soit la colonne survolée, quatre fois plus vite qu'avant.
+- Design system (`ds-kanban-column`) : la poignée d'une carte n'a plus de nom sans rôle (défaut d'accessibilité), l'étiquette d'une carte est lisible en thème sombre.
+- Aucun changement côté serveur, aucune migration.
+- SF-03 : EX-CRM-052 faite. Parcours 49, 46 et 13. Corrigé dans la spec : l'état de EX-CRM-051 (lot 3) était rangé dans la ligne du lot.
+
 # Changelog — dossiers-par-type-lot-3-2026-12-31
 
 - Liste des dossiers : chaque ligne dit la recherche d'un acquéreur ou d'un locataire, ou le bien confié par un vendeur ou un bailleur, le montant qui compte pour ce type (budget maximum, loyer maximum, prix affiché, loyer demandé) et la prochaine action, « En retard » quand son échéance est passée. L'étape affichée est l'étape exacte, dans les mots de l'agence.
