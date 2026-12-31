@@ -107,6 +107,49 @@ class DossierCaseTypeChangeBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void un_acquereur_inscrit_devient_locataire_quand_le_dossier_devient_une_location()
+            throws Exception {
+        long id = create(ORG, admin, "CRM_LEAD", "0612000011");
+        move(id, "CRM_QUALIFYING");
+        move(id, "CRM_QUALIFIED");
+        party(id, "BUYER", "Salim", "Bennani", "0612000012");
+        party(id, "NOTARY", "Maître", "Alaoui", "0612000013");
+
+        specify(admin, id, "CRM_LEAD_RENT").andExpect(status().isOk());
+
+        // Le rôle en cours est celui d'un locataire ; l'ancien reste, daté et clos.
+        assertThat(roles(id, true)).containsExactlyInAnyOrder("TENANT", "NOTARY");
+        assertThat(roles(id, false)).containsExactly("BUYER");
+        // La personne compte donc parmi les titulaires de la location.
+        JsonNode people =
+                json(
+                        call(
+                                        ORG,
+                                        get("/api/v1/parties-prenantes")
+                                                .param("dossierId", "" + id),
+                                        admin)
+                                .andExpect(status().isOk()));
+        assertThat(people.findValuesAsText("role")).contains("TENANT").doesNotContain("BUYER");
+
+        // Rejouer ne clôt pas un second rôle.
+        specify(admin, id, "CRM_LEAD_RENT").andExpect(status().isOk());
+        assertThat(roles(id, true)).containsExactlyInAnyOrder("TENANT", "NOTARY");
+        assertThat(roles(id, false)).containsExactly("BUYER");
+    }
+
+    @Test
+    void un_locataire_inscrit_le_reste_quand_le_dossier_devient_un_achat() throws Exception {
+        // Un achat peut porter le locataire en place : rien n'est corrigé dans ce sens.
+        long id = create(ORG, admin, "CRM_LEAD", "0612000014");
+        party(id, "TENANT", "Hind", "Tazi", "0612000015");
+
+        specify(admin, id, "CRM_LEAD_BUY").andExpect(status().isOk());
+
+        assertThat(roles(id, true)).containsExactly("TENANT");
+        assertThat(roles(id, false)).isEmpty();
+    }
+
+    @Test
     void une_demande_rejouee_n_ecrit_pas_deux_lignes_dans_l_historique() throws Exception {
         long id = create(ORG, admin, "CRM_LEAD", "0612000003");
         specify(admin, id, "CRM_LEAD_RENT").andExpect(status().isOk());
@@ -277,6 +320,43 @@ class DossierCaseTypeChangeBackendE2ETest extends BaseBackendE2ETest {
                         admin)
                 .andExpect(status().isOk());
         fresh();
+    }
+
+    private void party(long id, String role, String firstName, String lastName, String phone)
+            throws Exception {
+        call(
+                        ORG,
+                        json(
+                                post("/api/v1/parties-prenantes"),
+                                Map.of(
+                                        "dossierId",
+                                        id,
+                                        "role",
+                                        role,
+                                        "firstName",
+                                        firstName,
+                                        "lastName",
+                                        lastName,
+                                        "phone",
+                                        phone)),
+                        admin)
+                .andExpect(status().isCreated());
+    }
+
+    /** Rôles du dossier : en cours, ou clos (gardés dans la table, que l'entité ne lit plus). */
+    @SuppressWarnings("unchecked")
+    private List<String> roles(long id, boolean current) {
+        fresh();
+        return em
+                .createNativeQuery(
+                        "SELECT role FROM partie_prenante WHERE dossier_id = :id AND ended_at IS "
+                                + (current ? "NULL" : "NOT NULL")
+                                + " ORDER BY id")
+                .setParameter("id", id)
+                .getResultList()
+                .stream()
+                .map(String::valueOf)
+                .toList();
     }
 
     private ResultActions deal(long id) throws Exception {

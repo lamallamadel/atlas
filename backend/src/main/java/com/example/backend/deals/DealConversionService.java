@@ -299,10 +299,23 @@ public class DealConversionService {
 
     /**
      * Type du dossier précisé (SF-03 EX-CRM-057) : l'affaire déjà ouverte prend la nature du
-     * nouveau type, donc le compte ouvert à la conclusion (EX-CRM-022). Rejouable.
+     * nouveau type, donc le compte ouvert à la conclusion (EX-CRM-022). Les personnes inscrites
+     * comme acquéreurs d'un dossier devenu une location en deviennent les locataires ; l'ancien
+     * rôle reste dans l'historique. L'inverse n'est pas fait : un achat peut porter le locataire en
+     * place. Rejouable.
      */
     @Transactional
     public void caseTypeChanged(Dossier dossier) {
+        if (kind(dossier) == OpportunityEntity.Kind.RENTAL) {
+            for (PartiePrenanteEntity party : parties.findByDossierId(dossier.getId())) {
+                if (party.getRole() == PartiePrenanteRole.BUYER) {
+                    party.setRole(PartiePrenanteRole.TENANT);
+                    roleChanged(party, PartiePrenanteRole.BUYER);
+                    party.setUpdatedAt(LocalDateTime.now());
+                    parties.save(party);
+                }
+            }
+        }
         if (dossier.getOpportunityId() == null) {
             return;
         }
