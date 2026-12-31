@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { PortalAssistantComponent } from './portal-assistant.component';
 import { Listing } from '../../../services/portail.service';
 import { PortalAssistantConfig } from '../../../services/portal-assistant.service';
-import { factAnswer, transcriptOf } from './assistant-answers';
+import { factAnswer, stepsOf } from './assistant-answers';
 import { budgetOf, cityOf, roomsOf, topicsOf, transactionOf } from './assistant-understanding';
 
 const LISTING: Listing = {
@@ -202,13 +202,88 @@ describe('PortalAssistantComponent', () => {
     expect(req.request.body).toEqual(expect.objectContaining({
       annonceId: 42, name: 'Karim E.', phone: '+212622334455', email: null, consent: true, language: 'fr', criteria: null,
     }));
-    expect(req.request.body.transcript).toEqual(expect.arrayContaining([
-      { from: 'VISITOR', text: 'Le prix' },
-      { from: 'ASSISTANT', text: 'Prix affiché sur la fiche : 1.45 M MAD.' },
-    ]));
+    // Le sujet de la question part, jamais la phrase de l'assistant : le serveur la réécrit.
+    expect(req.request.body.steps).toEqual([{ kind: 'QUESTION', annonceId: 42, topic: 'PRICE', typed: false }]);
+    expect(req.request.body.transcript).toBeUndefined();
+    expect(JSON.stringify(req.request.body)).not.toContain('Prix affiché');
     req.flush({ status: 'RECEIVED', agency: 'Agence Océan' }, { status: 201, statusText: 'Created' });
     fixture.detectChanges();
     expect(text(el)).toContain('C’est transmis à Agence Océan');
+  });
+
+  /** Remplit le formulaire de contact déjà ouvert et renvoie le corps du passage de main. */
+  async function handBody(fixture: ReturnType<typeof create>) {
+    const el: HTMLElement = fixture.nativeElement;
+    await fixture.whenStable();
+    const name = el.querySelector<HTMLInputElement>('#pa-name')!;
+    name.value = 'Karim E.'; name.dispatchEvent(new Event('input'));
+    const phone = el.querySelector<HTMLInputElement>('#pa-phone')!;
+    phone.value = '+212622334455'; phone.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    button(el, 'Transmettre ma demande').click();
+    const req = httpMock.expectOne('/api/v1/portal/assistant/handoff');
+    const body = req.request.body;
+    req.flush({ status: 'RECEIVED', agency: 'Agence Océan' }, { status: 201, statusText: 'Created' });
+    return body;
+  }
+
+  it('sends what the visitor typed about the listing as typed text, not the search nor the answers', async () => {
+    const fixture = create(ATLAS);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    // Question comprise : le texte saisi, puis le sujet marqué comme tapé.
+    await type(fixture, 'Quel est le prix ?');
+    // Question sans réponse sur la fiche : elle part pour l'annonceur.
+    await type(fixture, 'Le vendeur est-il pressé ?');
+    // Une recherche n'est pas une question sur cette annonce.
+    await type(fixture, 'Je cherche un appartement de 3 pièces');
+    await type(fixture, 'acheter');
+    httpMock.expectOne(r => r.url === '/api/v1/portal/facets').flush({ cities: ['Rabat'], categories: [], districts: [] });
+    fixture.detectChanges();
+    button(el, 'Annuler').click();
+    fixture.detectChanges();
+    // Demande de visite écrite, sans réservation en ligne : le formulaire s'ouvre.
+    await type(fixture, 'Je voudrais visiter samedi');
+    await type(fixture, 'Plutôt le matin');
+
+    const body = await handBody(fixture);
+    expect(body.steps).toEqual([
+      { kind: 'TEXT', annonceId: 42, text: 'Quel est le prix ?' },
+      { kind: 'QUESTION', annonceId: 42, topic: 'PRICE', typed: true },
+      { kind: 'TEXT', annonceId: 42, text: 'Le vendeur est-il pressé ?' },
+      { kind: 'TEXT', annonceId: 42, text: 'Je voudrais visiter samedi' },
+      { kind: 'TEXT', annonceId: 42, text: 'Plutôt le matin' },
+    ]);
+    expect(body.criteria).toEqual({ transaction: 'SALE', city: null, budgetMax: null, rooms: null });
+  });
+
+  it('sends nothing about another listing, and offers its questions again', async () => {
+    const fixture = create(ATLAS);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    button(el, 'Le prix').click();
+    await type(fixture, 'La villa a-t-elle une piscine ?');
+    fixture.detectChanges();
+    expect(button(el, 'Le prix')).toBeUndefined();
+
+    // Le visiteur ouvre une autre annonce, d'un autre annonceur, dans la même fenêtre.
+    fixture.componentRef.setInput('listing', { ...LISTING, id: '77', title: 'Studio Gauthier' });
+    fixture.detectChanges();
+    expect(button(el, 'Le prix')).toBeDefined();
+    button(el, 'Surface et pièces').click();
+    button(el, 'Réserver une visite').click();
+    fixture.detectChanges();
+
+    const body = await handBody(fixture);
+    expect(body.annonceId).toBe(77);
+    expect(body.steps).toEqual([
+      { kind: 'QUESTION', annonceId: 77, topic: 'SURFACE', typed: false },
+      { kind: 'QUESTION', annonceId: 77, topic: 'VISIT' },
+    ]);
+    expect(JSON.stringify(body)).not.toContain('piscine');
   });
 
   it('on an agency domain, speaks for the agency and searches only its listings', () => {
@@ -261,12 +336,18 @@ describe('assistant answers', () => {
     }
   });
 
-  it('keeps the last 40 lines of 600 characters', () => {
-    const lines = Array.from({ length: 45 }, (_, i) => ({ from: 'VISITOR' as const, text: `${i} ${'a'.repeat(700)}` }));
-    const t = transcriptOf(lines);
-    expect(t.length).toBe(40);
-    expect(t[0].text.startsWith('5 ')).toBe(true);
-    expect(t.every(l => l.text.length <= 600)).toBe(true);
+  it('keeps the last 40 steps of the chosen listing, 600 characters per typed text', () => {
+    const steps = [
+      { kind: 'TEXT' as const, annonceId: 7, text: 'autre annonce' },
+      { kind: 'TEXT' as const, annonceId: 42, text: '   ' },
+      ...Array.from({ length: 45 }, (_, i) => ({ kind: 'TEXT' as const, annonceId: 42, text: `${i} ${'a'.repeat(700)}` })),
+      { kind: 'QUESTION' as const, annonceId: 42, topic: 'PRICE' as const },
+    ];
+    const kept = stepsOf(steps, 42);
+    expect(kept.length).toBe(40);
+    expect(kept[0].text!.startsWith('6 ')).toBe(true);
+    expect(kept.every(s => s.annonceId === 42 && (s.text ?? '').length <= 600)).toBe(true);
+    expect(kept[39]).toEqual({ kind: 'QUESTION', annonceId: 42, topic: 'PRICE' });
   });
 });
 

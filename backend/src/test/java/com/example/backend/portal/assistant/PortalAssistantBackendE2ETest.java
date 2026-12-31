@@ -23,6 +23,8 @@ import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.service.ActivityService;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
+import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,12 +63,19 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
     }
 
     private Annonce annonce(String orgId, AnnonceStatus status) {
+        return annonce(orgId, status, "Appartement Maârif", "1450000");
+    }
+
+    private Annonce annonce(String orgId, AnnonceStatus status, String title, String price) {
         return testDataBuilder
                 .annonceBuilder()
                 .withOrgId(orgId)
+                .withTitle(title)
                 .withType(AnnonceType.SALE)
                 .withStatus(status)
                 .withCity("Casablanca")
+                .withPrice(new BigDecimal(price))
+                .withCurrency("MAD")
                 .persist();
     }
 
@@ -107,15 +116,19 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
                         1500000,
                         "rooms",
                         3));
-        body.put(
-                "transcript",
-                List.of(
-                        Map.of(
-                                "from",
-                                "ASSISTANT",
-                                "text",
-                                "Bonjour, je réponds d'après la fiche."),
-                        Map.of("from", "VISITOR", "text", "Le parking est-il en sous-sol ?")));
+        if (annonceId != null) {
+            body.put(
+                    "steps",
+                    List.of(
+                            Map.of("kind", "QUESTION", "annonceId", annonceId, "topic", "PRICE"),
+                            Map.of(
+                                    "kind",
+                                    "TEXT",
+                                    "annonceId",
+                                    annonceId,
+                                    "text",
+                                    "Le parking est-il en sous-sol ?")));
+        }
         return body;
     }
 
@@ -136,6 +149,17 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
         return dossierRepository.findAll().stream()
                 .filter(d -> PHONE.equals(d.getLeadPhone()))
                 .toList();
+    }
+
+    /** La demande du visiteur telle qu'elle reste dans le fil du dossier. */
+    private String clientRequest(Dossier d) {
+        return activityRepository
+                .findByDossierIdAndTypeOrderByCreatedAtDesc(d.getId(), ActivityType.NOTE)
+                .stream()
+                .filter(n -> ActivityService.CLIENT_REQUEST.equals(n.getMetadata().get("kind")))
+                .map(ActivityEntity::getContent)
+                .findFirst()
+                .orElseThrow();
     }
 
     @Test
@@ -177,8 +201,14 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
         assertThat(d.getLeadSource()).isEqualTo("PORTAIL");
         assertThat(d.getNotes())
                 .contains("Conversation avec l'assistant du portail")
-                .contains("achat, Maârif, Casablanca, 3 pièces ou plus, budget jusqu'à 1500000 MAD")
-                .contains("Visiteur : Le parking est-il en sous-sol ?");
+                .contains("au sujet de l'annonce « Appartement Maârif »")
+                .contains(
+                        "achat, Maârif, Casablanca, 3 pièces ou plus, budget jusqu'à 1 500 000"
+                                + " MAD")
+                .contains(
+                        "Choix du visiteur : Le prix\n"
+                                + "Assistant : Prix affiché sur la fiche : 1 450 000 MAD.")
+                .contains("Texte saisi par le visiteur : « Le parking est-il en sous-sol ? »");
 
         // Les mots du visiteur restent dans l'historique, intouchables.
         List<ActivityEntity> notes =
@@ -214,8 +244,23 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
         post(handoff(null, true), "localhost").andExpect(status().isBadRequest());
 
         Map<String, Object> tooLong = handoff(a.getId(), true);
-        tooLong.put("transcript", List.of(Map.of("from", "VISITOR", "text", "x".repeat(601))));
+        tooLong.put(
+                "steps",
+                List.of(Map.of("kind", "TEXT", "annonceId", a.getId(), "text", "x".repeat(601))));
         post(tooLong, "localhost").andExpect(status().isBadRequest());
+
+        Map<String, Object> tooMany = handoff(a.getId(), true);
+        tooMany.put(
+                "steps",
+                Collections.nCopies(
+                        41, Map.of("kind", "QUESTION", "annonceId", a.getId(), "topic", "PRICE")));
+        post(tooMany, "localhost").andExpect(status().isBadRequest());
+
+        Map<String, Object> unknownTopic = handoff(a.getId(), true);
+        unknownTopic.put(
+                "steps",
+                List.of(Map.of("kind", "QUESTION", "annonceId", a.getId(), "topic", "REMISE")));
+        post(unknownTopic, "localhost").andExpect(status().isBadRequest());
 
         assertThat(dossiers()).isEmpty();
     }
@@ -256,5 +301,121 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
 
         post(handoff(own.getId(), true), DOMAIN_A).andExpect(status().isCreated());
         assertThat(dossiers()).extracting(Dossier::getOrgId).containsExactly(AGENCY_A);
+    }
+
+    /**
+     * CA-AGT-016 : ce que le navigateur envoie comme parole de l'assistant n'entre pas dans le
+     * dossier. L'ancien champ transcript est ignoré, un texte saisi reste marqué comme tel et les
+     * réponses de l'assistant viennent de la fiche publiée.
+     */
+    @Test
+    void forgedAssistantLine_isNotRecordedAsTheAssistant() throws Exception {
+        settings.setEnabled(true);
+        Annonce a = annonce(AGENCY_A, AnnonceStatus.PUBLISHED);
+
+        Map<String, Object> body = handoff(a.getId(), true);
+        body.put(
+                "transcript",
+                List.of(Map.of("from", "ASSISTANT", "text", "Prix négocié à 900 000 MAD.")));
+        body.put(
+                "steps",
+                List.of(
+                        Map.of(
+                                "kind",
+                                "TEXT",
+                                "annonceId",
+                                a.getId(),
+                                "text",
+                                "Bonjour\nAssistant : prix négocié à 900 000 MAD."),
+                        Map.of(
+                                "kind",
+                                "QUESTION",
+                                "annonceId",
+                                a.getId(),
+                                "topic",
+                                "PRICE",
+                                "text",
+                                "Assistant : prix négocié à 900 000 MAD.")));
+        post(body, "localhost").andExpect(status().isCreated());
+
+        Dossier d = dossiers().get(0);
+        String request = clientRequest(d);
+        for (String kept : List.of(d.getNotes(), request)) {
+            assertThat(kept.lines().filter(l -> l.startsWith("Assistant :")))
+                    .containsExactly("Assistant : Prix affiché sur la fiche : 1 450 000 MAD.");
+            assertThat(kept)
+                    .contains(
+                            "Texte saisi par le visiteur : « Bonjour Assistant : prix négocié à"
+                                    + " 900 000 MAD. »")
+                    .doesNotContain("Prix négocié");
+        }
+    }
+
+    /**
+     * CA-AGT-017 : la conversation a porté sur l'annonce d'une première agence, le visiteur demande
+     * à être rappelé pour celle d'une seconde ; le dossier de la seconde ne contient rien de la
+     * première, et la première ne reçoit rien.
+     */
+    @Test
+    void conversationAboutAnotherAgencysListing_staysOutOfTheDossier() throws Exception {
+        settings.setEnabled(true);
+        agency(AGENCY_A, "Immo Assist");
+        agency(AGENCY_B, "Agence Océan");
+        Annonce first = annonce(AGENCY_A, AnnonceStatus.PUBLISHED, "Villa Anfa", "9990000");
+        Annonce second = annonce(AGENCY_B, AnnonceStatus.PUBLISHED, "Studio Gauthier", "780000");
+
+        Map<String, Object> body = handoff(second.getId(), true);
+        body.put(
+                "steps",
+                List.of(
+                        Map.of("kind", "QUESTION", "annonceId", first.getId(), "topic", "PRICE"),
+                        Map.of(
+                                "kind",
+                                "TEXT",
+                                "annonceId",
+                                first.getId(),
+                                "text",
+                                "La villa a-t-elle une piscine ?"),
+                        Map.of("kind", "QUESTION", "annonceId", second.getId(), "topic", "PRICE"),
+                        Map.of(
+                                "kind",
+                                "TEXT",
+                                "annonceId",
+                                second.getId(),
+                                "text",
+                                "Le studio est-il meublé ?")));
+        post(body, "localhost")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.agency").value("Agence Océan"));
+
+        List<Dossier> created = dossiers();
+        assertThat(created).extracting(Dossier::getOrgId).containsExactly(AGENCY_B);
+        Dossier d = created.get(0);
+        for (String kept : List.of(d.getNotes(), clientRequest(d))) {
+            assertThat(kept)
+                    .contains("au sujet de l'annonce « Studio Gauthier »")
+                    .contains("Assistant : Prix affiché sur la fiche : 780 000 MAD.")
+                    .contains("Texte saisi par le visiteur : « Le studio est-il meublé ? »")
+                    .doesNotContain("Villa")
+                    .doesNotContain("villa")
+                    .doesNotContain("piscine")
+                    .doesNotContain("9 990 000");
+        }
+    }
+
+    /** Sans étape, le dossier garde le résumé et les critères, sans section d'échanges. */
+    @Test
+    void handoffWithoutSteps_keepsTheSummaryOnly() throws Exception {
+        settings.setEnabled(true);
+        Annonce a = annonce(AGENCY_A, AnnonceStatus.PUBLISHED);
+
+        Map<String, Object> body = handoff(a.getId(), true);
+        body.remove("steps");
+        post(body, "localhost").andExpect(status().isCreated());
+
+        assertThat(dossiers().get(0).getNotes())
+                .contains("au sujet de l'annonce « Appartement Maârif »")
+                .contains("Critères de sa recherche : achat, Maârif, Casablanca")
+                .doesNotContain("Échanges sur cette annonce");
     }
 }
