@@ -325,14 +325,59 @@ public class DossierService {
             String assignee,
             String caseType,
             Pageable pageable) {
+        return list(
+                status, null, leadPhone, annonceId, leadSource, q, assignee, caseType, pageable);
+    }
+
+    /**
+     * Comme ci-dessus, avec l'étape exacte ({@code statusCode}, SF-03 EX-CRM-050) : {@code status}
+     * ne connaît que six états, où plusieurs étapes d'un mandat se confondent.
+     */
+    @Transactional(readOnly = true)
+    public Page<DossierResponse> list(
+            DossierStatus status,
+            String statusCode,
+            String leadPhone,
+            Long annonceId,
+            String leadSource,
+            String q,
+            String assignee,
+            String caseType,
+            Pageable pageable) {
+        Specification<Dossier> spec = scope(leadPhone, annonceId, leadSource, q, assignee);
+        spec = spec.and(ofType(caseType));
+
+        if (status != null) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("status"), status));
+        }
+
+        if (statusCode != null && !statusCode.isBlank()) {
+            String code = DossierStatusCodes.normalize(statusCode.trim());
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("statusCode"), code));
+        }
+
+        Page<Dossier> dossiers = dossierRepository.findAll(spec, pageable);
+        return dossiers.map(dossierMapper::toResponse);
+    }
+
+    /** Un seul type de dossier ; les demandes de démo restent réservées à l'équipe Atlas. */
+    Specification<Dossier> ofType(String caseType) {
+        if (caseType == null || caseType.isBlank()) {
+            return (root, query, cb) -> cb.conjunction();
+        }
+        requirePlatformForDemoRequests(caseType, TenantContext.getOrgId());
+        String type = caseType.trim();
+        return (root, query, cb) -> cb.equal(root.get("caseType"), type);
+    }
+
+    /**
+     * Filtres de la liste hors type et étape : agent, téléphone, annonce, source, recherche. Les
+     * compteurs de la liste (SF-03 EX-CRM-049) comptent sur ce même périmètre.
+     */
+    Specification<Dossier> scope(
+            String leadPhone, Long annonceId, String leadSource, String q, String assignee) {
         Specification<Dossier> spec =
                 (root, query, criteriaBuilder) -> criteriaBuilder.conjunction();
-
-        if (caseType != null && !caseType.isBlank()) {
-            requirePlatformForDemoRequests(caseType, TenantContext.getOrgId());
-            String type = caseType.trim();
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("caseType"), type));
-        }
 
         if (assignee != null && !assignee.isBlank()) {
             if ("unassigned".equalsIgnoreCase(assignee)) {
@@ -344,13 +389,6 @@ public class DossierService {
                                 : assignee;
                 spec = spec.and((root, query, cb) -> cb.equal(root.get("assignedTo"), who));
             }
-        }
-
-        if (status != null) {
-            spec =
-                    spec.and(
-                            (root, query, criteriaBuilder) ->
-                                    criteriaBuilder.equal(root.get("status"), status));
         }
 
         if (leadPhone != null && !leadPhone.trim().isEmpty()) {
@@ -394,8 +432,7 @@ public class DossierService {
                                             cb.like(root.get("leadPhone"), phone, '\\')));
         }
 
-        Page<Dossier> dossiers = dossierRepository.findAll(spec, pageable);
-        return dossiers.map(dossierMapper::toResponse);
+        return spec;
     }
 
     @CacheEvict(
@@ -495,8 +532,7 @@ public class DossierService {
             return;
         }
         DossierTransitionsResponse moves = transitions(id);
-        if (com.example.backend.workflow.DossierWorkflowCatalog.concludesWithPrice(
-                        moves.caseType())
+        if (com.example.backend.workflow.DossierWorkflowCatalog.concludesWithPrice(moves.caseType())
                 && moves.transitions().stream().anyMatch(o -> targetCode.equals(o.statusCode()))) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.BAD_REQUEST, SALE_DETAILS_REQUIRED);
@@ -665,8 +701,7 @@ public class DossierService {
     /** Statuts par lesquels le dossier est passé ; vide quand son historique ne le dit pas. */
     private Set<String> reachedCodes(Dossier dossier, String current) {
         Set<String> codes = new HashSet<>();
-        for (DossierStatusHistory h :
-                transitionService.historyOf(dossier)) {
+        for (DossierStatusHistory h : transitionService.historyOf(dossier)) {
             if (h.getToCode() == null) {
                 return Set.of();
             }

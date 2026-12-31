@@ -4,7 +4,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { DossierApiService, DossierResponse, DossierStatus, Page } from '../../services/dossier-api.service';
+import { DossierApiService, DossierFacets, DossierResponse, DossierStatus, Page } from '../../services/dossier-api.service';
+import { DossierListStateService } from '../../services/dossier-list-state.service';
 import { AnnonceApiService, AnnonceResponse } from '../../services/annonce-api.service';
 import { FilterPresetService } from '../../services/filter-preset.service';
 import { UserPreferencesService } from '../../services/user-preferences.service';
@@ -44,7 +45,7 @@ import {
   DsBadgeStatus,
   DsTypeMarkComponent
 } from '../../design-system';
-import { dossierType } from '../../utils/dossier-types';
+import { LISTED_DOSSIER_TYPES, dossierType } from '../../utils/dossier-types';
 import { stageLabel } from '../../utils/dossier-stages';
 import { CommonModule } from '@angular/common';
 
@@ -97,6 +98,7 @@ export class DossiersComponent implements OnInit {
   private dossierFilterApi = inject(DossierFilterApiService);
   private toastService = inject(DsToastService);
   private destroyRef = inject(DestroyRef);
+  private listState = inject(DossierListStateService);
 
   /** Chaque rechargement annule la requête précédente : seule la dernière réponse s'affiche. */
   private reload$ = new Subject<void>();
@@ -139,8 +141,8 @@ export class DossiersComponent implements OnInit {
   filterPanelExpanded = false;
   appliedFilters: AppliedFilter[] = [];
 
-  readonly statusFilters: DsFilterOption[] = [
-    { value: '',              label: 'Tous' },
+  /** Les six états communs à tous les types : le filtre d'étape tant qu'aucun type n'est choisi. */
+  private static readonly COMMON_STAGES: DsFilterOption[] = [
     { value: 'NEW',           label: 'Nouveaux' },
     { value: 'QUALIFYING',    label: 'En qualification' },
     { value: 'QUALIFIED',     label: 'Qualifiés' },
@@ -148,6 +150,91 @@ export class DossiersComponent implements OnInit {
     { value: 'WON',           label: 'Gagnés' },
     { value: 'LOST',          label: 'Perdus' },
   ];
+
+  statusFilters: DsFilterOption[] = [{ value: '', label: 'Tous' }, ...DossiersComponent.COMMON_STAGES];
+
+  // ---------- Filtre par type et étapes du type (SF-03 EX-CRM-049 et 050) ----------
+
+  /** Types proposés, dans l'ordre du référentiel. */
+  readonly listedTypes = LISTED_DOSSIER_TYPES;
+  /** Type choisi ; vide pour « Tous les types ». */
+  selectedType = '';
+  /** Étape exacte du type choisi (code du workflow) ; vide pour « Tous ». */
+  selectedStage = '';
+  /** Compteurs du serveur, pour les critères de la liste. */
+  facets: DossierFacets | null = null;
+  /** Les puces d'étape sont celles du type (filtre sur l'étape exacte), et non les six états communs. */
+  stagesOfType = false;
+  private facets$ = new Subject<void>();
+
+  /** Puce d'étape active : une étape du type, ou un état commun. */
+  get activeStage(): string {
+    return this.stagesOfType ? this.selectedStage : this.selectedStatus;
+  }
+
+  /** Nombre de dossiers d'un type ; rien tant que le serveur n'a pas répondu. */
+  typeCount(code: string): number | null {
+    if (!this.facets) return null;
+    return this.facets.types.find(t => t.caseType === code)?.count ?? 0;
+  }
+
+  setType(code: string): void {
+    if (this.selectedType === code) return;
+    this.selectedType = code;
+    // Les étapes d'un type ne sont pas celles d'un autre : le filtre d'étape repart de « Tous ».
+    this.selectedStage = '';
+    this.selectedStatus = '';
+    this.selection = [];
+    this.syncUrl();
+    this.reloadFromFirstPage();
+  }
+
+  /** Puces d'étape : celles du type choisi dans l'ordre du serveur, sinon les six états communs. */
+  private applyFacets(facets: DossierFacets | null): void {
+    this.facets = facets;
+    let ofType = !!this.selectedType && !!facets?.stages.length;
+    let chips: DsFilterOption[] = ofType
+      ? facets!.stages.map(s => ({ value: s.statusCode, label: s.label, count: s.count }))
+      : DossiersComponent.COMMON_STAGES.map(c => {
+          const count = facets?.statuses.find(s => s.status === c.value)?.count;
+          return count === undefined ? c : { ...c, count };
+        });
+    // Sans réponse du serveur, l'étape déjà choisie reste visible et se retire d'un clic sur « Tous ».
+    if (!ofType && this.selectedStage) {
+      ofType = true;
+      chips = [{ value: this.selectedStage, label: stageLabel(this.selectedStage) }];
+    } else if (ofType && this.selectedStage && !chips.some(c => c.value === this.selectedStage)) {
+      // Étape choisie que le serveur ne liste pas (aucun dossier, hors du parcours) : elle garde sa puce.
+      chips = [...chips, { value: this.selectedStage, label: stageLabel(this.selectedStage), count: 0 }];
+    }
+    this.stagesOfType = ofType;
+    this.statusFilters = [{ value: '', label: 'Tous' }, ...chips];
+    // Les puces deviennent les étapes du type : un état commun encore actif n'aurait plus de puce
+    // et filtrerait la liste sans se montrer. Il est retiré, et la liste rechargée sans lui.
+    if (ofType && this.selectedStatus) {
+      this.selectedStatus = '';
+      this.syncUrl();
+      this.currentPage = 0;
+      if (this.viewMode === 'list') {
+        this.loading = true;
+        this.reload$.next();
+      }
+    }
+  }
+
+  /** Le type et l'étape restent dans l'adresse : on les retrouve au retour d'un dossier. */
+  private syncUrl(): void {
+    const queryParams = { type: this.selectedType || null, etape: this.selectedStage || null, status: this.selectedStatus || null };
+    this.urlState = DossiersComponent.urlKey({ ...queryParams, source: this.route.snapshot?.queryParams?.['source'] });
+    this.listState.remember(queryParams);
+    this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /** Ce que cet écran vient d'écrire dans l'adresse : inutile de recharger quand elle le renvoie. */
+  private urlState: string | null = null;
+  private static urlKey(p: Record<string, unknown>): string {
+    return [p['type'], p['etape'], p['status'], p['source']].map(v => v ?? '').join('|');
+  }
 
   /** Même mot que la carte de statut et le journal d'activité (SF-03 EX-CRM-048). */
   readonly statusLabel = (status: string): string => (status ? stageLabel(status) : '');
@@ -208,7 +295,15 @@ export class DossiersComponent implements OnInit {
   checkAll(checked: boolean): void { this.selection = checked ? [...this.dossiers] : []; }
 
   get narrowed(): boolean {
-    return !!this.searchQuery.trim() || !!this.selectedStatus || this.assigneeScope !== 'all' || this.appliedFilters.length > 0;
+    return !!this.searchQuery.trim() || !!this.selectedStatus || !!this.selectedStage || !!this.selectedType
+      || this.assigneeScope !== 'all' || this.appliedFilters.length > 0;
+  }
+
+  /** Seul le type restreint la liste : l'état vide le nomme (« Aucun dossier de type Mandat de vente »). */
+  get emptyType(): string {
+    const only = !!this.selectedType && !this.searchQuery.trim() && !this.selectedStatus && !this.selectedStage
+      && this.assigneeScope === 'all' && !this.appliedFilters.length;
+    return only ? dossierType(this.selectedType).label : '';
   }
 
   constructor() {
@@ -218,6 +313,8 @@ export class DossiersComponent implements OnInit {
         page: this.currentPage,
         size: this.pageSize,
         status: this.selectedStatus || undefined,
+        caseType: this.selectedType || undefined,
+        statusCode: this.selectedStage || undefined,
       }).pipe(
         map(response => ({ response: response as Page<DossierResponse> | null })),
         catchError(() => of({ response: null as Page<DossierResponse> | null }))
@@ -237,6 +334,13 @@ export class DossiersComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // Compteurs : mêmes critères que la liste, sans l'étape. Seule la dernière réponse compte.
+    this.facets$.pipe(
+      switchMap(() => this.dossierApiService.facets({ ...this.criteria(), caseType: this.selectedType || undefined }).pipe(
+        catchError(() => of(null))
+      )),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(facets => this.applyFacets(facets));
     this.features.load();
     this.setupAnnonceAutocomplete();
     this.searchInput$.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef)).subscribe(q => {
@@ -264,7 +368,19 @@ export class DossiersComponent implements OnInit {
       .subscribe(result => { this.isMobile = result.matches; });
 
     this.route.queryParams.subscribe(params => {
-      if (params['status']) this.selectedStatus = params['status'] as DossierStatus;
+      const key = DossiersComponent.urlKey(params);
+      const own = key === this.urlState;
+      this.urlState = key;
+      if (own) return;
+      const type = typeof params['type'] === 'string' && this.listedTypes.some(t => t.code === params['type']) ? params['type'] : '';
+      this.selectedType = type;
+      this.selectedStage = type && typeof params['etape'] === 'string' ? params['etape'] : '';
+      // Une étape exacte l'emporte sur l'état commun : les deux ne se cumulent pas.
+      this.selectedStatus = !this.selectedStage && params['status'] ? params['status'] as DossierStatus : '';
+      // Une étape lue dans l'adresse filtre déjà sur l'étape exacte, avant le retour des compteurs.
+      this.stagesOfType = !!this.selectedStage;
+      // Le lien « Dossiers » de la fiche ramène à la liste telle qu'elle est ici.
+      this.listState.remember({ type: this.selectedType, etape: this.selectedStage, status: this.selectedStatus });
       if (params['source']) {
         this.sourceFilter = leadSourceLabel(params['source']);
         this.linkedSource = { label: this.sourceFilter, value: params['source'] };
@@ -280,6 +396,7 @@ export class DossiersComponent implements OnInit {
   }
 
   loadDossiers(): void {
+    this.facets$.next();
     if (this.viewMode === 'kanban') { this.loadBoard(); return; }
     this.loading = true;
     this.reload$.next();
@@ -323,7 +440,7 @@ export class DossiersComponent implements OnInit {
   }
 
   private column(status: DossierStatus, page: number): Observable<Page<DossierResponse>> {
-    return this.dossierApiService.list({ ...this.criteria(), status, page, size: DossiersComponent.BOARD_SIZE });
+    return this.dossierApiService.list({ ...this.criteria(), caseType: this.selectedType || undefined, status, page, size: DossiersComponent.BOARD_SIZE });
   }
 
   loadBoard(): void {
@@ -373,8 +490,16 @@ export class DossiersComponent implements OnInit {
     this.loadDossiers();
   }
 
-  onStatusFilterChange(status: any): void {
-    this.selectedStatus = status;
+  /** Avec un type choisi, la puce porte une étape exacte du type ; sinon un des six états communs. */
+  onStatusFilterChange(value: string): void {
+    if (this.stagesOfType) {
+      this.selectedStage = value;
+      this.selectedStatus = '';
+    } else {
+      this.selectedStatus = value as DossierStatus | '';
+      this.selectedStage = '';
+    }
+    this.syncUrl();
     this.reloadFromFirstPage();
   }
 
@@ -570,7 +695,7 @@ export class DossiersComponent implements OnInit {
   removeFilter(filter: AppliedFilter): void {
     this.appliedFilters = this.appliedFilters.filter(f => f.key !== filter.key);
     switch (filter.key) {
-      case 'selectedStatus': this.selectedStatus = ''; break;
+      case 'selectedStatus': this.selectedStatus = ''; this.selectedStage = ''; break;
       case 'phoneFilter': this.phoneFilter = ''; break;
       case 'sourceFilter': this.cancelPendingSource(); this.sourceFilter = ''; break;
       case 'selectedAnnonceId': this.selectedAnnonceId = null; this.annonceFilterValue = ''; break;
@@ -581,6 +706,8 @@ export class DossiersComponent implements OnInit {
     this.cancelPendingSource();
     this.appliedFilters = [];
     this.selectedStatus = '';
+    this.selectedStage = '';
+    this.selectedType = '';
     this.phoneFilter = '';
     this.sourceFilter = '';
     this.selectedAnnonceId = null;
@@ -588,6 +715,7 @@ export class DossiersComponent implements OnInit {
     this.searchText = '';
     this.searchQuery = '';
     this.assigneeScope = 'all';
+    this.syncUrl();
     this.reloadFromFirstPage();
   }
 

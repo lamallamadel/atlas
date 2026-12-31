@@ -13,7 +13,7 @@
   <div slot="topbar" class="dd-top">
     <div class="dd-line">
       <div class="dd-head">
-        <a class="dd-back" routerLink="/pro/dossiers"><ds-icon name="chevron-left" [size]="16" aria-hidden="true"></ds-icon>Dossiers</a>
+        <a class="dd-back" routerLink="/pro/dossiers" [queryParams]="listQuery"><ds-icon name="chevron-left" [size]="16" aria-hidden="true"></ds-icon>Dossiers</a>
         <div class="dd-title">
           @if (titleKind) { <ds-type-mark [icon]="type.icon" [tone]="type.tone" size="lg" /> }
           <h1 class="dd-name">@if (titleKind) { {{ titleKind }}<em class="dd-name__em"> {{ titleName }}</em> } @else { {{ titleName }} }</h1>

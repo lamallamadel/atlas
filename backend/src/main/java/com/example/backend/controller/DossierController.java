@@ -4,6 +4,7 @@ import com.example.backend.config.Deprecated;
 import com.example.backend.dto.BulkOperationResponse;
 import com.example.backend.dto.DossierBulkAssignRequest;
 import com.example.backend.dto.DossierCreateRequest;
+import com.example.backend.dto.DossierFacetsResponse;
 import com.example.backend.dto.DossierFilterRequest;
 import com.example.backend.dto.DossierLeadPatchRequest;
 import com.example.backend.dto.DossierResponse;
@@ -56,6 +57,9 @@ public class DossierController {
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.example.backend.service.DossierArchiveService archives;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.example.backend.service.DossierFacetService dossierFacetService;
 
     public DossierController(
             DossierService dossierService,
@@ -203,6 +207,12 @@ public class DossierController {
     public ResponseEntity<Page<DossierResponse>> list(
             @Parameter(description = "Filter by dossier status") @RequestParam(required = false)
                     DossierStatus status,
+            @Parameter(
+                            description =
+                                    "Étape exacte du type de dossier, ex. CRM_OFFER_RECEIVED"
+                                            + " (SF-03 EX-CRM-050)")
+                    @RequestParam(required = false)
+                    String statusCode,
             @Parameter(description = "Filter by lead phone number") @RequestParam(required = false)
                     String leadPhone,
             @Parameter(description = "Filter by annonce ID") @RequestParam(required = false)
@@ -245,8 +255,37 @@ public class DossierController {
         Pageable pageable = createPageable(page, size, sort);
         Page<DossierResponse> response =
                 dossierService.list(
-                        status, leadPhone, annonceId, leadSource, q, assignee, caseType, pageable);
+                        status,
+                        statusCode,
+                        leadPhone,
+                        annonceId,
+                        leadSource,
+                        q,
+                        assignee,
+                        caseType,
+                        pageable);
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/facets")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(
+            summary = "Compteurs de la liste des dossiers",
+            description =
+                    "Nombre de dossiers par type et par étape pour les filtres en cours, sur les"
+                            + " dossiers que l'utilisateur a le droit de voir (SF-03 EX-CRM-049"
+                            + " et 050). Avec caseType, renvoie aussi les étapes du type dans"
+                            + " l'ordre de son workflow.")
+    public ResponseEntity<DossierFacetsResponse> facets(
+            @RequestParam(required = false) String leadPhone,
+            @RequestParam(required = false) Long annonceId,
+            @RequestParam(required = false) String leadSource,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String assignee,
+            @RequestParam(required = false) String caseType) {
+        return ResponseEntity.ok(
+                dossierFacetService.facets(
+                        leadPhone, annonceId, leadSource, q, assignee, caseType));
     }
 
     /** Corps de {@code POST /{id}/assign} : agent cible, ou {@code null} pour « à attribuer ». */

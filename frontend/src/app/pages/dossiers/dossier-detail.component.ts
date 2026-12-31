@@ -1,4 +1,5 @@
 import { DossierEmail, MailApiService } from '../../services/mail-api.service';
+import { DossierListStateService } from '../../services/dossier-list-state.service';
 import { DossierEmailsComponent } from '../../components/dossier-emails.component';
 import { ClientSpaceApiService, ClientSpaceMessage } from '../../services/client-space-api.service';
 import { DossierAiComponent } from '../../components/dossier-ai/dossier-ai.component';
@@ -182,6 +183,8 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   });
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  /** Filtres de la liste d'où l'on vient : le retour y ramène (SF-03 EX-CRM-049). */
+  readonly listQuery = inject(DossierListStateService).query;
   private toastService = inject(DsToastService);
   private dsDialogService = inject(DsDialogService);
   private recentNavigationService = inject(RecentNavigationService);
@@ -311,7 +314,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     }).closed.subscribe(confirmed => {
       if (!confirmed) return;
       this.dossierApiService.archive(d.id).subscribe({
-        next: () => { this.toastService.success('Dossier archivé'); void this.router.navigate(['/pro/dossiers']); },
+        next: () => { this.toastService.success('Dossier archivé'); void this.router.navigate(['/pro/dossiers'], { queryParams: this.listQuery }); },
         error: (err) => this.toastService.error(archiveRefusal(err)),
       });
     });
@@ -1343,7 +1346,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   }
 
   goBack(): void {
-    this.router.navigate(['/dossiers']);
+    this.router.navigate(['/pro/dossiers'], { queryParams: this.listQuery });
   }
 
   toggleStatusChange(): void {

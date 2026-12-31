@@ -1,3 +1,12 @@
+# Changelog — dossiers-par-type-lot-2-2026-12-31
+
+- Liste des dossiers : une puce par type (Achat, Location, Mandat de vente, Mandat de location, Prospect) avec le nombre de dossiers, et « Tous les types ». Le tableau suit le type choisi.
+- Avec un type choisi, le filtre d'étape propose les étapes de ce type, dans l'ordre du workflow publié par l'agence (sinon du modèle système), avec leur nombre de dossiers. « Offre reçue » ne montre plus les mandats en négociation, que « Rendez-vous » confondait. Sans type, les six états communs restent, avec leur nombre.
+- Le type et l'étape restent dans l'adresse : on les retrouve au retour d'un dossier, par le bouton Précédent du navigateur comme par le lien « Dossiers » de la fiche.
+- Un filtre actif a toujours sa puce : quand les étapes du type remplacent les états communs, l'état commun encore choisi est retiré et la liste rechargée ; une étape choisie que le serveur ne liste pas garde sa puce.
+- Serveur : `GET /api/v1/dossiers/facets` compte par type et par étape en une requête, sur les dossiers que l'utilisateur a le droit de voir ; `GET /api/v1/dossiers` accepte `statusCode` (étape exacte). Aucune migration.
+- SF-03 : EX-CRM-049 et 050 faites. Parcours 47.
+
 # Changelog — assistant-portail-saisie-libre-2026-12-31
 
 - Assistant du portail : les choix sont dans la conversation, sous le dernier message, qui défile seule ; la zone de saisie reste visible et libre à chaque étape, formulaire de contact compris.
