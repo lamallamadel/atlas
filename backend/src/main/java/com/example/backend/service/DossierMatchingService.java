@@ -17,6 +17,7 @@ import com.example.backend.entity.Dossier;
 import com.example.backend.entity.MessageEntity;
 import com.example.backend.entity.enums.AnnonceFeature;
 import com.example.backend.entity.enums.AnnonceStatus;
+import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.entity.enums.MessageDirection;
 import com.example.backend.repository.AnnonceDossierMatchRepository;
 import com.example.backend.repository.AnnonceRepository;
@@ -68,6 +69,31 @@ public class DossierMatchingService {
     static final Set<String> TRANSACTION_TYPES =
             Set.of("SALE", "RENT", "RENTAL", "LEASE", "EXCHANGE");
     static final Set<String> CONDITIONS = Set.of("neuf", "bon_etat", "a_rafraichir", "a_renover");
+
+    /**
+     * Le type du dossier dit ce que la personne cherche (SF-03 EX-CRM-055) : un dossier d'achat ne
+     * se rapproche pas d'une location, ni un dossier de location d'un bien à vendre. Un prospect,
+     * dont le projet n'est pas précisé, reste ouvert aux deux : ses critères tranchent.
+     */
+    public static boolean seeks(String caseType, AnnonceType type) {
+        if (caseType == null || type == null) {
+            return true;
+        }
+        boolean rent =
+                type == AnnonceType.RENT
+                        || type == AnnonceType.RENTAL
+                        || type == AnnonceType.LEASE
+                        || type == AnnonceType.SEASONAL;
+        return switch (caseType) {
+            case "CRM_LEAD_BUY" -> !rent;
+            case "CRM_LEAD_RENT" -> rent;
+            default -> true;
+        };
+    }
+
+    private static List<Annonce> sought(Dossier dossier, List<Annonce> candidates) {
+        return candidates.stream().filter(a -> seeks(dossier.getCaseType(), a.getType())).toList();
+    }
 
     private final DossierRepository dossierRepository;
     private final AnnonceRepository annonceRepository;
@@ -142,8 +168,10 @@ public class DossierMatchingService {
             throw new IllegalArgumentException("Renseignez au moins un critère de recherche");
         }
         List<Annonce> candidates =
-                annonceRepository.findTop300ByOrgIdAndStatusInOrderByCreatedAtDesc(
-                        dossier.getOrgId(), scope.statuses);
+                sought(
+                        dossier,
+                        annonceRepository.findTop300ByOrgIdAndStatusInOrderByCreatedAtDesc(
+                                dossier.getOrgId(), scope.statuses));
         if (candidates.isEmpty()) {
             return Optional.of(
                     new DossierMatchesResponse(
@@ -272,8 +300,10 @@ public class DossierMatchingService {
             return null;
         }
         List<Annonce> candidates =
-                annonceRepository.findTop300ByOrgIdAndStatusInOrderByCreatedAtDesc(
-                        dossier.getOrgId(), Scope.OFF_MARKET.statuses);
+                sought(
+                        dossier,
+                        annonceRepository.findTop300ByOrgIdAndStatusInOrderByCreatedAtDesc(
+                                dossier.getOrgId(), Scope.OFF_MARKET.statuses));
         return callBrain(dossier, criteria.get(), candidates, 50).orElse(null);
     }
 

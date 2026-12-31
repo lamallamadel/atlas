@@ -142,6 +142,57 @@ class DossierMatchingBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.matches[0].photosAnalyzed").value(false));
     }
 
+    @Test
+    void un_dossier_de_location_ne_recoit_que_des_locations() throws Exception {
+        Annonce rent = new Annonce();
+        rent.setOrgId(ORG1);
+        rent.setTitle("Appartement Malabata");
+        rent.setCity("Tanger");
+        rent.setType(AnnonceType.RENT);
+        rent.setStatus(AnnonceStatus.ACTIVE);
+        rent.setPrice(new BigDecimal("6500"));
+        Long rentId = annonceRepository.save(rent).getId();
+        Dossier tenant = dossierRepository.findById(dossierId).orElseThrow();
+        tenant.setCaseType("CRM_LEAD_RENT");
+        // Sans type de transaction dans les critères : seul le type du dossier départage.
+        tenant.setSearchCriteria(Map.of("cities", List.of("Tanger")));
+        dossierRepository.save(tenant);
+        org.mockito.ArgumentCaptor<com.example.backend.brain.dto.MatchRequest> sent =
+                org.mockito.ArgumentCaptor.forClass(
+                        com.example.backend.brain.dto.MatchRequest.class);
+        MatchResponse brain = new MatchResponse();
+        brain.setMatches(
+                List.of(
+                        Map.of(
+                                "bien_id",
+                                rentId,
+                                "score_match",
+                                80,
+                                "raisons",
+                                List.of("Ville recherchée (Tanger)"),
+                                "alertes",
+                                List.of())));
+        brain.setExclus(Map.of());
+        when(brainClientService.calculateMatch(sent.capture())).thenReturn(Optional.of(brain));
+
+        mockMvc.perform(withTenantHeaders(get(base() + "/matches"), ORG1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCandidates").value(1))
+                .andExpect(jsonPath("$.matches.length()").value(1))
+                .andExpect(jsonPath("$.matches[0].annonceId").value(rentId));
+        org.assertj.core.api.Assertions.assertThat(
+                        sent.getValue().getBiens().stream().map(b -> b.get("id")))
+                .containsExactly(rentId);
+
+        // Le même dossier, redevenu un prospect, reçoit de nouveau les deux biens.
+        tenant = dossierRepository.findById(dossierId).orElseThrow();
+        tenant.setCaseType("CRM_LEAD");
+        dossierRepository.save(tenant);
+        mockMvc.perform(withTenantHeaders(get(base() + "/matches"), ORG1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCandidates").value(2));
+    }
+
     private void brainReturns(int score) {
         MatchResponse brain = new MatchResponse();
         brain.setMatches(

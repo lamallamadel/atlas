@@ -1,5 +1,6 @@
 package com.example.backend.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -22,6 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -114,6 +116,83 @@ class AnnonceBuyerMatchBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isNoContent());
         mockMvc.perform(withTenantHeaders(get(base()), ORG1))
                 .andExpect(jsonPath("$[0].status").value("SEEN"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void une_location_ne_se_rapproche_que_des_locataires_et_des_prospects() throws Exception {
+        Annonce rent = new Annonce();
+        rent.setOrgId(ORG1);
+        rent.setTitle("Appartement Malabata");
+        rent.setCity("Tanger");
+        rent.setType(AnnonceType.RENT);
+        rent.setStatus(AnnonceStatus.ACTIVE);
+        rent.setPrice(new BigDecimal("6500"));
+        Long rentId = annonceRepository.save(rent).getId();
+        // Mêmes critères, sans type de transaction : seul le type du dossier les départage.
+        Long buyer = seeker("Hicham", "CRM_LEAD_BUY");
+        Long tenant = seeker("Imane", "CRM_LEAD_RENT");
+        Long prospect = seeker("Nabil", "CRM_LEAD");
+        // « Youssef » (setUp) n'a pas de type : il reste candidat, comme avant.
+        ArgumentCaptor<Map<String, Object>> sent = ArgumentCaptor.forClass(Map.class);
+        when(brainClientService.matchBuyers(sent.capture()))
+                .thenReturn(
+                        Optional.of(
+                                Map.of(
+                                        "resultats",
+                                        List.of(
+                                                result(buyer, 95),
+                                                result(tenant, 90),
+                                                result(prospect, 80)))));
+        String url = "/api/v1/annonces/" + rentId + "/buyer-matches";
+
+        mockMvc.perform(withTenantHeaders(post(url + "/refresh"), ORG1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].dossierId").value(tenant))
+                .andExpect(jsonPath("$[0].leadName").value("Imane"))
+                .andExpect(jsonPath("$[1].dossierId").value(prospect));
+
+        List<Map<String, Object>> asked =
+                (List<Map<String, Object>>) sent.getValue().get("acheteurs");
+        assertThat(asked.stream().map(m -> m.get("client_id")))
+                .containsExactlyInAnyOrder(tenant, prospect, buyerId);
+        assertThat(((Map<String, Object>) sent.getValue().get("bien")).get("type"))
+                .isEqualTo("RENT");
+
+        // Le même acquéreur reste proposé pour le bien à vendre, et la locataire ne l'est pas.
+        when(brainClientService.matchBuyers(sent.capture()))
+                .thenReturn(Optional.of(Map.of("resultats", List.of(result(buyer, 95)))));
+        mockMvc.perform(withTenantHeaders(post(base() + "/refresh"), ORG1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].dossierId").value(buyer));
+        asked = (List<Map<String, Object>>) sent.getValue().get("acheteurs");
+        assertThat(asked.stream().map(m -> m.get("client_id")))
+                .containsExactlyInAnyOrder(buyer, prospect, buyerId);
+    }
+
+    private Long seeker(String name, String caseType) {
+        Dossier d = new Dossier();
+        d.setOrgId(ORG1);
+        d.setLeadName(name);
+        d.setLeadPhone("+2126000001" + (10 + name.length()));
+        d.setCaseType(caseType);
+        d.setStatus(DossierStatus.QUALIFIED);
+        d.setSearchCriteria(Map.of("cities", List.of("Tanger")));
+        return dossierRepository.save(d).getId();
+    }
+
+    private static Map<String, Object> result(Long dossierId, int score) {
+        return Map.of(
+                "client_id",
+                dossierId,
+                "score_match",
+                score,
+                "raisons",
+                List.of(),
+                "alertes",
+                List.of());
     }
 
     @Test
