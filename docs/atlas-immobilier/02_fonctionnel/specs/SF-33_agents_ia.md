@@ -1,7 +1,7 @@
 # SF-33 Agents IA : l'agence confie quatre tâches répétitives à Atlas, valide ce qui part et garde ses frontières
 
 > **Type** : AS-IS (lot A0, assistant du portail sans IA) + TO-BE (lots 0 à 8)  
-> **Statut** : Brouillon. Assistant du portail sans IA fait le 2026-12-30 (PR 295) et complété le 2026-12-31 (PR 303) ; passage de main écrit par le serveur fait le 2026-12-31 (lot 0, PR 311) ; tout le reste est à faire. Rédigé à partir de la spécification « Écran Agents d'Atlas » du 2026-12-30 et de sa revue du 2026-12-31.  
+> **Statut** : Brouillon. Assistant du portail sans IA fait le 2026-12-30 (PR 295) et complété le 2026-12-31 (PR 303) ; passage de main écrit par le serveur fait le 2026-12-31 (lot 0, PR 311) ; écran Agents IA commencé le 2026-12-31 (lot 1, première demande de fusion : clés de module, états, lecture, allumage, écran des cartes, menu) ; tout le reste est à faire. Rédigé à partir de la spécification « Écran Agents d'Atlas » du 2026-12-30 et de sa revue du 2026-12-31.  
 > **Source de vérité** : Oui (assistant du portail, suivi des leads, estimation du bien, diffusion des annonces, écran Agents IA, volet plateforme)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-31, commit `94cafa2`  
@@ -29,7 +29,7 @@ Dans ce document, « agent IA » désigne toujours le logiciel. « Agent » seul
 |---|---|---|---|
 | A0 | Assistant du portail sans IA : fenêtre, recherche guidée, réponses tirées de la fiche, saisie libre lue par mots-clés, passage de main, modes `ATLAS` et `AGENCY` | Fait le 2026-12-30 et le 2026-12-31 ; interrupteur unique pour tout le serveur, éteint par défaut | — |
 | 0 | Cette spécification, codes, passage de main reconstruit par le serveur | Fait le 2026-12-31 (PR 310 : documents et maquette ; PR 311 : passage de main) | 2 à 3 |
-| 1 | Écran Agents IA : cartes, états, quotas, aperçu | À faire | 4 à 6 |
+| 1 | Écran Agents IA : cartes, états, quotas, aperçu | En cours. Fait le 2026-12-31 : clés de module, états, lecture et allumage, écran des cartes, consommation, menu. Reste : panneau de réglages, aperçu, historique, parcours 51 ; les chiffres et le « à traiter » de chaque carte arrivent avec le lot de leur agent IA | 4 à 6 |
 | 2 | Assistant du portail, suite sans IA : interrupteur par agence, plafond, accueil, accord nominatif, doublons, parcours Playwright | À faire | 5 à 8 |
 | 3 | Diffusion : contrôle de qualité, surveillance des flux, alertes | À faire | 5 à 8 |
 | 4 | Estimation : calcul, masquage, fiabilité, PDF | À faire | 6 à 9 |
@@ -90,6 +90,8 @@ Le client qui a un espace par lien personnel n'a pas d'assistant dans cette vers
 | EX-AGT-008 | Éteindre un agent IA doit arrêter ses envois à venir et garder ce qu'il a déjà produit. | 1 |
 | EX-AGT-009 | Un agent qui ouvre un élément d'un agent IA éteint doit lire pourquoi : « [Nom de l'agent IA] est éteint pour votre agence. » | 1 |
 | EX-AGT-010 | Chaque allumage, extinction et changement de réglage doit être tracé avec son auteur et sa date. | 1 |
+
+État au 2026-12-31 (lot 1, première demande de fusion) : EX-AGT-001 à 004, 007, 008 et 010 sont faites. EX-AGT-005 et 006 n'ont que leur structure : chaque carte rend trois chiffres et un « à traiter » vides (`null`), affichés « — » avec la ligne « Pas encore de chiffres pour cet agent IA. », jamais zéro ni « Rien à traiter », parce qu'aucun compteur n'existe avant le lot de chaque agent IA (lots 2 à 5). EX-AGT-009 arrive avec le premier écran d'un agent IA (lot 3). Allumer ne demande pas de confirmation ; éteindre en demande une, qui dit ce qui s'arrête et que rien n'est supprimé.
 
 ### UC-AGT2 — Essayer un agent IA avant de l'allumer
 
@@ -265,7 +267,7 @@ Aucune migration au lot 1 : la section `agents` se range dans la colonne JSON `o
 
 | Table | Colonnes propres | Contraintes | Lot |
 |---|---|---|---|
-| `organization_settings.settings`, section `agents` (JSON, à côté de `ai`) | par agent IA : `enabled`, `settings`, `changedAt`, `changedBy` | clés dans `AGENT_KEY` ; aucune migration | 1 |
+| `organization_settings.settings`, section `agents` (JSON, à côté de `ai`) | par agent IA : `enabled`, `ai` (l'administrateur demande l'IA pour cet agent IA), `settings`, `changedAt`, `changedBy` (identifiant), `changedByName` (nom affiché au moment du changement) | clés dans `AGENT_KEY` ; aucune migration ; relue en base à chaque appel | 1 |
 | `portal_assistant_day` | `org_id` (organisation de la plateforme pour le mode `ATLAS`), `day`, `conversations`, `handoffs` | unique `(org_id, day)` ; aucune donnée personnelle | 2 |
 | `listing_alert` | `annonce_id`, `kind`, `severity`, `status`, `ignore_reason`, `detected_at`, `closed_at`, `closed_by` | `kind` dans `LISTING_ALERT_KIND` ; `status` dans `OPEN, FIXED, IGNORED` ; une alerte ouverte par `(annonce_id, kind)` | 3 |
 | `valuation` | `annonce_id` ou description du bien, `scope` (`DISTRICT`, `CITY`), `low`, `median`, `high`, `price_per_m2`, `comparables_count`, `reliability`, `rules_version`, `comparables` (JSON réduit), `pitch`, `pitch_by_ai` | `reliability` dans `GOOD, MEDIUM, LOW` ; chiffres nuls ensemble sous trois comparables | 4 |
@@ -316,8 +318,8 @@ Les routes d'agence sont sous `@RequiresFeature` de l'agent IA concerné. Un él
 | POST | `/api/v1/portal/assistant/handoff` | Public | 201 nom de l'annonceur (vide pour un particulier) ; 400 `CONSENT_REQUIRED`, ou corps refusé (plus de 40 étapes, texte saisi de plus de 600 caractères, sujet inconnu) ; 404 `ANNONCE_NOT_FOUND` ; 429 ; 409 `ASSISTANT_OFF` avec le renvoi au formulaire (lot 2) | A0 ; corps changé au lot 0 : `steps` remplace `transcript`. Chaque étape porte `kind` (`QUESTION` ou `TEXT`), `annonceId`, puis `topic` (`PRICE`, `SURFACE`, `DISTRICT`, `FEATURES`, `OTHER`, `ADDRESS`, `NEGOTIATION`, `VISIT`) et `typed` pour une question, ou `text` pour un texte saisi. Un `transcript` encore envoyé est ignoré |
 | POST | `/api/v1/portal/assistant/conversations` | Public | 204 ; 429 `ASSISTANT_DAILY_CAP` | 2 |
 | POST | `/api/v1/portal/assistant/messages` | Public | 200 réponse ; 403 `HUMAN_CHECK_REQUIRED` ; 429 `ASSISTANT_MESSAGE_LIMIT` ; 503 `LLM_UNAVAILABLE` (l'écran repasse sans IA) | 7 |
-| GET | `/api/v1/agents` | ADMIN, MANAGER | 200 cartes : état, prérequis, chiffres, à traiter, consommation | 1 |
-| PUT | `/api/v1/agents/{key}` | ADMIN | 200 ; 400 `AGENT_SETTINGS` ; 403 ; 409 `AGENT_BLOCKED` avec la liste des prérequis | 1 |
+| GET | `/api/v1/agents` | ADMIN, MANAGER ; équipe Atlas en accès support, en lecture | 200 `{editable, support, suspended, readOnly, aiQuotaReached, consumption, agents, atlasIa}` ; une carte par agent IA dont le module est ouvert : `key`, `name`, `state`, `enabled`, `ai`, `blockers`, `planRequired`, `figures`, `todo`, `changedAt`, `changedByName` ; 403 `FEATURE_DISABLED` quand aucun des quatre modules n'est ouvert | 1 |
+| PUT | `/api/v1/agents/{key}` | ADMIN | Corps `{enabled, ai}`, un champ absent reste inchangé. 200 la carte à jour, y compris En attente quand il manque un prérequis que l'agence peut lever (la décision est gardée) ; 400 `AGENT_SETTINGS` (aucun champ) ; 402 `SUBSCRIPTION_READ_ONLY` ; 403 `AGENT_ADMIN_ONLY` (autre rôle, équipe Atlas) ou `FEATURE_DISABLED` (module coupé) ; 404 `AGENT_UNKNOWN` ; 409 `AGENT_BLOCKED` avec la liste des blocages que l'agence ne lève pas seule (forfait), sans rien écrire. Une valeur déjà enregistrée n'écrit rien | 1 |
 | POST | `/api/v1/agents/{key}/preview` | ADMIN, MANAGER | 200 réponse d'essai ; rien n'est écrit | 1 |
 | POST | `/api/v1/agents/{key}/test-runs` | ADMIN, MANAGER | 200 résultat par question | 7 |
 | GET | `/api/v1/listing-alerts?status&annonceId` | ADMIN, PRO | 200, limité aux annonces lisibles | 3 |
@@ -382,7 +384,7 @@ Tests à écrire avec chaque lot. `Agents`, `FollowUpPlan`, `Valuation`, `Listin
 | ID | Exigence | Critère | Test |
 |---|---|---|---|
 | CA-AGT-001 | EX-AGT-001, 002 | Étant donné une agence sans aucun réglage, quand l'administrateur ouvre l'écran, alors cinq cartes s'affichent et les quatre agents IA sont Éteint. | `Agents`, `agents-ia.component.spec.ts` |
-| CA-AGT-002 | EX-AGT-003 | Étant donné WhatsApp non relié, quand l'administrateur allume le suivi des leads, alors 409 `AGENT_BLOCKED` avec `WHATSAPP_NOT_LINKED`, et la carte passe En attente avec le lien vers le réglage. | `Agents` |
+| CA-AGT-002 | EX-AGT-003 | Étant donné WhatsApp non relié, quand l'administrateur allume le suivi des leads, alors 200, sa décision est gardée et la carte passe En attente avec `WHATSAPP_NOT_LINKED` et le lien vers le réglage ; l'agent IA démarre seul quand WhatsApp est relié et qu'un modèle est approuvé. Étant donné un forfait qui n'inclut pas l'agent IA, alors 409 `AGENT_BLOCKED` avec `PLAN`, rien n'est écrit et la carte est Bloquée. (Corrigé le 2026-12-31, à confirmer : la première rédaction répondait 409 tout en changeant la carte, ce qui contredit la règle « un refus n'écrit rien ».) | `Agents`, `agents-ia.component.spec.ts` |
 | CA-AGT-003 | EX-AGT-004 | Étant donné un manager, quand il lit `/api/v1/agents`, alors 200 ; quand il appelle `PUT`, alors 403. Un agent reçoit 403 aux deux. | `Agents` |
 | CA-AGT-004 | EX-AGT-005, 006 | Étant donné trois plans à valider, alors la carte affiche « À traiter (3) » et le lien ouvre « Relances et visites » filtrée. | Parcours 51 |
 | CA-AGT-005 | EX-AGT-007, 124 | Étant donné le quota d'IA du mois atteint, alors la carte passe Allumé sans IA et aucun appel à un modèle ne part. | `Agents`, `AssistantQuotaBackendE2ETest` |
@@ -483,6 +485,12 @@ Par agent IA et par agence, jamais par personne :
 
 ### Écarts connus avec le code
 
+- Une agence suspendue ne peut pas ouvrir l'écran : le garde de suspension refuse toutes ses requêtes (403 `ORG_SUSPENDED`) avant l'écran. Le bandeau « Votre agence est suspendue » n'est donc lu que par l'équipe Atlas en accès support ; côté agence, l'effet de la suspension est que plus aucun agent IA ne travaille et que l'assistant quitte son domaine.
+- `MODULE_OFF` n'apparaît jamais dans une carte : un agent IA dont le module est coupé n'a pas de carte, et l'écran entier répond 403 `FEATURE_DISABLED` quand les quatre modules sont coupés.
+- `TEMPLATE_NOT_APPROVED` veut dire au lot 1 « WhatsApp relié, aucun modèle approuvé pour l'agence » ; le lot 5 le resserre aux modèles du plan de suivi.
+- Les chiffres sur 7 jours et le « à traiter » sont rendus vides au lot 1 : le dossier d'un visiteur transmis ne porte pas de marque structurée (seulement une note), et les autres agents IA n'ont pas encore de tables. Chaque compteur arrive avec son lot.
+- Les appels à un modèle faits par un agent IA ne sont pas encore comptés dans le quota d'IA : seuls les messages d'Atlas IA le sont. Le compte par code de fonction arrive avec le premier appel (lot 4).
+- La variable `ATLAS_FEATURES_OFF_BY_DEFAULT` remplace la liste par défaut au lieu de la compléter : sur un serveur qui la définit, les quatre clés `module.agent.*` doivent y être ajoutées avant le déploiement du lot 1, sinon les quatre modules sont ouverts à toutes les agences (les agents IA restent éteints tant qu'un administrateur ne les allume pas).
 - L'assistant a un seul interrupteur pour tout le serveur (`atlas.portal-assistant.enabled`) : EX-AGT-039 le remplace par un interrupteur par agence et un pour le portail commun.
 - Sur le domaine d'une agence, c'est l'écran qui écarte les annonces des autres agences ; le passage de main, lui, est refusé par le serveur. EX-AGT-034 porte la limite de la recherche au serveur.
 - Le dossier ne recopie pas la réponse « Autres informations » : il dit que l'assistant a cité les autres informations de la fiche. Les prix y sont écrits en entier (« 1 450 000 MAD ») alors que la fenêtre les abrège (« 1.45 M MAD »).
