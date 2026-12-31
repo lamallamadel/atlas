@@ -78,6 +78,7 @@ export class RechercheComponent implements OnInit {
       if (params['tx'])     this.filters.tx    = params['tx'];
       if (params['ville'])  this.filters.ville  = params['ville'];
       if (params['prixMax']) this.filters.prixMax = +params['prixMax'];
+      if (params['pieces']) this.filters.pieces = +params['pieces'] || 0;
       if (params['categorie']) this.filters.categorie = params['categorie'];
       if (params['quartier']) this.filters.quartier = params['quartier'];
       this.loadFacets();

@@ -1,0 +1,156 @@
+@if (config()?.enabled) {
+  @if (!open()) {
+    <button type="button" class="at-btn at-btn-primary pa-launcher" aria-haspopup="dialog" (click)="openPanel()">
+      {{ 'Une question ? L’assistant répond' | t }}
+    </button>
+  } @else {
+    <section class="pa-panel" role="dialog" aria-labelledby="pa-title">
+      <header class="pa-head">
+        <div>
+          <h2 id="pa-title" class="pa-title">{{ title() }}</h2>
+          <p class="pa-subtitle">{{ 'Réponses automatiques, sans IA' | t }}</p>
+        </div>
+        <button type="button" class="pa-close" (click)="close()" [attr.aria-label]="'Fermer l’assistant' | t">
+          <ds-icon name="close" [size]="20" aria-hidden="true"></ds-icon>
+        </button>
+      </header>
+
+      <div #thread class="pa-thread" tabindex="0" role="region" [attr.aria-label]="'Conversation' | t">
+        <p class="pa-notice">{{ 'Assistant automatique, sans IA : il répond seulement avec ce qui est écrit sur les annonces. Rien n’est gardé tant que vous ne demandez pas à être recontacté(e).' | t }}</p>
+
+        <ol class="pa-log" aria-live="polite">
+          @for (m of messages(); track $index) {
+            <li class="pa-msg" [class.pa-visitor]="m.from === 'VISITOR'" [class.pa-wide]="m.links?.length">
+              <span class="pa-sr">{{ (m.from === 'VISITOR' ? 'Vous' : 'Assistant') | t }} :</span>
+              <span class="pa-bubble" dir="auto">{{ m.text }}</span>
+              @if (m.links?.length) {
+                <ul class="pa-links">
+                  @for (k of m.links; track k.url) {
+                    <li>
+                      <a [routerLink]="k.url" (click)="close()">
+                        <span class="pa-link-title">{{ k.title }}</span>
+                        <span class="pa-link-price"><bdi>{{ k.price }}</bdi></span>
+                        <span class="pa-link-meta">{{ k.meta }}</span>
+                      </a>
+                    </li>
+                  }
+                </ul>
+              }
+            </li>
+          }
+        </ol>
+
+        @switch (step()) {
+          @case ('menu') {
+            @if (inScope()) {
+              @if (topics().length) {
+                <div class="pa-chips" role="group" [attr.aria-label]="'Questions sur cette annonce' | t">
+                  @for (q of topics(); track q.topic) {
+                    <button type="button" class="pa-chip" (click)="ask(q.topic, q.label)">{{ q.label | t }}</button>
+                  }
+                </div>
+              }
+              <div class="pa-chips">
+                <button type="button" class="pa-chip pa-main" (click)="visit()">{{ 'Réserver une visite' | t }}</button>
+                <button type="button" class="pa-chip pa-main" (click)="startContact()">{{ 'Être recontacté(e)' | t }}</button>
+                <button type="button" class="pa-chip" (click)="startSearch()">{{ 'Chercher un autre bien' | t }}</button>
+              </div>
+            } @else {
+              <div class="pa-chips">
+                <button type="button" class="pa-chip pa-main" (click)="startSearch()">{{ 'Chercher un bien' | t }}</button>
+                <button type="button" class="pa-chip" (click)="steps('achat')">{{ 'Les étapes d’un achat' | t }}</button>
+                <button type="button" class="pa-chip" (click)="steps('location')">{{ 'Les étapes d’une location' | t }}</button>
+              </div>
+            }
+          }
+          @case ('tx') {
+            <div class="pa-chips" role="group" [attr.aria-label]="'Vous cherchez à' | t">
+              <button type="button" class="pa-chip" (click)="pickTx('vente', 'Acheter')">{{ 'Acheter' | t }}</button>
+              <button type="button" class="pa-chip" (click)="pickTx('location', 'Louer')">{{ 'Louer' | t }}</button>
+            </div>
+          }
+          @case ('city') {
+            <div class="pa-chips" role="group" [attr.aria-label]="'Ville' | t">
+              @for (c of cities().slice(0, 8); track c) {
+                <button type="button" class="pa-chip" (click)="pickCity(c)">{{ c | t }}</button>
+              }
+              <button type="button" class="pa-chip" (click)="pickCity('')">{{ 'Toutes les villes' | t }}</button>
+            </div>
+          }
+          @case ('budget') {
+            <div class="pa-chips" role="group" [attr.aria-label]="'Budget maximum' | t">
+              @for (b of budgets(); track b) {
+                <button type="button" class="pa-chip" (click)="pickBudget(b)"><bdi>{{ budgetLabel(b) }}</bdi></button>
+              }
+              <button type="button" class="pa-chip" (click)="pickBudget(null)">{{ 'Sans limite' | t }}</button>
+            </div>
+          }
+          @case ('rooms') {
+            <div class="pa-chips" role="group" [attr.aria-label]="'Nombre de pièces' | t">
+              @for (n of [1, 2, 3, 4]; track n) {
+                <button type="button" class="pa-chip" (click)="pickRooms(n)">{{ roomsLabel(n) }}</button>
+              }
+              <button type="button" class="pa-chip" (click)="pickRooms(0)">{{ 'Peu importe' | t }}</button>
+            </div>
+          }
+          @case ('results') {
+            <div class="pa-chips">
+              @if (found() && config()?.mode !== 'AGENCY') {
+                <button type="button" class="pa-chip pa-main" (click)="seeAll()">{{ 'Voir tous les résultats' | t }}</button>
+              }
+              <button type="button" class="pa-chip" (click)="startSearch()">{{ 'Recommencer la recherche' | t }}</button>
+              <button type="button" class="pa-chip" (click)="backToMenu()">{{ 'Autre chose' | t }}</button>
+            </div>
+          }
+          @case ('contact') {
+            <form class="pa-form" (ngSubmit)="handoff()">
+              <p class="pa-hint">{{ 'Votre demande et cette conversation seront transmises à {annonceur}.' | t: { annonceur: publisher() } }}</p>
+              <div class="at-form-group">
+                <label class="at-form-label" for="pa-name">{{ 'Votre nom' | t }} <span class="at-req">*</span></label>
+                <input id="pa-name" name="name" class="at-form-input" autocomplete="name" maxlength="255" [(ngModel)]="form.name"/>
+              </div>
+              <div class="at-form-group">
+                <label class="at-form-label" for="pa-phone">{{ 'Téléphone (WhatsApp)' | t }}</label>
+                <input id="pa-phone" name="phone" class="at-form-input" type="tel" autocomplete="tel" dir="ltr" maxlength="50" [(ngModel)]="form.phone"/>
+              </div>
+              <div class="at-form-group">
+                <label class="at-form-label" for="pa-email">{{ 'Email' | t }}</label>
+                <input id="pa-email" name="email" class="at-form-input" type="email" autocomplete="email" dir="ltr" maxlength="255" [(ngModel)]="form.email"/>
+              </div>
+              <p class="pa-hint">{{ 'Un téléphone ou un e-mail suffit.' | t }}</p>
+              <label class="at-consent-label">
+                <input type="checkbox" name="consent" [(ngModel)]="form.consent"/>
+                {{ consentText | t }}
+              </label>
+              @if (error()) {
+                <div class="at-error-banner visible" role="alert">{{ error() }}</div>
+              }
+              <div class="pa-chips">
+                <button type="submit" class="pa-chip pa-main" [disabled]="!canSend()">{{ (sending() ? 'Envoi…' : 'Transmettre ma demande') | t }}</button>
+                <button type="button" class="pa-chip" (click)="backToMenu()">{{ 'Annuler' | t }}</button>
+              </div>
+            </form>
+          }
+          @case ('sent') {
+            <div class="pa-chips">
+              <button type="button" class="pa-chip" (click)="backToMenu()">{{ 'Autre chose' | t }}</button>
+              <button type="button" class="pa-chip" (click)="close()">{{ 'Fermer' | t }}</button>
+            </div>
+          }
+        }
+        @if (searching()) {
+          <button type="button" class="pa-cancel" (click)="backToMenu()">{{ 'Annuler' | t }}</button>
+        }
+      </div>
+
+      <form class="pa-composer" (ngSubmit)="send()">
+        <label class="pa-sr" for="pa-question">{{ 'Votre message' | t }}</label>
+        <textarea #composer id="pa-question" name="question" rows="1" maxlength="600" [placeholder]="'Écrivez votre message…' | t"
+          [(ngModel)]="question" (keydown.enter)="onEnter($event)"></textarea>
+        <button type="submit" class="pa-send" [disabled]="!question.trim()" [attr.aria-label]="'Envoyer' | t">
+          <ds-icon name="send" [size]="20" aria-hidden="true"></ds-icon>
+        </button>
+      </form>
+    </section>
+  }
+}

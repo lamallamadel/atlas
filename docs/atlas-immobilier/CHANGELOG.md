@@ -1,3 +1,10 @@
+# Changelog — assistant-portail-saisie-libre-2026-12-31
+
+- Assistant du portail : les choix sont dans la conversation, sous le dernier message, qui défile seule ; la zone de saisie reste visible et libre à chaque étape, formulaire de contact compris.
+- Un texte tapé est lu par mots connus, en français et en arabe, sans IA (`assistant-understanding.ts`) : sujet de la fiche, achat ou location, ville du portail, budget, pièces, visite, contact. Non compris, l'assistant le dit.
+- Corrigé : titre illisible, « 2 pièces ou plus » alors que la recherche est exacte, « Voir tous les résultats » sans résultat, nombre de pièces perdu en ouvrant la recherche (`?pieces=`), montants à l'envers en arabe.
+- Pile locale : `ATLAS_PORTAL_ASSISTANT_ENABLED` passe par `infra/.env` ; éteint par défaut.
+
 # Changelog — dependances-ecrans-2026-12-30
 
 - Écrans : mises à jour mineures de l'agenda (FullCalendar), des graphiques (Chart.js, D3), des alertes en direct (STOMP) et de zone.js.
