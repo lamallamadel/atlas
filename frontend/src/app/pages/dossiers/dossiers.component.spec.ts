@@ -710,6 +710,80 @@ describe('DossiersComponent', () => {
       expect(lastList().status).toBeUndefined();
     });
 
+    describe('EX-CRM-051 : résumés des cartes du tableau', () => {
+      const summaryOf = (id: number) => ({ id, caseType: SALE, subject: null, amount: { value: 1000 + id, currency: 'MAD', kind: 'LISTED_PRICE' }, next: null });
+      const dossiersOf = (from: number, n: number) => Array.from({ length: n }, (_, i) => ({ id: from + i, leadName: `Vendeur ${from + i}`, status: 'NEW', caseType: SALE }));
+      const summaryCalls = () => (dossierApiService.summaries as any).mock.calls.map((c: any[]) => c[0] as number[]);
+
+      beforeEach(() => {
+        (dossierApiService.summaries as any).mockImplementation((ids: number[]) => of(ids.map(summaryOf)));
+      });
+
+      it('le tableau lit le résumé de ses cartes avec elles, et le donne au tableau', () => {
+        fixture.detectChanges();
+        // Six colonnes communes, deux dossiers chacune : douze cartes, une seule demande de résumé.
+        let from = 1;
+        (dossierApiService.list as any).mockImplementation(() => { const p = page(dossiersOf(from, 2)); from += 2; return of(p); });
+        (dossierApiService.summaries as any).mockClear();
+        component.showKanban();
+        expect(summaryCalls()).toEqual([[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]]);
+        expect(component.board).toHaveLength(12);
+        expect([...component.boardSummaries.keys()]).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+        expect(component.boardSummaries.get(7)!.amount!.value).toBe(1007);
+      });
+
+      it('au-delà de cent cartes, une demande par centaine : le serveur n’en résume pas plus', () => {
+        fixture.detectChanges();
+        let from = 1;
+        (dossierApiService.list as any).mockImplementation(() => { const p = page(dossiersOf(from, 25)); from += 25; return of(p); });
+        (dossierApiService.summaries as any).mockClear();
+        component.showKanban();
+        expect(summaryCalls().map((ids: number[]) => ids.length)).toEqual([100, 50]);
+        expect(summaryCalls()[1][0]).toBe(101);
+        expect(component.boardSummaries.size).toBe(150);
+      });
+
+      it('un tableau sans dossier ne demande aucun résumé', () => {
+        fixture.detectChanges();
+        dossierApiService.list.and.returnValue(of(page([])));
+        (dossierApiService.summaries as any).mockClear();
+        component.showKanban();
+        expect(dossierApiService.summaries).not.toHaveBeenCalled();
+        expect(component.boardLoading).toBe(false);
+      });
+
+      it('si le résumé ne répond pas, le tableau s’affiche quand même, avec ses cartes communes', () => {
+        fixture.detectChanges();
+        (dossierApiService.summaries as any).mockReturnValue(throwError(() => new Error('500')));
+        component.showKanban();
+        expect(component.boardFailed).toBe(false);
+        expect(component.boardLoading).toBe(false);
+        expect(component.board.length).toBeGreaterThan(0);
+        expect(component.boardSummaries.size).toBe(0);
+      });
+
+      it('« Voir plus » lit le résumé des cartes ajoutées et garde ceux déjà lus', () => {
+        fixture.detectChanges();
+        component.showKanban();
+        const before = [...component.boardSummaries.keys()];
+        expect(before).toEqual([1]);
+        dossierApiService.list.and.returnValue(of(page(dossiersOf(40, 2))));
+        (dossierApiService.summaries as any).mockClear();
+        component.loadMoreOf('NEW');
+        expect(summaryCalls()).toEqual([[40, 41]]);
+        expect([...component.boardSummaries.keys()]).toEqual([1, 40, 41]);
+        expect(component.board.map(d => d.id)).toEqual(expect.arrayContaining([40, 41]));
+      });
+
+      it('après un dépôt, le tableau relit ses cartes et leurs résumés : la prochaine action a pu changer', () => {
+        fixture.detectChanges();
+        component.showKanban();
+        (dossierApiService.summaries as any).mockClear();
+        component.loadBoard();
+        expect(dossierApiService.summaries).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('EX-CRM-052 : sans réponse des compteurs, le tableau du type garde les six colonnes communes', () => {
       (dossierApiService.facets as any).mockReturnValue(throwError(() => new Error('500')));
       fixture.detectChanges();

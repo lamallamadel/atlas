@@ -47,7 +47,7 @@ import {
 } from '../../design-system';
 import { LISTED_DOSSIER_TYPES, dossierType } from '../../utils/dossier-types';
 import { stageLabel } from '../../utils/dossier-stages';
-import { summaryAmount, summaryNextTitle, summaryNextWhen, summaryPlace, summaryPropertyFacts, summarySubject } from '../../utils/dossier-summary';
+import { summaryAmount, summaryAmountNote, summaryMissingSubject, summaryNextTitle, summaryNextWhen, summaryPlace, summaryPropertyFacts, summarySubject } from '../../utils/dossier-summary';
 import { CommonModule } from '@angular/common';
 
 import { WriteActionDirective } from '../../directives/write-action.directive';
@@ -294,17 +294,14 @@ export class DossiersComponent implements OnInit {
   /** Recherche ou bien ; l'annonce du dossier quand le résumé n'en dit rien. */
   readonly subject = (d: DossierResponse): string => summarySubject(this.summary(d)) || d.annonceTitle || '';
   /** Ce qui manque encore, quand ni recherche ni bien ne sont connus. */
-  readonly subjectMissing = (d: DossierResponse): string => (this.type(d).family === 'mandate' ? 'Bien à préciser' : 'Recherche à préciser');
+  readonly subjectMissing = (d: DossierResponse): string => summaryMissingSubject(this.type(d));
   readonly place = (d: DossierResponse): string => summaryPlace(this.summary(d));
   readonly propertyFacts = (d: DossierResponse): string => summaryPropertyFacts(this.summary(d));
   readonly amount = (d: DossierResponse): string => summaryAmount(this.summary(d));
   /** Nom entier du chiffre clé pour qui n'en voit pas la colonne : « Budget maximum », « Loyer demandé »… */
   readonly figure = (d: DossierResponse): string => this.type(d).keyFigure?.label ?? 'Montant';
   /** Sous le montant : ce qu'il mesure quand la liste mêle les types, et « par mois » pour un loyer. */
-  readonly amountNote = (d: DossierResponse): string => {
-    const figure = this.type(d).keyFigure;
-    return [this.selectedType ? '' : figure?.short, figure?.perMonth ? 'par mois' : ''].filter(Boolean).join(', ');
-  };
+  readonly amountNote = (d: DossierResponse): string => summaryAmountNote(this.type(d), !this.selectedType);
   /** Dans l'aperçu : « Loyer maximum par mois ». */
   readonly figureLabel = (d: DossierResponse): string => {
     const figure = this.type(d).keyFigure;
@@ -489,6 +486,8 @@ export class DossiersComponent implements OnInit {
   /** Type dont le tableau montre les étapes : celui des colonnes affichées, pas celui en cours de chargement. */
   private boardType = '';
   boardTotals: Record<string, number> = {};
+  /** Résumé par type des cartes du tableau (SF-03 EX-CRM-051) ; vide si le serveur ne l'a pas rendu. */
+  boardSummaries: ReadonlyMap<number, DossierSummary> = new Map();
   boardLoading = false;
   boardFailed = false;
   boardMore: string | null = null;
@@ -497,6 +496,8 @@ export class DossiersComponent implements OnInit {
   /** Le tableau attend les étapes du type, qui arrivent avec les compteurs. */
   private boardWaiting = false;
   private static readonly BOARD_SIZE = 25;
+  /** Nombre de dossiers que le serveur résume en une demande (`GET /dossiers/summaries`). */
+  private static readonly SUMMARY_BATCH = 100;
 
   /** Ce que montrent les colonnes, et où se conclut un dossier. */
   get boardHint(): string {
@@ -539,13 +540,30 @@ export class DossiersComponent implements OnInit {
     if (!byType) this.loadColumns([]);
   }
 
+  /**
+   * Résumés des cartes, lus avec leurs dossiers pour que la carte s'affiche d'un coup. Le serveur en
+   * rend cent par demande : une demande par centaine. Un échec laisse les cartes communes.
+   */
+  private withSummaries<T>(source: Observable<T>, dossiersOf: (value: T) => DossierResponse[]): Observable<{ value: T; summaries: DossierSummary[] }> {
+    return source.pipe(switchMap(value => {
+      const ids = dossiersOf(value).map(d => d.id);
+      const batches: number[][] = [];
+      for (let i = 0; i < ids.length; i += DossiersComponent.SUMMARY_BATCH) batches.push(ids.slice(i, i + DossiersComponent.SUMMARY_BATCH));
+      if (!batches.length) return of({ value, summaries: [] as DossierSummary[] });
+      return forkJoin(batches.map(batch => this.dossierApiService.summaries(batch).pipe(catchError(() => of([] as DossierSummary[]))))).pipe(
+        map(lists => ({ value, summaries: lists.flat() })),
+      );
+    }));
+  }
+
   private loadColumns(stages: KanbanStage[]): void {
     const ids = stages.length ? stages.map(s => s.statusCode) : Object.values(DossierStatus) as string[];
     this.boardLoad?.unsubscribe();
-    this.boardLoad = forkJoin(ids.map(id => this.column(id, 0, stages.length > 0))).subscribe({
-      next: pages => {
+    this.boardLoad = this.withSummaries(forkJoin(ids.map(id => this.column(id, 0, stages.length > 0))), pages => pages.flatMap(p => p.content)).subscribe({
+      next: ({ value: pages, summaries }) => {
         this.boardStages = stages;
         this.boardType = stages.length ? this.selectedType : '';
+        this.boardSummaries = new Map(summaries.map(s => [s.id, s]));
         this.board = pages.flatMap(p => p.content);
         this.boardTotals = Object.fromEntries(ids.map((id, i) => [id, pages[i].totalElements]));
         this.boardPages = {};
@@ -558,10 +576,11 @@ export class DossiersComponent implements OnInit {
   loadMoreOf(id: string): void {
     const page = (this.boardPages[id] ?? 0) + 1;
     this.boardMore = id;
-    this.boardLoad = this.column(id, page, this.boardStages.length > 0).subscribe({
-      next: p => {
+    this.boardLoad = this.withSummaries(this.column(id, page, this.boardStages.length > 0), p => p.content).subscribe({
+      next: ({ value: p, summaries }) => {
         this.boardPages[id] = page;
         const known = new Set(this.board.map(d => d.id));
+        this.boardSummaries = new Map([...this.boardSummaries, ...summaries.map(s => [s.id, s] as const)]);
         this.board = [...this.board, ...p.content.filter(d => !known.has(d.id))];
         this.boardTotals = { ...this.boardTotals, [id]: p.totalElements };
         this.boardMore = null;

@@ -20,6 +20,13 @@ const CARDS_WON: DsKanbanCard[] = [
   { id: 4, title: 'Paul Leroy — Duplex Paris 11', subtitle: '520 000 € · #1039', status: 'won', badge: 'Gagné', badgeStatus: 'won', assigneeInitials: 'PL' },
 ];
 
+/** Carte avec précision, chiffre mis en avant et échéance en toutes lettres. */
+const CARDS_DETAILED: DsKanbanCard[] = [
+  { id: 20, title: 'Nadia Idrissi', subtitle: 'Achat · Appartement · 3 pièces min. · 90 m² min.', detail: 'Malabata, Iberia · Tanger', figure: '2 400 000 MAD', figureLabel: 'Budget maximum', figureNote: 'Budget', markIcon: 'search', markTone: 'marine', status: 'new', badge: '#1042', badgeStatus: 'new', dueDate: 'Rappeler le client · En retard · Hier', dueDateUrgent: true, tags: ['Score 72', 'WhatsApp'] },
+  { id: 21, title: 'Karim Bennis', subtitle: 'Mandat de location · Studio meublé', detail: 'Centre · Tanger', figure: '6 500 MAD', figureLabel: 'Loyer demandé', figureNote: 'Loyer demandé, par mois', markIcon: 'building', markTone: 'copper', status: 'new', badge: '#1043', badgeStatus: 'new', dueDate: 'Rendez-vous · Agence Malabata · Demain à 14:30' },
+  { id: 22, title: 'Prospect sans projet', subtitle: 'Prospect · Recherche à préciser', markIcon: 'user', markTone: 'neutral', status: 'new', badge: '#1044', badgeStatus: 'new', dueDate: 'Aucune action prévue' },
+];
+
 const COL_NEW: DsKanbanColumn = {
   id: 'new', label: 'Nouveaux', color: 'marine', limit: 10, cards: CARDS_NEW,
 };
@@ -40,6 +47,11 @@ type Story = StoryObj<KanbanColumnComponent>;
 
 export const NewColumn: Story = {
   args: { column: COL_NEW, connectedTo: ['dsk-qualification', 'dsk-won'], loading: false },
+};
+
+/** Sous-titre sur deux lignes, précision, chiffre nommé et échéance : dépassée (rouge), à venir, absente. */
+export const DetailedCards: Story = {
+  args: { column: { id: 'new', label: 'Nouveaux', color: 'marine', cards: CARDS_DETAILED }, loading: false },
 };
 
 export const Loading: Story = {

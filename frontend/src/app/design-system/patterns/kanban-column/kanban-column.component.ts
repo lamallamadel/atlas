@@ -21,7 +21,16 @@ export type DsKanbanStatus = string;
 export interface DsKanbanCard {
   id: string | number;
   title: string;
+  /** Sous le titre, sur deux lignes au plus. */
   subtitle?: string;
+  /** Sous le sous-titre, sur une ligne : une précision (un lieu, une référence). */
+  detail?: string;
+  /** Chiffre mis en avant : « 2 400 000 MAD ». */
+  figure?: string;
+  /** Ce que mesure le chiffre, dit à un lecteur d'écran avant lui : « Budget maximum ». */
+  figureLabel?: string;
+  /** Écrit à côté du chiffre : « Budget, par mois ». */
+  figureNote?: string;
   /** Repère de type devant le titre (ds-type-mark) ; le type s'écrit aussi dans le sous-titre. */
   markIcon?: DsIconName;
   markTone?: DsTypeMarkTone;
@@ -30,7 +39,9 @@ export interface DsKanbanCard {
   badgeStatus?: DsBadgeStatus;
   assigneeInitials?: string;
   assigneeName?: string;
+  /** Échéance, en pied de carte : une date (« 6 mai ») ou une ligne entière (« Rappeler · Demain à 09:00 »). */
   dueDate?: string;
+  /** Échéance dépassée ou du jour : la ligne s'écrit en rouge et en gras, et ses mots le disent aussi. */
   dueDateUrgent?: boolean;
   tags?: string[];
   meta?: Record<string, string>;
@@ -151,6 +162,16 @@ export interface DsKanbanDropEvent {
               @if (card.subtitle) {
                 <div class="dsk-card__subtitle">{{ card.subtitle }}</div>
               }
+              @if (card.detail) {
+                <div class="dsk-card__detail">{{ card.detail }}</div>
+              }
+              @if (card.figure) {
+                <div class="dsk-card__figure">
+                  @if (card.figureLabel) { <span class="sr-only">{{ card.figureLabel }} :&ngsp;</span> }
+                  <strong>{{ card.figure }}</strong>
+                  @if (card.figureNote) { &ngsp;<span class="dsk-card__figure-note">{{ card.figureNote }}</span> }
+                </div>
+              }
 
               <!-- Tags -->
               @if (card.tags && card.tags.length > 0) {
@@ -165,8 +186,8 @@ export interface DsKanbanDropEvent {
               <div class="dsk-card__footer">
                 @if (card.dueDate) {
                   <span class="dsk-card__due" [class.dsk-card__due--urgent]="card.dueDateUrgent">
-                    <ds-icon name="calendar" [size]="16"></ds-icon>
-                    {{ card.dueDate }}
+                    <ds-icon name="calendar" [size]="16" aria-hidden="true"></ds-icon>
+                    <span>{{ card.dueDate }}</span>
                   </span>
                 }
                 <div class="dsk-card__footer-right">

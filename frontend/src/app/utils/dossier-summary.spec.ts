@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { DossierSummary, DossierSummaryNext } from '../services/dossier-api.service';
-import { summaryAmount, summaryNextTitle, summaryNextWhen, summaryPlace, summaryPropertyFacts, summarySubject, summaryWhen } from './dossier-summary';
+import { dossierType } from './dossier-types';
+import {
+  summaryAmount, summaryAmountNote, summaryMissingSubject, summaryNextLine, summaryNextTitle, summaryNextWhen, summaryPlace, summaryPropertyFacts,
+  summarySubject, summaryWhen,
+} from './dossier-summary';
 
 const summary = (over: Partial<DossierSummary> = {}): DossierSummary => ({ id: 1, caseType: 'CRM_LEAD_BUY', subject: null, amount: null, next: null, ...over });
 const subject = (over: Partial<NonNullable<DossierSummary['subject']>>): DossierSummary['subject'] =>
@@ -76,5 +80,27 @@ describe('dossier-summary (SF-03 EX-CRM-051)', () => {
     expect(summaryNextWhen(next({ at: '2026-12-30T00:00:00', late: true }), now)).toBe('En retard · Hier');
     expect(summaryNextWhen(next({ at: null }), now)).toBe('Sans échéance');
     expect(summaryNextWhen(undefined, now)).toBe('');
+  });
+
+  it('ce qui manque se dit selon la famille du type : un bien pour un mandat, une recherche sinon', () => {
+    expect(summaryMissingSubject(dossierType('CRM_MANDATE_RENT'))).toBe('Bien à préciser');
+    expect(summaryMissingSubject(dossierType('CRM_LEAD_BUY'))).toBe('Recherche à préciser');
+    expect(summaryMissingSubject(dossierType('CRM_LEAD'))).toBe('Recherche à préciser');
+  });
+
+  it('à côté du montant : ce qu’il mesure quand les types sont mêlés, « par mois » pour un loyer', () => {
+    expect(summaryAmountNote(dossierType('CRM_LEAD_BUY'), true)).toBe('Budget');
+    expect(summaryAmountNote(dossierType('CRM_LEAD_BUY'), false)).toBe('');
+    expect(summaryAmountNote(dossierType('CRM_MANDATE_RENT'), true)).toBe('Loyer demandé, par mois');
+    expect(summaryAmountNote(dossierType('CRM_LEAD_RENT'), false)).toBe('par mois');
+    expect(summaryAmountNote(dossierType('CRM_LEAD'), true)).toBe('');
+  });
+
+  it('la prochaine action tient en une ligne ; sans rien de prévu, le dossier le dit', () => {
+    const now = new Date(2026, 11, 31, 10, 0);
+    expect(summaryNextLine(next({ title: 'Rappeler le client', at: '2027-01-01T09:00:00' }), false, now)).toBe('Rappeler le client · Demain à 09:00');
+    expect(summaryNextLine(next({ title: 'Relancer', at: '2026-12-30T00:00:00', late: true }), false, now)).toBe('Relancer · En retard · Hier');
+    expect(summaryNextLine(null, false, now)).toBe('Aucune action prévue');
+    expect(summaryNextLine(undefined, true, now)).toBe('Dossier clôturé');
   });
 });

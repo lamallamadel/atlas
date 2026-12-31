@@ -26,14 +26,17 @@ WON → (final state)
 LOST → NEW, QUALIFYING (recovery)
 ```
 
-### 3. Compact Card Design
-Each card displays:
-- **Dossier ID**: Quick reference number
-- **Lead Information**: Name and phone number
-- **Property Link**: Associated annonce title
-- **Metadata**: Source, score (if available)
-- **Last Updated**: Date of last modification
-- **Drag Handle**: Visual indicator for draggable elements
+### 3. Card Design
+Each card says what the list row says for its type (SF-03 EX-CRM-051), read from the `summaries` input:
+- **Lead**: type mark and name
+- **Search or property**: what a buyer or tenant is looking for, or the property entrusted by a seller or landlord, on two lines at most; the type label comes first when the board mixes types
+- **Place**: wanted sectors, or the district and city of the property
+- **Key figure**: maximum budget, maximum rent, listed price or asked rent, with what it measures when types are mixed and "par mois" for a rent; the full name of the figure is read by screen readers
+- **Metadata**: source, score (if available)
+- **Next action**: next appointment or task, written in red with "En retard" when overdue; "Aucune action prévue" or "Dossier clôturé" otherwise
+- **Dossier ID** and **drag handle**
+
+A dossier without a summary (request failed, or not readable by the user) keeps the common card: type, phone, annonce title and last modification date.
 
 ### 4. Quick Filter
 - **Real-time Search**: Filters cards across all columns
@@ -66,6 +69,7 @@ Each card displays:
 | `dossiers` | `DossierResponse[]` | Array of dossiers to display |
 | `loading` | `boolean` | Shows loading spinner when true |
 | `quickFilter` | `string` | Filter value for quick search |
+| `summaries` | `ReadonlyMap<number, DossierSummary> \| null` | Per-type summary of the displayed dossiers (`GET /api/v1/dossiers/summaries`), keyed by dossier id |
 
 ### Output Events
 

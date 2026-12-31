@@ -8,7 +8,7 @@ import { PhoneFormatPipe } from '../pipes/phone-format.pipe';
 import { CommonModule } from '@angular/common';
 import { DsIconComponent, DsButtonComponent, DsTypeMarkComponent } from '../design-system';
 import { dossierType } from '../utils/dossier-types';
-import { summaryAmount, summaryNextTitle, summaryNextWhen, summaryPlace, summarySubject } from '../utils/dossier-summary';
+import { summaryAmount, summaryNextLine, summaryPlace, summarySubject } from '../utils/dossier-summary';
 
 export interface DossierAction {
   type: 'call' | 'message' | 'view' | 'more';
@@ -216,10 +216,8 @@ export class MobileDossierCardComponent {
     return figure ? `${figure.label}${figure.perMonth ? ' par mois' : ''}` : 'Montant';
   });
   readonly next = computed(() => {
-    const next = this.summary()?.next;
-    if (next) return `${summaryNextTitle(next)} · ${summaryNextWhen(next)}`;
     const status = this.dossier().status;
-    return status === 'WON' || status === 'LOST' ? 'Dossier clôturé' : 'Aucune action prévue';
+    return summaryNextLine(this.summary()?.next, status === 'WON' || status === 'LOST');
   });
   /** Source lisible (jamais un code comme BOURSE_MANDATS). */
   origin(): string | null {
