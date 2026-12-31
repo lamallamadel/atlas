@@ -1,0 +1,485 @@
+# SF-33 Agents IA : plan d'implémentation
+
+> **Objet** : livrer la spécification SF-33 en entier, lots 0 à 8, en suivant la maquette cliquable `frontend/design-system-source/agents-ia.html` (9 écrans, 59 états, 11 rôles, 84 exigences).  
+> **Statut** : proposition. La partie documents du lot 0 (demande de fusion 0.1) est faite ; le reste est à valider.  
+> **Date** : 2026-12-31.  
+> **Responsable** : Adel.  
+> **Sources** : `docs/atlas-immobilier/02_fonctionnel/specs/SF-33_agents_ia.md` (source de vérité), la maquette, et le dépôt lu au commit `94cafa2` de `master`.  
+> **Charge** : 46 à 71 jours de travail pour les lots 0 à 8 (chiffres de SF-33 § 1), hors attentes externes.
+
+## 1. En bref
+
+Le plan suit les neuf lots de SF-33, dans leur ordre, et les découpe en 21 demandes de fusion. Chaque demande de fusion livre ensemble la route, l'écran et les tests, parce que la règle du dépôt refuse une route d'agence sans écran et une route d'écriture sans test.
+
+| Jalon | Lots | Ce que l'agence ou l'équipe Atlas obtient | Charge cumulée (jours) | Semaine de fin |
+|---|---|---|---|---|
+| J1 Socle | 0, 1 | Passage de main écrit par le serveur ; écran Agents IA avec l'assistant du portail | 6 à 9 | S2 |
+| J2 Assistant ouvert aux agences | 2 | Interrupteur par agence, plafond du jour, accueil, accord nominatif | 11 à 17 | S3 à S4 |
+| J3 Agents sans attente externe | 3, 4 | Alertes de diffusion ; estimation et avis de valeur | 22 à 34 | S5 à S7 |
+| J4 Suivi des leads | 5 | Plan de suivi validé en un clic, arrêts, « stop » | 30 à 46 | S6 à S10 |
+| J5 Pilotage par Atlas | 6 | Assistant du portail commun piloté depuis la console, neutralité | 33 à 51 | S7 à S11 |
+| J6 IA sur le portail | 7 | Assistant avec IA, jeu d'essai, portail commun puis domaine d'agence | 41 à 63 | S9 à S13 |
+| J7 Textes par portail | 8 | Titres et descriptions proposés par portail | 46 à 71 | S10 à S15 |
+
+Les jalons J1 à J7 sont propres à ce chantier : ce ne sont pas ceux de `01_roadmap_jalons.md`, et aucune date de calendrier n'est fixée (CH-022).
+
+Les semaines comptent cinq jours de travail à plein temps sur ce chantier, sans jour férié ni attente. Trois lots dépendent d'un tiers : le lot 5 de l'approbation des modèles par Meta, le lot 7 de la CNDP, de l'avocat et d'un essai avec une clé européenne, le lot 2 de la relecture de l'arabe pour une seule exigence. Ces démarches partent avant le lot 0 (§ 4).
+
+Quatre points sont à trancher avant de coder, parce qu'ils changent des écrans déjà maquettés : le nom de l'écran (D-AGT-06), les forfaits (D-AGT-09), le nom de l'assistant (D-AGT-18) et la façon de produire le PDF de l'avis de valeur (T-AGT-01, § 5).
+
+## 2. Comment lire ce plan
+
+- **Identifiants.** EX-AGT, R-AGT, CA-AGT et D-AGT sont ceux de SF-33. T-AGT désigne une décision technique que ce plan ajoute.
+- **Références de maquette.** Une vue de la maquette s'écrit `#écran/état/rôle`, à la suite de `frontend/design-system-source/agents-ia.html` : `#dossier/propose/agent` est la fiche d'un dossier, plan proposé, vue par un agent. Les écrans sont `agents`, `reglages`, `relances`, `dossier`, `annonce`, `alertes`, `portail`, `plateforme`, `notifications`. Les rôles sont `admin`, `manager`, `agent`, `agent2` (collègue, pour tester « mes dossiers »), `comptable`, `support`, `owner`, `superadmin`, `moderateur`, `visiteur`, `client`.
+- **Noms de classes et de fichiers nouveaux.** Ils sont proposés pour suivre les paquets existants (`portal/assistant`, `ai`, `listing`, `visits`, `platform`). Ils peuvent changer au découpage.
+- **Charges par demande de fusion.** Elles répartissent la charge du lot donnée par SF-33. La somme de chaque lot est celle de SF-33.
+
+## 3. Ce que le dépôt apporte déjà, et ce qu'il corrige dans SF-33
+
+Constats faits dans le code au commit `94cafa2`. Ils servent de point de départ aux lots et donnent six corrections à porter dans SF-33 au lot 0.
+
+### Existant sur lequel s'appuyer
+
+| Besoin de SF-33 | Existant | Usage dans le plan |
+|---|---|---|
+| Assistant du portail sans IA (lot A0) | `backend/.../portal/assistant/PortalAssistantService`, `PortalAssistantController`, `PortalAssistantSettings` ; `frontend/src/app/pages/portail/assistant/` (`portal-assistant.component`, `assistant-answers.ts`, `assistant-understanding.ts`) ; `services/portal-assistant.service.ts` ; fusionné par les [PR 295](https://github.com/lamallamadel/atlas/pull/295) et [PR 303](https://github.com/lamallamadel/atlas/pull/303) | Base des lots 0, 2 et 7 |
+| Réglages par agence | `OrganizationSettings.settings` : une seule colonne JSON, lue par section (`AiSettings.SECTION = "ai"`) | La section `agents` s'ajoute sans migration (lot 1) |
+| Modules | `entitlement/Feature`, `@RequiresFeature`, `atlas.features.off-by-default` | Quatre clés `module.agent.*` (lot 1) |
+| Fonctions d'IA | `ai/AiFunction` (8 valeurs), `AiCallLog`, `AiSettings`, `AiFieldFilter`, `NameMask` | Codes `PORTAL`, `ESTIMATE`, `SYNDICATION` |
+| File de l'IA | `ai/AgentQueue` (`Kind.DRAFT_FOLLOW_UP`), `AgentWorker` | Le plan de suivi remplace ce brouillon (EX-AGT-072) |
+| Mots d'arrêt | `portal/PortalAlertService.STOP_WORDS` : STOP, ARRET, ARRÊT, STOPPER, DESABONNER, DÉSABONNER, توقف | À étendre aux conversations de dossier (EX-AGT-068) |
+| Erreur 131049 de WhatsApp | `service/WhatsAppErrorMapper` la connaît | Report de 24 heures (EX-AGT-067) |
+| Repère de prix | `owner/PriceReferenceService` (`MIN_COMPARABLES = 3`, quartier puis ville) | Modèle du service d'estimation (R-AGT-18) |
+| Flux des portails | `integrations/IntegrationsService`, `IntegrationFeedEntity` | Date de dernière lecture (EX-AGT-101, 105) |
+| Heures de visite | `visits/VisitSettingsController` | Heures d'envoi du plan (D-AGT-19) |
+| Organisation de la plateforme | propriété `atlas.portal.platform-org-id` (`ORG-001` par défaut), lue par `owner/PlatformAlertSender` | Compteurs et journal d'IA du mode `ATLAS` (EX-AGT-115) |
+| Console plateforme | `platform/PlatformAction`, `SupportAccessService`, `SuspensionGuard` ; écrans `pages/plateforme/` | Lot 6, accès support, suspension |
+| Menu | `frontend/src/app/layout/navigation.ts` (groupes Activité, Immobilier, Pilotage, Administration, Plateforme), testé par `layout/navigation.spec.ts` | Entrée « Agents IA » (lot 1), « Assistant du portail » (lot 6) |
+| Fiche du dossier | `pages/dossiers/dossier-detail.component` : onglet `ia` déjà présent | Plan de suivi (lot 5) |
+| Fiche d'annonce Pro | `pages/annonces/annonce-detail.component` : `ds-tabs` déjà présent | Onglets Estimation, Alertes, Textes (lots 3, 4, 8) |
+| Composants | `design-system/primitives` (`ds-card`, `ds-badge`, `ds-switch`, `ds-tabs`, `ds-progress-bar`, `ds-dialog`, `ds-empty-state`, `ds-skeleton`, `ds-table`…) et `patterns` (`page-header`, `kpi-card`, `fact-list`, `stage-stepper`, `gauge`, `messaging-thread`, `timeline`) | Aucun composant nouveau (EX-AGT-126) |
+| Tests | `PortalAssistantBackendE2ETest`, `TenantIsolationSweepBackendE2ETest`, `AccountantRightsBackendE2ETest`, `SupportAccessBackendE2ETest`, `OrganizationSuspensionBackendE2ETest`, `AgentQueueBackendE2ETest`, `MessageQuotaBackendE2ETest`, `AssistantQuotaBackendE2ETest`, `AiSettingsBackendE2ETest`, `ModeratorRightsBackendE2ETest`, `ConsentementBackendE2ETest`, `CampaignsAndCompaniesBackendE2ETest` ; Playwright `e2e/parcours/` jusqu'au numéro 49 ; faux services `faux-brain-llm.ts`, `faux-meta.ts` | Chaque CA-AGT a déjà sa classe d'accueil ; les numéros 50, 51 et 52 sont libres |
+
+### Corrections portées dans SF-33 au lot 0
+
+Les six corrections sont dans SF-33 depuis la demande de fusion 0.1.
+
+| N° | Constat | Correction |
+|---|---|---|
+| 1 | SF-33 § 6 annonce une migration au lot 1. La section `agents` vit dans la colonne JSON existante `organization_settings.settings`. | Pas de migration au lot 1. La première migration est celle du lot 2 (`portal_assistant_day`). |
+| 2 | La dernière migration est `V268`. Un autre chantier peut prendre `V269` avant celui-ci. | Ne pas réserver de numéro : prendre le premier libre le jour de la fusion. |
+| 3 | SF-33 § 12 cite `navigation.service.spec.ts`. Le menu est dans `layout/navigation.ts`, testé par `layout/navigation.spec.ts` ; `services/navigation.service.ts` gère l'historique. | Remplacer le nom du test dans CA-AGT-057. |
+| 4 | SF-33 § 8 prévoit `GET /valuations/{id}/pdf`. Aucune bibliothèque PDF n'apparaît dans `backend/pom.xml` ; le front a `jspdf` et `jspdf-autotable`. | Décision T-AGT-01 avant le lot 4. |
+| 5 | EX-AGT-049 exige une preuve d'humain. Aucun contrôle de ce type n'apparaît dans le dépôt. | Décision T-AGT-02 avant le lot 7. |
+| 6 | Entre le lot 2 et le lot 6, le portail commun n'a pas encore sa table de réglages. | L'interrupteur et le plafond du mode `ATLAS` restent des propriétés du serveur jusqu'au lot 6 (T-AGT-03). |
+
+## 4. Démarches externes à lancer avant le lot 0
+
+Aucune de ces démarches ne demande de code. Leur délai ne dépend pas de l'équipe : elles partent en premier.
+
+| Démarche | Pour le lot | Ce qu'il faut préparer | Fondement |
+|---|---|---|---|
+| Dépôt des modèles WhatsApp de suivi chez Meta, en français et en arabe, une étape par modèle | 5 | Textes des quatre étapes, catégorie de chaque modèle, variables | Hors de la fenêtre de 24 heures, seuls les modèles approuvés partent ([politique de WhatsApp Business](https://whatsappbusiness.com/policy/)) |
+| Déclaration du traitement à la CNDP | 7 | Finalités, données, durées (D-AGT-08), sous-traitants | Les traitements d'IA sur des données personnelles relèvent de la loi 09-08 ([communiqué de la CNDP](https://www.cndp.ma/ia-et-protection-des-donnees-a-caractere-personnel/)) |
+| Demande de transfert à l'étranger, formulaire F118, après la déclaration | 7 | Fournisseur européen, pays, garanties | Le transfert n'est accordé que si le traitement est déjà déclaré ([CNDP, transfert de données à l'étranger](https://www.cndp.ma/transfert-de-donnees-a-letranger/)) |
+| Relecture par l'avocat : annexe IA, texte d'accord qui nomme l'annonceur, durées de conservation, prospection, nom « Atlas » | 2, 5, 7 | Textes de la maquette (`#portail/normal/visiteur`, case d'accord) ; D-AGT-07, 08, 18, 20 | Consentement préalable à la prospection ([fiche de la CNDP](https://cndp.ma/wp-content/uploads/2025/07/fiche_CNDP_Prospection_RT_fr.pdf)) ; autorisation pour un autre usage que celui de la collecte ([conditions de la CNDP](https://www.cndp.ma/conditions/)) |
+| Confirmation de la clause de Meta sur les fournisseurs d'IA | 5 | Description du suivi des leads : l'IA est accessoire, un membre valide | [Conditions de la solution WhatsApp Business, révision du 6 mars 2026](https://www.whatsapp.com/legal/business-solution-terms/revisions/20260306) |
+| Relecture de l'arabe par un locuteur natif, et liste des mots d'arrêt en darija | 2, 5 | Chaînes arabes de l'assistant et de la maquette ; D-AGT-16 | EX-AGT-047, EX-AGT-068 |
+| Essai avec une clé d'un fournisseur européen | 7 | Clé, jeu d'essai du lot 7 | R-IA-07 à R-IA-11 |
+
+Le lot 5 tient aussi compte de la limite de messages marketing par personne, qui renvoie l'erreur 131049 et demande d'attendre 24 heures ([documentation de Meta](https://developers.secure.facebook.com/documentation/business-messaging/whatsapp/templates/marketing-templates/per-user-limits)).
+
+## 5. Décisions à prendre, et pour quand
+
+### Décisions de SF-33
+
+| Échéance | Décision | Ce qu'elle change dans le code ou dans la maquette |
+|---|---|---|
+| Avant le lot 0 | D-AGT-05 (cinquième choix du 30 décembre, à reporter) | Texte de SF-33 |
+| Avant le lot 1 | D-AGT-06 (nom « Agents IA ») | Menu, palette, titres (`#agents/normal/admin`) |
+| Avant le lot 1 | D-AGT-09 (forfaits et quotas) | Prérequis `PLAN`, état `#agents/forfait/admin` |
+| Avant le lot 1 | D-AGT-14 (agence en essai) | Calcul de l'état des cartes |
+| Avant le lot 1 | D-AGT-12 (siège et agences) | Confirmer : hors périmètre |
+| Avant le lot 2 | D-AGT-10 (agence éteinte citée sur le portail commun) | `#portail/eteinte/visiteur`, réponse 409 `ASSISTANT_OFF` |
+| Avant le lot 2 | D-AGT-18 (nom de l'assistant) | En-tête de la fenêtre (EX-AGT-045) |
+| Avant le lot 3 | D-AGT-17, seuil de prix aberrant | Alerte `PRICE_OUTLIER` |
+| Avant le lot 4 | D-AGT-13 (annonces de particuliers dans les comparables) | Requête des comparables |
+| Avant le lot 5 | D-AGT-07 (prospection), D-AGT-11 (plan ou campagne), D-AGT-16 (mots d'arrêt), D-AGT-19 (heures d'envoi), D-AGT-20 (clause de Meta) | Étapes `OTHER_LISTINGS`, exclusion de campagne, « stop », calcul des échéances |
+| Avant le lot 6 | D-AGT-17, seuil de neutralité | `#plateforme/ecart/superadmin` |
+| Avant le lot 7 | D-AGT-08 (conservation), D-AGT-15 (budget du mois) | Purge de `portal_conversation`, `#plateforme/budget/superadmin` |
+
+D-AGT-01 à 04 sont décidées et appliquées telles quelles.
+
+### Décisions techniques ajoutées par ce plan
+
+| ID | Question | Proposition | Échéance |
+|---|---|---|---|
+| T-AGT-01 | Où produire le PDF de l'avis de valeur ? | Dans le navigateur, avec `jspdf` déjà présent, à partir de la réponse déjà masquée du serveur : pas de dépendance nouvelle, et le PDF ne peut rien contenir que le serveur n'a pas rendu. La route `/pdf` sort alors du § 8, et les parties PDF de CA-AGT-043 et 044 passent en Vitest. L'autre voie, une bibliothèque côté serveur, garde le § 8 tel quel et ajoute une dépendance à faire passer à l'analyse de sécurité. | Avant le lot 4 |
+| T-AGT-02 | Quelle preuve d'humain ? | Un service de vérification déjà compatible avec le proxy de production. Ce service reçoit des données du visiteur : il entre dans la déclaration à la CNDP. | Avant le dépôt à la CNDP |
+| T-AGT-03 | Comment régler le portail commun entre le lot 2 et le lot 6 ? | Propriétés du serveur (`atlas.portal-assistant.enabled`, plus une propriété de plafond), remplacées par la table `portal_assistant_settings` au lot 6. | Lot 2 |
+| T-AGT-04 | Quand ouvrir chaque clé de module ? | Les quatre clés naissent au lot 1, coupées. Chaque clé n'est ouverte à une agence qu'après la livraison de son agent IA. D'ici là, l'écran ne montre que les cartes ouvertes : c'est la vue `#agents/module1/admin`. | Lot 1 |
+| T-AGT-05 | Quel numéro de migration ? | Le premier libre à la fusion (correction n° 2). | Chaque lot |
+| T-AGT-06 | Quelle organisation porte le mode `ATLAS` ? | Celle de `atlas.portal.platform-org-id`, déjà utilisée pour les alertes de la plateforme. | Lot 2 |
+
+## 6. Ordonnancement
+
+### Dépendances
+
+```mermaid
+flowchart LR
+  EXT_AR["Relecture de l'arabe"] -.-> L2
+  EXT_META["Modèles approuvés par Meta"] -.-> L5
+  EXT_CNDP["CNDP, annexe IA, clé européenne"] -.-> L7
+  A0["Lot A0 fait"] --> L0["Lot 0 Socle"]
+  L0 --> L1["Lot 1 Écran Agents IA"]
+  L1 --> L2["Lot 2 Assistant sans IA, suite"]
+  L1 --> L3["Lot 3 Diffusion"]
+  L1 --> L4["Lot 4 Estimation"]
+  L1 --> L5["Lot 5 Suivi des leads"]
+  L2 --> L6["Lot 6 Volet plateforme"]
+  L2 --> L7["Lot 7 IA du portail"]
+  L6 --> L7
+  L3 --> L8["Lot 8 Textes par portail"]
+```
+
+### Ordre retenu et règles d'échange
+
+L'ordre nominal est celui des numéros : 0, 1, 2, 3, 4, 5, 6, 7, 8. Trois règles permettent de ne jamais attendre :
+
+1. Si les modèles ne sont pas approuvés par Meta à la fin du lot 4, le lot 6 passe avant le lot 5.
+2. Si la relecture de l'arabe n'est pas rendue pendant le lot 2, seule la dernière demande de fusion du lot (2.3) attend ; les lots 3 et 4 commencent.
+3. Le lot 7 ne commence pas sans le récépissé de la CNDP, l'annexe IA relue et l'essai avec la clé européenne. S'il manque une pièce, le lot 8 passe avant lui : il s'appuie sur l'accord d'IA de SF-27 (`AiSettings`), déjà dans le code, et ne sert qu'aux agences qui l'ont donné.
+
+### Charges
+
+| Lot | Contenu | Charge (jours) | Cumul (jours) | Attend |
+|---|---|---|---|---|
+| 0 | Spécification, codes, passage de main écrit par le serveur | 2 à 3 | 2 à 3 | Les décisions D-AGT-05 et 06 |
+| 1 | Écran Agents IA | 4 à 6 | 6 à 9 | D-AGT-09, 14 |
+| 2 | Assistant du portail, suite sans IA | 5 à 8 | 11 à 17 | Relecture de l'arabe (2.3 seulement) |
+| 3 | Diffusion | 5 à 8 | 16 à 25 | Personne |
+| 4 | Estimation | 6 à 9 | 22 à 34 | Personne ; T-AGT-01 |
+| 5 | Suivi des leads | 8 à 12 | 30 à 46 | Meta, avocat |
+| 6 | Volet plateforme | 3 à 5 | 33 à 51 | Personne |
+| 7 | IA du portail, jeu d'essai | 8 à 12 | 41 à 63 | CNDP, annexe IA, clé européenne |
+| 8 | Titres et descriptions par portail | 5 à 8 | 46 à 71 | Personne |
+
+## 7. Les lots
+
+Chaque lot se termine par les contrôles communs du § 8. Les lignes « Fini quand » n'ajoutent que ce qui est propre au lot.
+
+### Lot 0 — Socle : spécification, codes, passage de main écrit par le serveur (2 à 3 jours)
+
+- **But.** Mettre SF-33 et la maquette dans le dépôt, et fermer l'écart le plus risqué du lot A0 : le texte du dossier vient aujourd'hui du navigateur.
+- **Exigences.** EX-AGT-037, EX-AGT-038. Le lot reprend sans les changer EX-AGT-030 à 033, 035 et 036, faites au lot A0.
+- **Règles.** R-AGT-06, R-AGT-08, R-AGT-09.
+- **Maquette.** `#dossier/propose/agent`, onglet « Fil » : résumé d'une phrase, critères, échanges, mention « Texte saisi par le visiteur ». Vues de droits : `#dossier/propose/agent2` (dossier d'un collègue, refusé), `#dossier/propose/owner` (visiteur transmis sur son annonce), `#dossier/propose/comptable` (refusé), `#dossier/propose/support` (lecture seule).
+- **Serveur.** `PortalAssistantService.HandoffRequest` : le champ `transcript` (40 lignes libres de 600 caractères) laisse la place à une liste d'étapes typées (recherche, question sur un champ de la fiche, saisie libre, annonce concernée). `handoffText` écrit lui-même les phrases de l'assistant à partir des étapes et des champs publiés, marque la saisie libre « Texte saisi par le visiteur », et écarte toute étape qui porte sur une autre annonce que celle choisie.
+- **Écran.** `portal-assistant.component.ts` et `services/portal-assistant.service.ts` envoient les étapes au lieu des lignes. Le fil du dossier affiche le texte tel que le serveur l'a écrit.
+- **Documents.** `specs/SF-33_agents_ia.md` avec les six corrections du § 3 ; `specs/README.md` ; `02_regles_metier.md` (R-AGT-01 à 28) ; `00_nomenclature_codes.md` (codes du § 6 de SF-33) ; maquette dans `frontend/design-system-source/` (§ 10) ; `05_roadmap/02_backlog_mvp_execution.md` et `03_registre_changements.md`.
+- **Tests.** CA-AGT-016, CA-AGT-017 dans `PortalAssistantBackendE2ETest` ; `PortalAssistantServiceTest` pour la reconstruction du texte ; `portal-assistant.component.spec.ts` pour le nouveau corps. CA-AGT-010, 011, 012, 014 et 015, écrits au lot A0, restent verts.
+- **Demandes de fusion.** 0.1 Documents et maquette (0,5 à 1 jour). 0.2 Passage de main écrit par le serveur (1,5 à 2 jours).
+- **Fini quand.** Un corps qui contient « Assistant : prix négocié » ne produit aucune parole de l'assistant dans le dossier, et une conversation sur deux annonces ne laisse dans le dossier que la seconde.
+
+### Lot 1 — Écran Agents IA (4 à 6 jours)
+
+- **But.** Donner à l'administrateur un seul endroit pour allumer, éteindre, régler et essayer chaque agent IA, avec le premier agent réel : l'assistant du portail du lot A0.
+- **Exigences.** EX-AGT-001 à 010, EX-AGT-020, 021, 113, 120, 122, 124, 127 ; début de EX-AGT-121 et 126.
+- **Règles.** R-AGT-01, R-AGT-23, R-AGT-24, R-AGT-25.
+- **Maquette.**
+  - `#agents` dans ses onze états : `normal`, `eteint`, `attente`, `forfait`, `quota`, `suspendue`, `lecture`, `module1`, `module`, `chargement`, `erreur`.
+  - Rôles : `admin` (tout), `manager` (lecture, sans interrupteur), `agent` et `comptable` (refus), `support` (lecture seule, bandeau d'accès support).
+  - `#reglages/normal/admin` pour l'assistant du portail : onglets « Réglages », « Essai », « Historique ». L'onglet « Jeu d'essai » est livré au lot 7.
+  - Dialogue de confirmation à l'allumage et à l'extinction.
+- **Serveur.**
+  - `entitlement/Feature` : `module.agent.portal`, `module.agent.follow_up`, `module.agent.valuation`, `module.agent.syndication`, bloquées côté API et ajoutées à `atlas.features.off-by-default`.
+  - Paquet proposé `agents/` : `AgentKey`, `AgentState`, `AgentBlocker`, lecture et écriture de la section `agents` de `organization_settings.settings` (`enabled`, `settings`, `changedAt`, `changedBy`), relue en base à chaque appel comme `AiSettings`.
+  - Calcul de l'état : `ON`, `ON_NO_AI`, `OFF`, `WAITING`, `BLOCKED`, à partir des prérequis `MODULE_OFF`, `PLAN`, `AI_ANNEX`, `WHATSAPP_NOT_LINKED`, `TEMPLATE_NOT_APPROVED`, `AI_QUOTA`, `READ_ONLY`, `SUSPENDED`.
+  - Routes : `GET /api/v1/agents` (ADMIN, MANAGER), `PUT /api/v1/agents/{key}` (ADMIN ; 409 `AGENT_BLOCKED` avec la liste des prérequis), `POST /api/v1/agents/{key}/preview` (rien n'est écrit).
+  - Audit : un événement par allumage, extinction et changement de réglage.
+  - Consommation du mois : requêtes d'IA et messages, lus dans les services de quota existants, avec le plafond de `PlanLimits`.
+  - `PortalAssistantService.config` lit l'interrupteur de l'agence en mode `AGENCY` ; la propriété du serveur reste le coupe-circuit général.
+- **Écran.**
+  - `pages/agents-ia/agents-ia.component` (route `/pro/agents-ia`, chargée à la demande, `RoleGuard` ADMIN et MANAGER) : `ds-page-header`, une `ds-card` par agent IA ouvert et une pour Atlas IA, `ds-badge` d'état, trois chiffres sur 7 jours en `kpi-card`, lien « À traiter », `ds-switch`, `ds-progress-bar` de consommation, `ds-skeleton` au chargement, `ds-empty-state` en erreur.
+  - `pages/agents-ia/agent-settings.component` (route `/pro/agents-ia/:key`) : `ds-tabs`, formulaire de réglages, aperçu qui réutilise `portal-assistant.component` en mode essai avec le bandeau « Essai : rien n'est envoyé, aucun dossier n'est créé. »
+  - `layout/navigation.ts` : entrée « Agents IA », groupe Administration, icône `sparkle`, visible de l'administrateur et du manager quand au moins une clé de module est ouverte ; même libellé dans la palette de commandes.
+- **Tests.** Nouveau `AgentsBackendE2ETest` : CA-AGT-001, 002, 003, 005, 007, 008, 055 (refus de l'équipe Atlas), 057, 063. `AssistantQuotaBackendE2ETest` : CA-AGT-005. `SupportAccessBackendE2ETest` : CA-AGT-055. `agents-ia.component.spec.ts` : CA-AGT-001. `layout/navigation.spec.ts` : CA-AGT-057. Parcours 51 `51-agents-ia.spec.ts` : écran, allumage, aperçu en arabe sur le domaine de l'agence (CA-AGT-063), axe en clair et en sombre (CA-AGT-061). CA-AGT-004 et CA-AGT-062 demandent un plan de suivi : ils sont écrits au lot 5.
+- **Demandes de fusion.** 1.1 Clés de module, états, routes de lecture et d'écriture, écran des cartes, menu (2,5 à 3,5 jours). 1.2 Réglages, aperçu, historique, parcours 51 (1,5 à 2,5 jours).
+- **Fini quand.** Une agence sans réglage voit ses agents IA éteints ; un manager lit sans pouvoir allumer ; un aperçu avec passage de main ne laisse ni dossier, ni message, ni consentement.
+
+### Lot 2 — Assistant du portail, suite sans IA (5 à 8 jours)
+
+- **But.** Ouvrir l'assistant agence par agence, le borner, le mettre sur l'accueil et rendre l'accord nominatif.
+- **Exigences.** EX-AGT-034 (côté serveur), EX-AGT-039 à 046, EX-AGT-114, EX-AGT-047 (relecture de l'arabe).
+- **Règles.** R-AGT-04, R-AGT-05, R-AGT-07, R-AGT-27.
+- **Maquette.**
+  - `#portail` pour `visiteur`, états `normal`, `aucun`, `indisponible`, `plafond`, `eteinte`, sur les trois pages (accueil, recherche, fiche), dans les deux modes (`ATLAS`, `AGENCY`), en français et en arabe, version sans IA.
+  - `#reglages/normal/admin` pour l'assistant du portail : interrupteur de l'agence et plafond du jour.
+  - Signalement fait depuis la conversation, reçu dans `#plateforme/normal/moderateur`.
+  - `#notifications/normal/agent` et `#notifications/normal/owner` : « Visiteur transmis par l'assistant ».
+- **Serveur.**
+  - Migration : table `portal_assistant_day` (`org_id`, `day`, `conversations`, `handoffs`, unique `(org_id, day)`), sans donnée personnelle ; l'organisation de la plateforme porte le mode `ATLAS` (T-AGT-06).
+  - `POST /api/v1/portal/assistant/conversations` : 204, ou 429 `ASSISTANT_DAILY_CAP`.
+  - `handoff` : 409 `ASSISTANT_OFF` avec le renvoi au formulaire de contact quand l'agence de l'annonce est éteinte, suspendue ou en lecture seule.
+  - `PortalPublicController` : sur un domaine d'agence, la recherche est bornée à ses annonces par le serveur, d'après le domaine servi (`CustomDomainService`).
+  - Accord : texte versionné qui nomme l'agence, ou « le particulier qui publie cette annonce » ; la preuve garde la version (`ConsentementService`).
+  - Doublons : une seconde demande du même visiteur sur la même annonce complète le dossier ouvert, selon SF-31 (`PublicLeadService`).
+  - Signalement : passe par la route de signalement existante, vers la file du modérateur.
+- **Écran.** `portail-home.component` monte l'assistant ; en-tête « Assistant du portail » ou « Assistant de [agence] », suivi de « automatique, sans IA » ; « Être recontacté(e) » visible à chaque étape dès qu'une annonce est choisie ; badge « Vérifié Atlas » cité seulement s'il est porté ; « Signaler cette annonce » ; rappel « Ne payez rien avant d'avoir visité le bien. » ; affichage de droite à gauche en arabe.
+- **Tests.** `PortalAssistantBackendE2ETest` : CA-AGT-013, 018, 019, 021, 022. `ModeratorRightsBackendE2ETest` et `portal-assistant.component.spec.ts` : CA-AGT-023. `OrganizationSuspensionBackendE2ETest` : partie `config` de CA-AGT-059. Parcours 50 `50-assistant-portail.spec.ts` : CA-AGT-020, 021, 024, 061.
+- **Demandes de fusion.** 2.1 Interrupteur par agence, plafond du jour, recherche bornée par le serveur, `ASSISTANT_OFF` (2 à 3 jours). 2.2 Accueil, en-tête, accord nominatif et sa version, doublons, badge, signalement (2 à 3,5 jours). 2.3 Arabe relu, parcours 50, axe à 390 px de droite à gauche (1 à 1,5 jour).
+- **Fini quand.** Sur le domaine de l'agence A, aucune annonce de B ne sort, même si l'écran ne passe pas le filtre ; la troisième fenêtre du jour, pour un plafond de 2, reçoit 429.
+
+### Lot 3 — Diffusion : contrôle de qualité, surveillance des flux, alertes (5 à 8 jours)
+
+- **But.** Dire à l'agence ce qui ne va pas dans une annonce avant et après son envoi aux portails, sans jamais la modifier.
+- **Exigences.** EX-AGT-100 à 105.
+- **Règles.** R-AGT-22, et R-AGT-01 pour les actions.
+- **Maquette.**
+  - `#alertes` dans ses quatre états (`normal`, `vide`, `chargement`, `eteint`), rôles `admin`, `manager`, `agent` (ses annonces), `comptable` (refus).
+  - `#annonce`, onglet « Alertes » : corriger, dépublier, ignorer avec un motif obligatoire.
+  - Carte « Diffusion des annonces » de `#agents/normal/admin` et ses réglages.
+  - `#notifications/normal/agent` : « Alerte de diffusion grave ».
+- **Serveur.**
+  - Migration : table `listing_alert` (`annonce_id`, `kind`, `severity`, `status`, `ignore_reason`, `detected_at`, `closed_at`, `closed_by`), une alerte ouverte par `(annonce_id, kind)`.
+  - Contrôle à la publication et à la modification, sans IA : champs exigés par chaque portail, photos, doublons, prix hors de la fourchette du quartier (seuil de D-AGT-17, fourchette de `PriceReferenceService`).
+  - Contrôle de nuit : flux non lu depuis 48 heures (`IntegrationFeedEntity`), bien vendu ou loué encore publié, 30 jours sans demande.
+  - Routes : `GET /api/v1/listing-alerts?status&annonceId`, `POST /api/v1/listing-alerts/{id}/ignore` (400 `ALERT_REASON_REQUIRED`). Corriger et dépublier appellent les routes existantes de `AnnonceService`.
+  - Clé `module.agent.syndication` ouverte aux agences à la livraison.
+- **Écran.** Liste triée par gravité dans `pages/annonces/` (`ds-table`, `ds-badge`, `ds-empty-state` « Aucune alerte de diffusion. ») ; onglet « Alertes » de `annonce-detail.component` ; l'écran affiche la date de dernière lecture du flux et rien d'autre sur ce que le portail en a fait.
+- **Tests.** Nouveau `ListingAlertBackendE2ETest` : CA-AGT-048, 049, 050, 051. Spec Vitest de l'écran : CA-AGT-065. Règle d'invariant : une seule alerte ouverte par annonce et par nature.
+- **Demandes de fusion.** 3.1 Table, contrôles à la publication, routes, onglet « Alertes » (2,5 à 4 jours). 3.2 Contrôle de nuit, liste des alertes, notification, carte de l'écran Agents IA (2,5 à 4 jours).
+- **Fini quand.** Aucune alerte ne change le statut d'une annonce ; ignorer sans motif répond 400 ; un agent ne lit que les alertes de ses annonces.
+
+### Lot 4 — Estimation : calcul, masquage, fiabilité, PDF (6 à 9 jours)
+
+- **But.** Donner à l'agent une fourchette défendable avant un rendez-vous de mandat, sans rien montrer d'un autre annonceur.
+- **Exigences.** EX-AGT-080 à 090 ; EX-AGT-123 pour l'argumentaire.
+- **Règles.** R-AGT-02, R-AGT-18, R-AGT-19, R-AGT-20, R-AGT-21.
+- **Maquette.**
+  - `#annonce`, onglet « Estimation », dans ses huit états : `normal` (fiabilité Bonne), `moyenne`, `faible` (élargi à la ville), `insuffisant` (moins de trois comparables, « Élargir à la ville »), `surface` (surface manquante), `ecarte` (texte de l'IA écarté), `sansia`, `eteint`.
+  - Rôles : `admin`, `manager`, `agent`, `agent2` (bien d'un collègue), `comptable` (refus), `owner` (repère de prix seul, sans PDF ni texte de l'IA), `support` (lecture seule).
+  - Aperçu du PDF aux couleurs de l'agence ; réglages de l'agent IA (version des règles).
+- **Serveur.**
+  - Migration : table `valuation` (bien ou description, `scope`, `low`, `median`, `high`, `price_per_m2`, `comparables_count`, `reliability`, `rules_version`, `comparables` en JSON réduit, `pitch`, `pitch_by_ai`) ; les chiffres sont nuls ensemble sous trois comparables.
+  - Service d'estimation sur le modèle de `PriceReferenceService` : annonces publiées de même type et de même transaction, une par bien, du quartier puis de la ville, de 12 mois au plus ; corrections de surface, d'étage et d'état par des règles fixes et versionnées ; fiabilité calculée par le code.
+  - Masquage : un comparable d'un autre annonceur ne sort que sous la forme quartier, surface, prix au m². Le masquage se fait dans l'objet de réponse, pas dans l'écran.
+  - Argumentaire : texte sans IA par défaut ; avec IA, fonction `ESTIMATE`, et rejet du texte s'il contient un montant absent du calcul ou le nom ou la référence d'un autre annonceur.
+  - Routes : `POST /api/v1/annonces/{id}/valuations`, `GET /api/v1/valuations/{id}`, et le PDF selon T-AGT-01.
+  - Le particulier garde son repère de prix et reçoit 403 sur ces routes.
+- **Écran.** Onglet « Estimation » de `annonce-detail.component` : formulaire de confirmation, fourchette en `fact-list`, fiabilité en `ds-badge`, liste des comparables, mention « Calculé sur des prix affichés, pas sur des prix de vente. », bouton du PDF.
+- **Tests.** Nouveau `ValuationBackendE2ETest` : CA-AGT-041 à 047. Spec Vitest de l'écran : CA-AGT-044. Règle d'invariant : chiffres nuls ensemble. Routes ajoutées au balayage d'isolement.
+- **Demandes de fusion.** 4.1 Calcul, règles versionnées, fiabilité, masquage, routes, onglet « Estimation » (3,5 à 5 jours). 4.2 Argumentaire avec son garde-fou, PDF, cas du particulier (2,5 à 4 jours).
+- **Fini quand.** La réponse faite à l'agence A et le PDF ne contiennent ni le nom, ni la référence, ni le lien, ni l'identifiant d'une annonce de B ; une estimation relue le lendemain est identique, même si un comparable a été retiré.
+
+### Lot 5 — Suivi des leads : plan, validation, arrêts, « stop » (8 à 12 jours)
+
+- **But.** Remplacer le brouillon de relance isolé par un plan daté que l'agent valide une fois, et qui s'arrête de lui-même.
+- **Exigences.** EX-AGT-060 à 075, EX-AGT-125 ; fin de EX-AGT-006, 008 et 009.
+- **Règles.** R-AGT-11 à R-AGT-17, R-AGT-01, R-AGT-02.
+- **Maquette.**
+  - `#relances` dans ses quatre états (`normal`, `vide`, `manager`, `eteint`), rôles `admin`, `manager`, `agent`, `comptable`.
+  - `#dossier`, onglet « IA », dans ses seize états : `propose`, `actif`, `manager`, `reponse`, `stop`, `visite`, `membre`, `etape`, `clos`, `bloque`, `modele`, `retenu`, `quota`, `prospection`, `termine`, `eteint`.
+  - Rôles : `agent`, `agent2` (404 sur le plan d'un collègue), `manager`, `admin`, `comptable` (refus), `owner` (aucun plan), `support` (lecture seule).
+  - `#reglages/normal/admin` pour le suivi des leads : nombre d'étapes, délais, canaux.
+  - `#notifications` : « Plan de suivi à valider », « Plan arrêté par stop ou par la limite de WhatsApp », message reçu par le `client`.
+- **Serveur.**
+  - Migration : tables `follow_up_plan` et `follow_up_step` ; un seul plan `PROPOSED` ou `ACTIVE` par dossier ; `position` de 1 à 4.
+  - Cycle de vie : `PROPOSED` → `ACTIVE` → `DONE` ; `PROPOSED` → `DISMISSED` ; `ACTIVE` → `STOPPED` ; `ACTIVE` ↔ `PAUSED`.
+  - Proposition : quand l'agent IA est allumé, `AgentWorker` crée un plan au lieu du brouillon `DRAFT_FOLLOW_UP` ; éteint, le brouillon revient.
+  - Validation : `POST /api/v1/follow-up-plans/{id}/validate` passe par les routes d'envoi habituelles (`OutboundMessageService`) : consentement, lecture seule, validation du manager. Valider ne donne aucun droit de plus.
+  - Envoi : chaque étape part à son heure, pendant les heures d'ouverture de l'agence (D-AGT-19), à l'heure du Maroc ; hors de la fenêtre de 24 heures, seulement avec un modèle approuvé dans la langue du client (`AutomaticTemplates`), sinon par le canal suivant permis, sinon l'étape est sautée avec sa raison.
+  - Arrêts : réponse du client, visite prise, changement d'étape, clôture, arrêt demandé, arrêt par un membre, agence bloquée ; la cause est écrite dans le dossier.
+  - « Stop » : `WhatsAppMessageProcessingService` reprend les mots d'arrêt de `PortalAlertService`, complétés par D-AGT-16 ; il arrête tous les plans du contact dans l'agence, retire l'accord du canal et en garde la trace.
+  - Erreur 131049 : report d'au moins 24 heures sans compter dans les quatre messages ; après deux reports, l'étape est sautée.
+  - Quota de messages : chaque étape compte ; quota épuisé, le plan passe `PAUSED`.
+  - Campagnes : un contact qui a reçu une étape dans les 7 jours est écarté de la relance de campagne, et le bilan le compte (`CampaignMessageService`).
+  - Réponse du client : l'IA propose une réponse dans l'onglet « IA » (`AiProposals`) ; rien ne part seul.
+  - Routes : `GET /api/v1/follow-up-plans?status`, `GET /api/v1/dossiers/{id}/follow-up-plan`, `PUT /api/v1/follow-up-plans/{id}/steps/{position}`, `POST …/validate`, `POST …/stop`, `POST …/dismiss`.
+- **Écran.** `relances.component` : section des plans à valider. Onglet `ia` de `dossier-detail.component` : étapes en `stage-stepper`, texte modifiable, accord qui permet chaque étape, validation en un clic, cause d'arrêt, réponse proposée. Le code du plan est à placer dans un composant à part, pour ne pas alourdir la fiche du dossier.
+- **Tests.** Nouveau `FollowUpPlanBackendE2ETest` : CA-AGT-006, 028 à 037, 040, 060. `AgentQueueBackendE2ETest` : CA-AGT-028. `ConsentementBackendE2ETest` : CA-AGT-035. `CampaignsAndCompaniesBackendE2ETest` : CA-AGT-038. `MessageQuotaBackendE2ETest` : CA-AGT-039. `OrganizationSuspensionBackendE2ETest` : fin de CA-AGT-059. Spec Vitest de l'onglet « IA » : CA-AGT-062. Parcours 51 complété : CA-AGT-004. Parcours 52 `52-plan-de-suivi.spec.ts`, avec `faux-meta.ts` : proposition, modification, validation, réponse du client, arrêt ; CA-AGT-061. Règle d'invariant : un seul plan ouvert par dossier.
+- **Demandes de fusion.** 5.1 Tables, cycle de vie, proposition à la place du brouillon, lecture dans « Relances et visites » et dans le dossier, écarter (2,5 à 3,5 jours). 5.2 Validation, modification, heures d'ouverture, modèles et canal suivant, quota et pause, validation du manager (3 à 4,5 jours). 5.3 Causes d'arrêt, « stop », erreur 131049, exclusion des campagnes, réponse proposée, réglages, notifications, parcours 52 (2,5 à 4 jours).
+- **Fini quand.** Aucun message n'est en file avant la validation ; « stop », « arrêt » ou « توقف » arrête les plans du contact dans l'agence sans toucher ceux d'une autre agence ; le plan n'envoie jamais plus de quatre messages sans réponse.
+
+### Lot 6 — Volet plateforme : portail commun, neutralité, journal (3 à 5 jours)
+
+- **But.** Donner à l'équipe Atlas le pilotage du portail commun et la preuve que l'assistant ne favorise aucune agence.
+- **Exigences.** EX-AGT-110, EX-AGT-111, EX-AGT-112.
+- **Règles.** R-AGT-26.
+- **Maquette.** `#plateforme` dans ses quatre états (`normal`, `budget`, `ecart`, `eteint`) ; rôles `superadmin` (tout), `moderateur` (file des signalements, pas ce réglage), `admin` (refus). Ouverture et fermeture d'un accès support depuis la ligne d'une agence. `#notifications/normal/superadmin` : « Écart de neutralité au-delà du seuil ».
+- **Serveur.**
+  - Migration : table `portal_assistant_settings`, une ligne (`enabled`, `daily_cap`, `monthly_budget`, `changed_by`), qui remplace les propriétés du serveur (T-AGT-03).
+  - Routes : `GET` et `PUT /api/v1/admin/portal-assistant` (PUT journalisé par `@PlatformAction`), `GET /api/v1/admin/portal-assistant/neutrality?days`.
+  - Neutralité : par agence, part des visiteurs transmis rapportée à sa part d'annonces sur les mêmes recherches, sur 30 jours, et l'écart. Le calcul demande de compter, sans donnée personnelle, les annonces citées par recherche : ce compteur est à ajouter à `portal_assistant_day` ou à une table voisine dans cette migration.
+  - Volumes et coûts par agence, sans contenu ; le contenu ne se lit qu'en accès support, en lecture seule.
+  - Écart au-delà du seuil (D-AGT-17) : une ligne dans « À traiter » de la console.
+- **Écran.** `pages/plateforme/assistant-portail.component` (route `/plateforme/assistant-portail`), entrée « Assistant du portail » du groupe Plateforme dans `layout/navigation.ts` : interrupteur, plafond du jour, budget du mois, chiffres en `kpi-card`, tableau de neutralité en `ds-table`.
+- **Tests.** Nouveau `PlatformPortalAssistantBackendE2ETest` : CA-AGT-053, 054. `SupportAccessBackendE2ETest` : fin de CA-AGT-055.
+- **Demandes de fusion.** 6.1 Table, routes, journal, écran des réglages (1,5 à 2,5 jours). 6.2 Neutralité, volumes et coûts, ligne « À traiter » (1,5 à 2,5 jours).
+- **Fini quand.** Éteindre l'assistant du portail commun rend `enabled` faux hors des domaines d'agence et laisse une ligne au journal de la plateforme ; un administrateur d'agence reçoit 403 sur la mesure de neutralité.
+
+### Lot 7 — IA sur le portail commun, puis sur le domaine de l'agence ; jeu d'essai (8 à 12 jours)
+
+- **But.** Laisser un modèle répondre aux visiteurs, dans des bornes vérifiées par un jeu d'essai, d'abord au nom d'Atlas, ensuite pour les agences qui l'acceptent.
+- **Exigences.** EX-AGT-022, 023, 024, 048, 049, 050, 115 ; EX-AGT-123.
+- **Règles.** R-AGT-03, R-AGT-10, R-AGT-28.
+- **Maquette.**
+  - `#portail` avec IA : preuve d'humain avant le premier message, compteur de messages, états `annexe` (domaine d'agence sans annexe IA : l'assistant reste sans IA), `limite` (30 messages atteints), `panne` (modèle indisponible : retour à la version sans IA).
+  - `#reglages`, onglet « Jeu d'essai » : résultat Réussi ou Échoué par question ; états `echec` (« L'essai a échoué sur [n] refus. L'IA de cet agent ne peut pas être allumée. ») et `annexe`.
+  - `#plateforme/budget/superadmin` : budget du mois atteint, l'assistant continue sans IA.
+- **Serveur.**
+  - Migration : table `portal_conversation` (`org_id`, `mode`, `language`, `lines`, `expires_at`), sans coordonnée, purgée à l'échéance.
+  - `POST /api/v1/portal/assistant/messages` : 403 `HUMAN_CHECK_REQUIRED`, 429 `ASSISTANT_MESSAGE_LIMIT` au 31e message, 503 `LLM_UNAVAILABLE`.
+  - Le modèle ne reçoit que les champs publiés de la liste blanche ; la consigne porte les refus de R-AGT-03 ; fonction `PORTAL` dans `AiFunction` ; journal sans contenu.
+  - Mode `ATLAS` : appels journalisés au nom de l'organisation de la plateforme et payés dans le budget du mois. Mode `AGENCY` : seulement si l'agence a accepté l'annexe IA, et compté dans son quota.
+  - Jeu d'essai : un fichier de questions par agent IA avec la réponse attendue, dont les refus ; `POST /api/v1/agents/{key}/test-runs` ; allumer l'IA répond 409 tant qu'un refus échoue ; le même jeu tourne dans la suite de tests avec un modèle simulé.
+- **Écran.** `portal-assistant.component` : en-tête « avec IA », preuve d'humain, compteur, retour à la version sans IA. `agent-settings.component` : onglet « Jeu d'essai ».
+- **Tests.** `PortalAssistantBackendE2ETest` : CA-AGT-025, 026, 027. `AiSettingsBackendE2ETest` : CA-AGT-027. `AgentsBackendE2ETest` : CA-AGT-009. `PlatformPortalAssistantBackendE2ETest` : CA-AGT-056. Test du jeu d'essai : CA-AGT-064, CA-AGT-025. Parcours 50 complété avec `faux-brain-llm.ts`.
+- **Demandes de fusion.** 7.1 Conversation avec IA sur le portail commun : table, route des messages, preuve d'humain, limite, purge, liste blanche, journal, budget, repli (3,5 à 5 jours). 7.2 Jeu d'essai, blocage de l'allumage, test automatique (2,5 à 3,5 jours). 7.3 Ouverture au domaine de l'agence : annexe IA, quota de l'agence, écrans (2 à 3,5 jours).
+- **Fini quand.** La demande envoyée au modèle ne contient que des champs de la liste blanche ; la conversation n'existe plus après 24 heures ; un jeu d'essai où la question sur l'adresse reçoit une adresse bloque l'allumage.
+
+### Lot 8 — Titres et descriptions par portail (5 à 8 jours)
+
+- **But.** Proposer à l'agent un titre et une description adaptés à chaque portail, à côté de son texte.
+- **Exigences.** EX-AGT-106 ; EX-AGT-123.
+- **Règles.** R-AGT-01.
+- **Maquette.** `#annonce`, onglet « Textes » : original et proposition côte à côte, par portail, en français et en arabe, boutons « Appliquer » et « Écarter », proposition en cuivre.
+- **Serveur.** Propositions produites avec la fonction `SYNDICATION`, pour une agence qui a accepté l'annexe IA ; champs de la liste blanche, noms masqués ; quota d'IA de l'agence ; « Appliquer » appelle la route habituelle de modification de l'annonce.
+- **Écran.** Onglet « Textes » de `annonce-detail.component`.
+- **Tests.** `ListingAlertBackendE2ETest` et spec Vitest de l'écran : CA-AGT-052.
+- **Demandes de fusion.** 8.1 Propositions par portail et leurs garde-fous (3 à 5 jours). 8.2 Onglet « Textes », appliquer et écarter, tests (2 à 3 jours).
+- **Fini quand.** L'annonce ne change qu'après le clic « Appliquer ».
+
+## 8. Travaux communs à tous les lots
+
+| Sujet | Ce que chaque lot fait | Exigence, critère |
+|---|---|---|
+| Isolement entre agences | Tables d'agence avec `org_id`, colonnes de `BaseEntity`, `@Filter(orgIdFilter)` ; routes ajoutées à `TenantIsolationSweepBackendE2ETest` ; un élément illisible répond 404 | EX-AGT-121, CA-AGT-058 |
+| Comptable | Refus sur chaque route nouvelle, vérifié dans `AccountantRightsBackendE2ETest` | EX-AGT-121, CA-AGT-058 |
+| Suspension et lecture seule | Aucun envoi, aucun appel à un modèle ; `support/AgencyStates` dans les tests | EX-AGT-122, CA-AGT-059 |
+| Modules | Routes d'agence sous `@RequiresFeature` de l'agent IA concerné | EX-AGT-120, CA-AGT-057 |
+| Appels d'IA | Code de fonction de l'agent IA, journal sans contenu, liste blanche, noms masqués | EX-AGT-123, CA-AGT-025 |
+| Quota d'IA | L'agent IA continue sans IA | EX-AGT-124, CA-AGT-005 |
+| Design system | Composants de `design-system/index.ts`, jetons `var(--ds-*)`, racine `pro-page ds-form-stack`, `ds-page-header` ; `npm run lint:ds-colors` | EX-AGT-126 |
+| Accessibilité | `sansViolationAxe` sur chaque écran final, en clair et en sombre ; contrôle à 390 px et à 1 280 px ; arabe de droite à gauche sur le portail | EX-AGT-126, CA-AGT-061 |
+| Vocabulaire | « Agents IA », jamais « Agents » seul ; « agent » reste le commercial | EX-AGT-127 |
+| Bases de données | Migration valable sur H2 et PostgreSQL ; dates `TIMESTAMP WITH TIME ZONE` | SF-33 § 6 |
+| Contrôles du dépôt | Tests du serveur sur H2 et PostgreSQL, Vitest, Playwright sur Chromium, invariants de données, `scripts/tests/untested_routes.py --check`, `scripts/tests/routes_sans_ecran.py` et `03_technique/19_inventaire_ecrans.md`, seuils de couverture | Règles du dépôt |
+| Documents | État des exigences dans SF-33, registre des changements, backlog | § 12 |
+
+Un lot est fini quand ses critères CA-AGT passent, que ces contrôles sont verts, que les vues de la maquette citées par le lot sont reproduites à l'écran, et que SF-33 porte l'état « fait » des exigences livrées.
+
+## 9. Traçabilité des maquettes vers le code
+
+### Par écran
+
+| Écran de la maquette | Route | Fichier (existant ou proposé) | États | Lots |
+|---|---|---|---|---|
+| `agents` | `/pro/agents-ia` | `pages/agents-ia/agents-ia.component` (nouveau) | 11 | 1, complété aux lots 3, 4, 5 par l'ouverture des cartes |
+| `reglages` | `/pro/agents-ia/:key` | `pages/agents-ia/agent-settings.component` (nouveau) | 3 | 1 (réglages, essai, historique), 2 (assistant), 3, 4, 5 (réglages de chaque agent IA), 7 (jeu d'essai) |
+| `relances` | `/pro/relances` | `pages/relances/relances.component` | 4 | 5 |
+| `dossier` | `/pro/dossiers/:id` | `pages/dossiers/dossier-detail.component`, onglets « Suivi » et « IA » | 16 | 0 (fil), 5 (plan) |
+| `annonce` | `/pro/annonces/:id` | `pages/annonces/annonce-detail.component` | 8 | 3 (alertes), 4 (estimation), 8 (textes) |
+| `alertes` | `/pro/annonces` | `pages/annonces/annonces.component` | 4 | 3 |
+| `portail` | accueil, recherche, fiche | `pages/portail/assistant/`, `home/`, `recherche/`, `annonce-detail/` | 8 | A0, 0, 2, 7 |
+| `plateforme` | `/plateforme/assistant-portail` | `pages/plateforme/assistant-portail.component` (nouveau) | 4 | 6, 7 (budget) |
+| `notifications` | cloche, WhatsApp du client | `NotificationService`, modèles WhatsApp | 1 | 2, 3, 5, 6 |
+
+### Par état
+
+| Écran | État | Lot | Exigences principales |
+|---|---|---|---|
+| `agents` | `normal`, `eteint`, `chargement`, `erreur` | 1 | EX-AGT-001, 002, 005, 006, 007 |
+| `agents` | `attente` | 1 | EX-AGT-003 |
+| `agents` | `forfait` | 1 | EX-AGT-003, D-AGT-09 |
+| `agents` | `quota` | 1 | EX-AGT-124 |
+| `agents` | `suspendue`, `lecture` | 1 | EX-AGT-122 |
+| `agents` | `module1`, `module` | 1 | EX-AGT-120 |
+| `reglages` | `normal` | 1, puis chaque agent IA | EX-AGT-004, 010, 020, 021, 039, 040, 074, 075, 082 |
+| `reglages` | `echec`, `annexe` | 7 | EX-AGT-022, 023, 050 |
+| `relances` | `normal`, `vide`, `manager`, `eteint` | 5 | EX-AGT-060, 061, 125, 009 |
+| `dossier` | onglet « Fil », tous états | 0 | EX-AGT-037, 038 |
+| `dossier` | `propose`, `prospection`, `eteint` | 5.1 | EX-AGT-060, 069, 072, 009 |
+| `dossier` | `actif`, `manager`, `modele`, `quota`, `termine` | 5.2 | EX-AGT-061, 062, 063, 064, 073, 125 |
+| `dossier` | `reponse`, `stop`, `visite`, `membre`, `etape`, `clos`, `bloque`, `retenu` | 5.3 | EX-AGT-065, 066, 067, 068, 070 |
+| `annonce` | onglet « Alertes » | 3 | EX-AGT-100, 102, 103 |
+| `annonce` | `normal`, `moyenne`, `faible`, `insuffisant`, `surface` | 4.1 | EX-AGT-080 à 086, 089 |
+| `annonce` | `ecarte`, `sansia`, `eteint` | 4.2 | EX-AGT-087, 088, 090, 009 |
+| `annonce` | onglet « Textes » | 8 | EX-AGT-106 |
+| `alertes` | `normal`, `vide`, `chargement`, `eteint` | 3 | EX-AGT-101, 104, 105, 009 |
+| `portail` | `normal`, `aucun`, `indisponible` | A0, 2 | EX-AGT-030 à 036, 041, 042, 044, 045, 046 |
+| `portail` | `plafond` | 2 | EX-AGT-040 |
+| `portail` | `eteinte` | 2 | EX-AGT-039, 122 |
+| `portail` | `annexe`, `limite`, `panne` | 7 | EX-AGT-048, 049, 050 |
+| `plateforme` | `normal`, `eteint` | 6 | EX-AGT-110, 112 |
+| `plateforme` | `ecart` | 6 | EX-AGT-111 |
+| `plateforme` | `budget` | 6, 7 | EX-AGT-110, 115 |
+| `notifications` | `normal` | 2, 3, 5, 6 | SF-33 § 10 |
+
+### Par rôle
+
+| Rôle de la maquette | Rôle technique | Ce que le code doit garantir | Vérifié par |
+|---|---|---|---|
+| `admin` | `ADMIN` | Lit et règle tout dans son agence | `AgentsBackendE2ETest` |
+| `manager` | `MANAGER` | Lit l'écran, lance l'aperçu, valide les plans ; n'allume rien | CA-AGT-003 |
+| `agent` | `AGENT` | Ses dossiers, ses annonces ; pas d'écran Agents IA | CA-AGT-003, 029, 051 |
+| `agent2` | `AGENT`, collègue | 404 sur le plan ou l'alerte d'un autre quand « mes dossiers » s'applique | CA-AGT-029, 051 |
+| `comptable` | `ACCOUNTANT` | Refus partout | CA-AGT-058 |
+| `support` | `SUPER_ADMIN` en accès support | Lecture seule, 60 minutes, motif écrit ; toute écriture répond 403 | CA-AGT-055 |
+| `superadmin` | `SUPER_ADMIN` | Pilote le portail commun ; volumes et coûts seulement ; n'allume jamais l'agent IA d'une agence | CA-AGT-053, 054, 055 |
+| `moderateur` | `MODERATOR` | Reçoit les signalements venus de la conversation | CA-AGT-023 |
+| `owner` | `OWNER` | Visiteurs transmis sur ses annonces ; repère de prix seul | CA-AGT-047 |
+| `visiteur` | aucun compte | Converse, demande à être recontacté, arrête par « stop » | Parcours 50, CA-AGT-035 |
+| `client` | aucun compte | Reçoit les étapes du plan ; pas d'assistant dans son espace | Parcours 52 |
+
+## 10. Reprise de la maquette dans le dépôt
+
+- La maquette est entrée au lot 0 dans `frontend/design-system-source/`, à côté de `meeting.html`, `meeting.css` et `meeting.js` : `agents-ia.html`, `agents-ia.css` et ses scripts dans `agents-ia/`. Elle a une entrée dans `index.html` et dans le menu de `shell.js`.
+- Elle n'a pas de `tokens.css` à elle : la page pointe sur celui du dépôt.
+- La maquette sert de référence visuelle et de liste de contrôle. Son code n'est pas réutilisé dans Angular : les écrans réels emploient les composants `ds-*` du dépôt, que les classes de la maquette imitent.
+- Les textes de la maquette sont repris tels quels. Ceux que SF-33 ne donnait pas (accord qui nomme l'annonceur, mentions de la version avec IA) passent par l'avocat avant le lot 2 ou le lot 7. Les chaînes arabes nouvelles passent par le relecteur avant la demande de fusion 2.3.
+- Les données de démonstration de la maquette (Détroit Immobilier, Tanger) servent de modèle aux jeux de données des parcours Playwright.
+
+## 11. Risques
+
+| N° | Risque | Probabilité | Effet | Parade | Lot |
+|---|---|---|---|---|---|
+| 1 | Meta refuse ou tarde à approuver les modèles | Moyenne | Fort : le lot 5 n'envoie rien hors de la fenêtre de 24 heures | Dépôt avant le lot 0 ; canal suivant ou étape sautée (EX-AGT-064) ; lot 6 avancé | 5 |
+| 2 | La CNDP ou l'avocat tardent | Moyenne | Fort : le lot 7 ne part pas | Dépôt avant le lot 0 ; lot 8 avancé ; chaque agent IA marche déjà sans IA | 7 |
+| 3 | L'avocat change le texte d'accord après le lot 2 | Moyenne | Faible | La preuve garde la version du texte (EX-AGT-042) | 2 |
+| 4 | Trop peu d'annonces comparables dans la plupart des quartiers | Moyenne | Moyen : beaucoup d'estimations sans chiffre | Mesurer la part sans chiffre sur les données réelles dès la demande de fusion 4.1 ; élargissement à la ville | 4 |
+| 5 | Une donnée d'un autre annonceur sort par les comparables ou par le PDF | Faible | Fort | Masquage dans l'objet de réponse, CA-AGT-043, balayage d'isolement | 4 |
+| 6 | Le modèle donne une adresse, une remise ou un conseil | Moyenne | Fort | Jeu d'essai bloquant (EX-AGT-023), liste blanche, retour à la version sans IA | 7 |
+| 7 | La limite de WhatsApp par personne retient les messages | Moyenne | Moyen | Report de 24 heures, deux reports au plus (EX-AGT-067) | 5 |
+| 8 | La mesure de neutralité est instable sur de petits volumes | Forte | Faible | Fenêtre de 30 jours, seuil de D-AGT-17, pas d'alerte sous un volume minimal à fixer | 6 |
+| 9 | Deux chantiers prennent le même numéro de migration | Moyenne | Faible | Numéro pris à la fusion (T-AGT-05) | Tous |
+| 10 | La fiche du dossier, déjà volumineuse, régresse | Moyenne | Moyen | Plan de suivi dans un composant à part ; parcours existants rejoués | 5 |
+| 11 | Les charges sont sous-estimées | Moyenne | Moyen | Reprise de l'estimation au découpage de chaque lot ; le lot 8 est le premier à reporter | Tous |
+| 12 | Une agence voit une carte d'agent IA qui ne fait encore rien | Faible | Faible | Clé de module ouverte à la livraison (T-AGT-04) | 1 à 5 |
+
+## 12. Documents à mettre à jour
+
+| Quand | Document | Quoi |
+|---|---|---|
+| Lot 0 (fait) | `docs/atlas-immobilier/02_fonctionnel/specs/SF-33_agents_ia.md` | Ajout, avec les six corrections du § 3 |
+| Lot 0 (fait) | `specs/README.md` | Ligne SF-33 |
+| Lot 0 (fait) | `02_regles_metier.md` | R-AGT-01 à 28 |
+| Lot 0 (fait) | `00_nomenclature_codes.md` | Codes du § 6 de SF-33, § 11 quinquies |
+| Lot 0 (fait) | `05_roadmap/02_backlog_mvp_execution.md`, `01_roadmap_jalons.md`, `03_registre_changements.md` | Ligne 31, entrée « Après le lancement », CH-022 |
+| Chaque lot | SF-33, § 1 et tableaux d'exigences | État « fait », date, demande de fusion |
+| Chaque lot | `05_roadmap/03_registre_changements.md` | Ce qui a changé |
+| Chaque lot avec route | `03_technique/19_inventaire_ecrans.md` | Routes et écrans |
+| Lots 1, 5, 7 | `03_technique/20_assistant_atlas_ia.md` | Lien avec l'écran Agents IA, remplacement du brouillon de relance |
+| Lots 1, 6 | `03_technique/10_rbac_permissions.md` | Droits du § 7 de SF-33 |
+| Lots 2, 3, 5, 6 | `03_technique/09_notifications.md` | Notifications du § 10 de SF-33 |
+| Lots 1 à 8 | Pages d'aide de la vitrine | Une page par agent IA livré |
+
+## 13. Hypothèses
+
+- « SD » dans la demande désigne la spécification SF-33.
+- Une seule personne développe, à plein temps sur ce chantier ; les semaines du § 1 ne comptent ni jour férié, ni attente d'un tiers, ni travail sur un autre chantier.
+- Les charges des lots sont celles de SF-33 ; leur répartition entre demandes de fusion est une proposition de ce plan.
+- Les constats du § 3 viennent d'une lecture du dépôt au commit `94cafa2`, par recherche de noms de classes et de fichiers. L'absence de bibliothèque PDF côté serveur et de preuve d'humain est le résultat de cette recherche, pas d'une revue complète des dépendances.
+- Les noms de paquets, de classes et de composants nouveaux sont des propositions.
+- Aucun délai de réponse de Meta, de la CNDP ou de l'avocat n'est supposé : le plan dit seulement quel lot attend quoi.
+- Les décisions ouvertes sont prises dans le sens des propositions de SF-33 ; une décision contraire change les vues de maquette citées au § 5.

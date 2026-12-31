@@ -396,6 +396,22 @@ Exemples:
 - `MEETING_LINK_KIND` : `ANNONCE`, `DOSSIER`.
 - `ABSENCE_REASON` : `LEAVE` (Congé), `TRAINING` (Formation), `OTHER` (Autre). Aucun motif de santé.
 
+## 11 quinquies) Agents IA (TO-BE, SF-33)
+
+Seul `ASSISTANT` existe dans le code (lot A0). Les autres codes sont à créer, lot par lot ; aucun n'est en base.
+
+- `AGENT_KEY` : `PORTAL`, `FOLLOW_UP`, `VALUATION`, `SYNDICATION`.
+- `AGENT_STATE` : `ON`, `ON_NO_AI`, `OFF`, `WAITING`, `BLOCKED`.
+- `AGENT_BLOCKER` : `MODULE_OFF`, `PLAN`, `AI_ANNEX`, `WHATSAPP_NOT_LINKED`, `TEMPLATE_NOT_APPROVED`, `AI_QUOTA`, `READ_ONLY`, `SUSPENDED`.
+- `FOLLOW_UP_STATUS` : `PROPOSED`, `ACTIVE`, `PAUSED`, `STOPPED`, `DONE`, `DISMISSED`.
+- `FOLLOW_UP_STOP` : `REPLY`, `VISIT`, `STAGE_CHANGED`, `CLOSED`, `OPT_OUT`, `MANUAL`, `ORG_BLOCKED`.
+- Étape d'un plan de suivi : catégorie `FOLLOW_UP`, `OTHER_LISTINGS` ; statut `PLANNED`, `SENT`, `POSTPONED`, `SKIPPED`, `FAILED`.
+- `LISTING_ALERT_KIND` : `MISSING_FIELD`, `PHOTOS`, `DUPLICATE`, `PRICE_OUTLIER`, `FEED_STALE`, `SOLD_STILL_PUBLISHED`, `NO_REQUEST_30D` ; statut d'une alerte : `OPEN`, `FIXED`, `IGNORED`.
+- Estimation : périmètre `DISTRICT`, `CITY` ; fiabilité `GOOD`, `MEDIUM`, `LOW`.
+- Modules : `module.agent.portal`, `module.agent.follow_up`, `module.agent.valuation`, `module.agent.syndication`, coupés par défaut.
+- Fonctions d'IA (`ai/AiFunction`) : `PORTAL`, `ESTIMATE`, `SYNDICATION`.
+- Type de demande d'un lead : `ASSISTANT` (lot A0).
+
 ---
 
 # 12) Règles de validation associées (rappel)

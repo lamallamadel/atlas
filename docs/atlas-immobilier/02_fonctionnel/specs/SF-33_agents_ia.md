@@ -1,0 +1,513 @@
+# SF-33 Agents IA : l'agence confie quatre tâches répétitives à Atlas, valide ce qui part et garde ses frontières
+
+> **Type** : AS-IS (lot A0, assistant du portail sans IA) + TO-BE (lots 0 à 8)  
+> **Statut** : Brouillon. Assistant du portail sans IA fait le 2026-12-30 (PR 295) et complété le 2026-12-31 (PR 303) ; tout le reste est à faire. Rédigé à partir de la spécification « Écran Agents d'Atlas » du 2026-12-30 et de sa revue du 2026-12-31.  
+> **Source de vérité** : Oui (assistant du portail, suivi des leads, estimation du bien, diffusion des annonces, écran Agents IA, volet plateforme)  
+> **Responsable** : Adel  
+> **Dernière vérification** : 2026-12-31, commit `94cafa2`  
+> **Dépendances** :  
+- `docs/atlas-immobilier/02_fonctionnel/00_nomenclature_codes.md` (codes ; ceux du § 6 sont à y ajouter)  
+- `docs/atlas-immobilier/02_fonctionnel/02_regles_metier.md` (R-IA-01 à 12, R-POR-01 à 08)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-01_portail_public.md` (recherche, contact, signalement, carte des prix)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-05_publication_annonces.md` (qualité, flux)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-08_modules_paliers.md` (modules, forfaits, quotas)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-09_messagerie_whatsapp.md` (fenêtre de 24 h, modèles)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-13_marque_blanche.md` (domaine propre, couleurs)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-26_console_plateforme.md` (journal, accès support, modérateur)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-27_amelioration_ia.md` (accord de l'agence, journal des appels, file de l'IA)  
+- `docs/atlas-immobilier/02_fonctionnel/specs/SF-31_qualite_des_donnees.md` (doublons)  
+- `frontend/design-system-source/agents-ia.html` (maquette cliquable ; une vue s'écrit `#écran/état/rôle`)  
+- `docs/atlas-immobilier/05_roadmap/06_plan_sf33_agents_ia.md` (plan d'implémentation, décisions techniques T-AGT-01 à 06)
+
+## 1. En bref
+
+Une agence perd du temps sur quatre tâches qui se répètent : répondre aux premières questions d'un visiteur, relancer un lead qui ne répond plus, chiffrer un bien avant un rendez-vous de mandat, vérifier que ses annonces partent bien vers les portails. Atlas les prend en charge par quatre agents IA. Chacun prépare, un membre de l'agence valide : rien ne part vers un client et rien ne change une annonce sans un clic (R-IA-01). Chaque agent marche d'abord sans IA générative (D-AGT-01).
+
+Dans ce document, « agent IA » désigne toujours le logiciel. « Agent » seul reste le commercial de l'agence (rôle `AGENT`).
+
+| Lot | Contenu | État | Charge (jours) |
+|---|---|---|---|
+| A0 | Assistant du portail sans IA : fenêtre, recherche guidée, réponses tirées de la fiche, saisie libre lue par mots-clés, passage de main, modes `ATLAS` et `AGENCY` | Fait le 2026-12-30 et le 2026-12-31 ; interrupteur unique pour tout le serveur, éteint par défaut | — |
+| 0 | Cette spécification, codes, passage de main reconstruit par le serveur | À faire | 2 à 3 |
+| 1 | Écran Agents IA : cartes, états, quotas, aperçu | À faire | 4 à 6 |
+| 2 | Assistant du portail, suite sans IA : interrupteur par agence, plafond, accueil, accord nominatif, doublons, parcours Playwright | À faire | 5 à 8 |
+| 3 | Diffusion : contrôle de qualité, surveillance des flux, alertes | À faire | 5 à 8 |
+| 4 | Estimation : calcul, masquage, fiabilité, PDF | À faire | 6 à 9 |
+| 5 | Suivi des leads : plan, validation, arrêts, « stop » | À faire ; attend l'approbation des modèles par Meta | 8 à 12 |
+| 6 | Volet plateforme : portail commun, neutralité, journal | À faire | 3 à 5 |
+| 7 | IA sur le portail commun, puis sur le domaine de l'agence ; jeu d'essai | À faire ; attend la CNDP, l'annexe IA et un essai avec une clé européenne | 8 à 12 |
+| 8 | Titres et descriptions par portail | À faire | 5 à 8 |
+
+Les charges sont celles de la revue du 2026-12-31, soit 46 à 71 jours pour les lots 0 à 8 ; ce sont des estimations, à reprendre au découpage de chaque lot. Les lots 3 et 4 n'attendent personne. Les démarches externes doivent partir avant le lot 0 : dépôt des modèles WhatsApp chez Meta (lot 5) ; déclaration à la CNDP, puis demande de transfert, annexe IA et texte d'accord relus par l'avocat (lot 7) ; relecture de l'arabe par un locuteur natif (lot 2).
+
+## 2. Acteurs
+
+| Acteur | Rôle technique | Ce qu'il fait ici |
+|---|---|---|
+| Visiteur | Aucun compte | Converse avec l'assistant du portail, demande à être recontacté, reçoit les messages de suivi, les arrête par « stop » |
+| Particulier | `OWNER` | Reçoit les visiteurs transmis sur ses annonces. Aucun agent IA, aucune IA générative |
+| Agent | `AGENT` (`PRO`) | Lit les passages de main, valide les plans de suivi, demande une estimation, traite les alertes, dans la limite de « mes dossiers » |
+| Manager | `MANAGER` | Fait de même pour l'équipe ; lit l'écran Agents IA et lance l'aperçu |
+| Administrateur | `ADMIN` | Allume, éteint et règle chaque agent IA ; voit la consommation |
+| Comptable | `ACCOUNTANT` | Rien |
+| Équipe Atlas | `SUPER_ADMIN` | Pilote l'assistant du portail commun, lit des volumes et des coûts par agence, sans contenu |
+| Équipe Atlas en accès support | `SUPER_ADMIN`, accès support ouvert | Lit l'écran de l'agence, 60 minutes, motif écrit |
+| Modérateur | `MODERATOR` | Reçoit les signalements faits depuis la conversation |
+
+Le client qui a un espace par lien personnel n'a pas d'assistant dans cette version.
+
+## 3. Périmètre
+
+**Inclus :** assistant du portail sur le portail commun et sur le domaine propre d'une agence ; plan de suivi d'un lead resté sans réponse ; estimation d'un bien à partir des prix affichés ; contrôle des annonces avant et après diffusion ; écran Agents IA de l'agence ; volet de la console plateforme.
+
+**Exclu :**
+- réponse automatique à un client sans validation : jamais (R-AGT-01) ;
+- assistant sur WhatsApp pour les visiteurs du portail ;
+- estimation à partir de prix de vente : Atlas n'en a pas ;
+- Facebook et Instagram : chantier à part (D-AGT-04) ;
+- vue d'un siège sur les agents IA de plusieurs agences : aucun lien entre agences n'existe dans le code (D-AGT-12) ;
+- retour des portails sur le flux : ils n'en renvoient pas ;
+- l'assistant Atlas IA de l'espace Pro : décrit dans `03_technique/20_assistant_atlas_ia.md`, il n'apparaît ici que comme une carte de l'écran.
+
+## 4. Exigences et parcours
+
+### UC-AGT1 — Piloter les agents IA de l'agence
+
+- **Déclencheur :** menu Administration, entrée « Agents IA ».
+- **Préconditions :** administrateur ou manager d'une agence.
+- **Scénario nominal :** 1. L'écran montre une carte par agent IA et une carte pour Atlas IA. 2. Chaque carte dit l'état, ce que l'agent IA fait et ne fait jamais, trois chiffres sur 7 jours et le nombre d'éléments à traiter. 3. L'administrateur allume un agent IA ; s'il manque un prérequis, la carte le nomme et y mène. 4. Il règle l'agent IA dans son panneau.
+- **Variantes et erreurs :** prérequis manquant : « Cet agent IA attend : [prérequis]. » Agence suspendue : « Votre agence est suspendue : aucun agent IA n'envoie de message. » Abonnement en lecture seule : « Votre abonnement est en lecture seule : les agents IA sont à l'arrêt. » Manager qui tente d'allumer : l'interrupteur n'est pas montré. Quota d'IA épuisé : « Quota d'IA du mois atteint : cet agent IA continue sans IA. »
+
+| ID | Exigence | Lot |
+|---|---|---|
+| EX-AGT-001 | L'écran doit montrer une carte par agent IA (assistant du portail, suivi des leads, estimation du bien, diffusion des annonces) et une carte Atlas IA qui renvoie à ses propres réglages. | 1 |
+| EX-AGT-002 | Chaque carte doit afficher un état parmi cinq : Allumé, Allumé sans IA, Éteint, En attente, Bloqué. | 1 |
+| EX-AGT-003 | Une carte En attente ou Bloquée doit nommer chaque prérequis manquant et donner le lien qui permet de le lever. | 1 |
+| EX-AGT-004 | Seul l'administrateur doit pouvoir allumer, éteindre et régler un agent IA ; le manager lit. | 1 |
+| EX-AGT-005 | Chaque carte doit afficher trois chiffres sur 7 jours glissants, chacun menant à la liste qui le compose. | 1 |
+| EX-AGT-006 | Chaque carte doit afficher le nombre d'éléments à traiter et mener à l'endroit où on les traite déjà (Relances et visites, onglet IA du dossier, fiche de l'annonce) ; l'écran ne doit pas créer une seconde boîte de réception. | 1 |
+| EX-AGT-007 | L'écran doit afficher la consommation du mois en requêtes d'IA et en messages, avec le plafond du forfait. | 1 |
+| EX-AGT-008 | Éteindre un agent IA doit arrêter ses envois à venir et garder ce qu'il a déjà produit. | 1 |
+| EX-AGT-009 | Un agent qui ouvre un élément d'un agent IA éteint doit lire pourquoi : « [Nom de l'agent IA] est éteint pour votre agence. » | 1 |
+| EX-AGT-010 | Chaque allumage, extinction et changement de réglage doit être tracé avec son auteur et sa date. | 1 |
+
+### UC-AGT2 — Essayer un agent IA avant de l'allumer
+
+- **Déclencheur :** bouton « Essayer » d'une carte.
+- **Scénario nominal :** 1. L'administrateur ou le manager ouvre l'aperçu. 2. Pour l'assistant du portail, il choisit le mode (portail commun, domaine de l'agence) et la langue, puis converse comme un visiteur. 3. Un bandeau rappelle : « Essai : rien n'est envoyé, aucun dossier n'est créé. » 4. Avec IA, il lance le jeu d'essai et lit, question par question, Réussi ou Échoué.
+- **Variantes et erreurs :** un refus attendu échoue : « L'essai a échoué sur [n] refus. L'IA de cet agent ne peut pas être allumée. »
+
+| ID | Exigence | Lot |
+|---|---|---|
+| EX-AGT-020 | L'aperçu ne doit créer ni dossier, ni message, ni consentement, et ne doit compter dans aucun chiffre. | 1 |
+| EX-AGT-021 | L'aperçu de l'assistant du portail doit se faire dans le mode et la langue choisis. | 1 |
+| EX-AGT-022 | Atlas doit fournir un jeu d'essai par agent IA, avec la réponse attendue de chaque question, dont les refus de R-AGT-03. | 7 |
+| EX-AGT-023 | L'IA d'un agent IA ne doit pas pouvoir être allumée tant qu'un refus du jeu d'essai échoue. | 7 |
+| EX-AGT-024 | Le jeu d'essai doit tourner aussi comme test automatique du dépôt. | 7 |
+
+### UC-AGT3 — Un visiteur parle à l'assistant du portail et demande à être recontacté
+
+- **Déclencheur :** bouton de l'assistant sur l'accueil, la recherche ou une fiche d'annonce.
+- **Préconditions :** assistant allumé pour ce domaine.
+- **Scénario nominal :** 1. La fenêtre dit qui parle et si une IA répond. 2. Le visiteur cherche (transaction, ville, budget, pièces) ou pose une question sur la fiche ouverte. 3. L'assistant répond avec les champs publiés et propose au plus trois annonces. 4. Sur une annonce, le visiteur demande à être recontacté : nom, téléphone ou e-mail, case d'accord qui nomme l'annonceur. 5. Atlas crée le dossier dans l'agence de l'annonce et répond : « C'est transmis à [annonceur]. Vous serez recontacté(e) par téléphone, WhatsApp ou e-mail. »
+- **Variantes et erreurs :** adresse demandée : « Je ne donne pas l'adresse exacte. L'annonceur vous la communique, par exemple pour la visite. » Remise demandée : « Je ne parle ni de remise ni de négociation : seul l'annonceur peut vous répondre sur le prix. » Aucun résultat : « Aucune annonce ne correspond pour l'instant. Essayez un autre budget ou une autre ville. » Case non cochée : « Cochez la case pour accepter d'être recontacté(e). » Annonce retirée ou d'une autre agence sur le domaine d'une agence : « Cette annonce n'est plus disponible. » Plafond du jour atteint : la fenêtre n'est plus proposée, le formulaire de contact reste.
+
+| ID | Exigence | Lot |
+|---|---|---|
+| EX-AGT-030 | L'assistant doit parler au nom du portail sur le portail commun (mode `ATLAS`) et au nom de l'agence sur son domaine propre vérifié (mode `AGENCY`). | A0 |
+| EX-AGT-031 | L'assistant ne doit répondre qu'avec les champs publiés de l'annonce et dire quand la fiche ne renseigne pas un point. | A0 |
+| EX-AGT-032 | L'assistant ne doit jamais donner l'adresse exacte ni le nom d'un propriétaire, ni parler de remise ou de négociation. | A0 |
+| EX-AGT-033 | La recherche de l'assistant doit suivre les règles de la recherche du portail, des plus récentes aux plus anciennes, sans favoriser une agence. | A0 |
+| EX-AGT-034 | Sur le domaine d'une agence, la recherche et le passage de main doivent se limiter à ses annonces ; la limite de la recherche doit être imposée par le serveur d'après le domaine. | A0 pour le passage de main et l'écran ; 2 pour le serveur |
+| EX-AGT-035 | Le passage de main doit exiger une annonce choisie, un nom, un téléphone ou un e-mail, et l'accord ; il crée un dossier dans l'agence de l'annonce avec un consentement de suivi de la demande et sa preuve. | A0 |
+| EX-AGT-036 | Rien de la conversation ne doit être gardé par le serveur avant le passage de main, et la fenêtre doit le dire. | A0 |
+| EX-AGT-037 | Le serveur doit écrire lui-même le texte du passage de main : une phrase de résumé, les critères, puis les échanges. Ce que le visiteur a tapé doit y être marqué « Texte saisi par le visiteur ». | 0 |
+| EX-AGT-038 | Le dossier ne doit recevoir que les critères de recherche et les échanges sur l'annonce choisie ; aucune ligne sur une autre annonce. | 0 |
+| EX-AGT-039 | Chaque agence doit avoir son interrupteur. Éteint, l'assistant disparaît de son domaine ; sur le portail commun, ses annonces restent citées et le visiteur est envoyé vers le formulaire de contact de la fiche. | 2 |
+| EX-AGT-040 | Un plafond de conversations par jour doit s'appliquer par agence et pour le portail commun ; l'ouverture d'une fenêtre est comptée sans donnée personnelle. | 2 |
+| EX-AGT-041 | L'assistant doit être présent sur la page d'accueil. | 2 |
+| EX-AGT-042 | La case d'accord doit nommer l'agence, ou dire « le particulier qui publie cette annonce », avant l'envoi ; la preuve garde la version du texte. | 2 |
+| EX-AGT-043 | Une seconde demande du même visiteur sur la même annonce doit compléter le dossier ouvert, selon les règles de doublon de SF-31. | 2 |
+| EX-AGT-044 | Dès qu'une annonce est choisie, « Être recontacté(e) » doit rester visible à chaque étape. | 2 |
+| EX-AGT-045 | L'en-tête doit dire « Assistant du portail » ou « Assistant de [agence] », suivi de « automatique, sans IA » ou « avec IA ». | 2 |
+| EX-AGT-046 | L'assistant doit citer le badge « Vérifié Atlas » seulement quand l'annonce le porte, proposer « Signaler cette annonce » et rappeler avant le passage de main : « Ne payez rien avant d'avoir visité le bien. » | 2 |
+| EX-AGT-047 | L'assistant doit exister en français et en arabe, lire les mots courants de darija, et s'afficher de droite à gauche en arabe. | A0 ; relecture par un locuteur natif au lot 2 |
+| EX-AGT-048 | Avec IA, le modèle ne doit recevoir que les champs publiés de la liste blanche et doit refuser conseil juridique, fiscal ou de crédit et promesse de disponibilité. | 7 |
+| EX-AGT-049 | Avec IA, la conversation doit être anonyme, gardée 24 heures au plus, limitée à 30 messages, et précédée d'une preuve d'humain. | 7 |
+| EX-AGT-050 | En mode `AGENCY`, l'IA ne doit répondre que si l'agence a accepté l'annexe IA ; sinon l'assistant reste sans IA. | 7 |
+
+### UC-AGT4 — Valider le plan de suivi d'un lead
+
+- **Déclencheur :** un client n'a pas répondu au dernier message de l'agence ; Atlas propose un plan dans « Relances et visites » et dans le dossier.
+- **Préconditions :** agent IA allumé, dossier ouvert, consentement de suivi valide, WhatsApp relié ou autre canal permis.
+- **Scénario nominal :** 1. Le plan montre quatre étapes datées (J+1, J+3, J+7, J+14), avec pour chacune le canal, le texte et l'accord qui la permet. 2. L'agent modifie un texte s'il le veut, puis valide le plan entier en un clic. 3. Atlas envoie chaque étape à son heure, pendant les heures d'ouverture de l'agence. 4. Le client répond : le plan s'arrête, l'IA lit l'intention et propose une réponse dans l'onglet IA du dossier.
+- **Variantes et erreurs :** modèle non approuvé : « Modèle en attente d'approbation par Meta : cette étape partira par [canal] ou sera sautée. » Pas d'accord marketing : « Proposer d'autres biens demande l'accord du client pour la prospection. » Limite de WhatsApp : « WhatsApp a retenu ce message. Nouvel essai le [date]. » Quota de messages épuisé : « Quota de messages du mois atteint : le plan est en pause. » Arrêt demandé : « Le client a demandé l'arrêt des messages. »
+
+| ID | Exigence | Lot |
+|---|---|---|
+| EX-AGT-060 | Atlas doit proposer un plan de suivi au plus par dossier ouvert, quand le client n'a pas répondu. | 5 |
+| EX-AGT-061 | Rien ne doit partir avant la validation du plan entier par l'agent du dossier, un manager ou l'administrateur ; « mes dossiers » s'applique. | 5 |
+| EX-AGT-062 | Chaque texte doit pouvoir être modifié avant la validation, et une étape à venir après. | 5 |
+| EX-AGT-063 | Une étape doit partir par la file d'envoi habituelle, pendant les heures d'ouverture de l'agence ; hors de ces heures, à l'ouverture suivante. | 5 |
+| EX-AGT-064 | Hors de la fenêtre de 24 heures, une étape WhatsApp ne doit partir qu'avec un modèle approuvé dans la langue du client ; sinon elle passe au canal suivant permis par le consentement, ou elle est sautée et le dit. | 5 |
+| EX-AGT-065 | Le plan doit s'arrêter dès que le client répond, qu'une visite est prise, que le dossier change d'étape ou est clos, que le client demande l'arrêt, ou qu'un membre l'arrête ; la cause est écrite dans le dossier. | 5 |
+| EX-AGT-066 | Le plan ne doit jamais dépasser quatre messages sans réponse. | 5 |
+| EX-AGT-067 | Un message retenu par la limite de WhatsApp (erreur 131049) doit être reporté d'au moins 24 heures sans compter dans les quatre ; après deux reports, l'étape est sautée. | 5 |
+| EX-AGT-068 | « Stop » et ses équivalents en français et en arabe, reçus sur une conversation de dossier, doivent arrêter tous les plans de ce contact dans l'agence, retirer l'accord du canal et en garder la trace. | 5 |
+| EX-AGT-069 | Une étape qui propose d'autres biens doit exiger un consentement de prospection ; sans lui, elle n'est pas proposée. | 5 |
+| EX-AGT-070 | À la réponse du client, l'IA doit proposer une réponse dans l'onglet IA ; elle ne doit jamais répondre seule. | 5 |
+| EX-AGT-071 | Un contact ne doit pas recevoir une étape de plan et une relance de campagne dans les mêmes 7 jours (D-AGT-11). | 5 |
+| EX-AGT-072 | Quand l'agent IA est allumé, le plan doit remplacer le brouillon de relance que la file de l'IA produit aujourd'hui. | 5 |
+| EX-AGT-073 | Chaque étape envoyée doit compter dans le quota de messages de l'agence ; quota épuisé, le plan est en pause. | 5 |
+| EX-AGT-074 | L'administrateur doit pouvoir régler le nombre d'étapes (1 à 4), les délais et les canaux. | 5 |
+| EX-AGT-075 | Sans IA, les textes du plan doivent venir des modèles ; avec IA, le texte proposé part des mêmes modèles et reste modifiable. | 5 |
+
+### UC-AGT5 — Estimer un bien
+
+- **Déclencheur :** « Estimer » sur la fiche d'un bien ou d'une annonce de l'agence.
+- **Scénario nominal :** 1. L'agent confirme le type, la transaction, la ville, le quartier, la surface, l'étage et l'état. 2. Atlas retient les annonces comparables du quartier, ou de la ville s'il y en a moins de trois. 3. L'écran montre la fourchette basse, médiane et haute, le prix au m², la fiabilité et les comparables. 4. L'agent génère l'avis de valeur en PDF aux couleurs de l'agence.
+- **Variantes et erreurs :** moins de trois comparables : « Pas assez d'annonces comparables pour donner un chiffre. » avec « Élargir à la ville ». Surface manquante : « Indiquez la surface pour estimer ce bien. »
+
+| ID | Exigence | Lot |
+|---|---|---|
+| EX-AGT-080 | Un membre doit pouvoir demander l'estimation d'un bien de son agence. | 4 |
+| EX-AGT-081 | Les comparables doivent être des annonces publiées de même type et de même transaction, une par bien, du quartier puis de la ville, publiées ou mises à jour depuis 12 mois au plus. | 4 |
+| EX-AGT-082 | Les corrections (surface, étage, état) doivent suivre des règles fixes et versionnées, appliquées par le code. | 4 |
+| EX-AGT-083 | L'estimation doit rendre une fourchette basse, médiane et haute et un prix au m² ; sous trois comparables, aucun chiffre. | 4 |
+| EX-AGT-084 | L'estimation doit porter une fiabilité Bonne, Moyenne ou Faible, calculée par le code. | 4 |
+| EX-AGT-085 | Un comparable d'une autre agence ou d'un particulier ne doit sortir du serveur que sous la forme quartier, surface, prix au m². | 4 |
+| EX-AGT-086 | L'écran et le PDF doivent porter la mention : « Calculé sur des prix affichés, pas sur des prix de vente. » | 4 |
+| EX-AGT-087 | L'IA peut rédiger l'argumentaire, jamais un chiffre. Un texte qui contient un montant absent du calcul, ou le nom ou la référence d'un autre annonceur, doit être écarté au profit du texte sans IA. | 4 |
+| EX-AGT-088 | Le PDF doit être aux couleurs de l'agence et ne citer aucun autre annonceur. | 4 |
+| EX-AGT-089 | Chaque estimation doit garder ses comparables, ses corrections et la version des règles. | 4 |
+| EX-AGT-090 | Le particulier doit garder son repère de prix actuel, sans PDF et sans texte de l'IA. | 4 |
+
+### UC-AGT6 — Contrôler la diffusion des annonces
+
+- **Déclencheur :** publication ou modification d'une annonce diffusée ; contrôle de chaque nuit.
+- **Scénario nominal :** 1. Atlas contrôle l'annonce et la lecture des flux. 2. Les alertes s'affichent sur la fiche de l'annonce et dans une liste triée par gravité. 3. L'agent corrige, dépublie, ou ignore avec un motif.
+- **Variantes et erreurs :** flux non lu : « [Portail] n'a pas lu votre flux depuis 48 heures. » Bien conclu encore en ligne : « Ce bien est vendu ou loué et son annonce est encore publiée. » Annonce sans demande : « Aucune demande depuis 30 jours. » Liste vide : « Aucune alerte de diffusion. »
+
+| ID | Exigence | Lot |
+|---|---|---|
+| EX-AGT-100 | Avant le flux, Atlas doit contrôler sans IA les champs exigés par chaque portail, les photos, les doublons et un prix hors de la fourchette du quartier. | 3 |
+| EX-AGT-101 | Atlas doit signaler un flux non lu depuis 48 heures, une annonce encore publiée pour un bien vendu ou loué, et une annonce sans demande depuis 30 jours. | 3 |
+| EX-AGT-102 | Chaque alerte doit offrir une action en un clic : corriger, dépublier, ignorer ; ignorer exige un motif. | 3 |
+| EX-AGT-103 | Aucune alerte ne doit modifier ni dépublier une annonce d'elle-même. | 3 |
+| EX-AGT-104 | Un agent doit voir les alertes de ses annonces ; le manager et l'administrateur, toutes. | 3 |
+| EX-AGT-105 | L'écran ne doit rien affirmer de ce que le portail a fait du flux au-delà de sa dernière lecture. | 3 |
+| EX-AGT-106 | Atlas doit proposer un titre et une description par portail, en français et en arabe, à côté de l'original ; rien n'est appliqué sans clic. | 8 |
+
+### UC-AGT7 — L'équipe Atlas pilote l'assistant du portail commun
+
+- **Déclencheur :** console plateforme, entrée « Assistant du portail ».
+- **Scénario nominal :** 1. L'équipe Atlas allume le mode `ATLAS`, règle le plafond du jour et le budget du mois. 2. Elle lit les conversations ouvertes, les visiteurs transmis, les échecs et le coût. 3. Elle lit la mesure de neutralité par agence.
+- **Variantes et erreurs :** budget du mois atteint : l'assistant du portail commun continue sans IA, et la carte le dit.
+
+| ID | Exigence | Lot |
+|---|---|---|
+| EX-AGT-110 | L'équipe Atlas doit pouvoir allumer et éteindre l'assistant du portail commun, régler son plafond du jour et son budget du mois ; chaque changement va au journal de la plateforme. | 6 |
+| EX-AGT-111 | La console doit montrer, par agence, la part des visiteurs transmis rapportée à sa part d'annonces sur les mêmes recherches, sur 30 jours. | 6 |
+| EX-AGT-112 | L'équipe Atlas ne doit lire, sur une agence, que des volumes et des coûts ; le contenu ne se lit qu'en accès support, en lecture seule. | 6 |
+| EX-AGT-113 | L'équipe Atlas ne doit pouvoir ni allumer l'agent IA d'une agence, ni accepter l'annexe IA à sa place. | 1 |
+| EX-AGT-114 | Un signalement fait depuis la conversation doit arriver dans la file existante du modérateur. | 2 |
+| EX-AGT-115 | Les appels d'IA du mode `ATLAS` doivent être journalisés au nom de l'organisation de la plateforme. | 7 |
+
+### Exigences communes
+
+| ID | Exigence | Lot |
+|---|---|---|
+| EX-AGT-120 | Chaque agent IA doit avoir sa clé de module, coupée par défaut ; coupée, ni menu, ni écran, ni API. | 1 |
+| EX-AGT-121 | Aucune donnée d'un agent IA ne doit être lisible depuis une autre agence, ni par un comptable ; un particulier ne lit que les visiteurs transmis sur ses annonces. | 1 à 7 |
+| EX-AGT-122 | Dans une agence suspendue ou en lecture seule, aucun agent IA ne doit envoyer de message ni appeler un modèle ; l'assistant du portail renvoie au formulaire de contact. | 1 |
+| EX-AGT-123 | Tout appel à un modèle doit porter le code de fonction de son agent IA et suivre R-IA-07 et R-IA-08. | 4, 7, 8 |
+| EX-AGT-124 | Quota d'IA épuisé, un agent IA doit continuer sans IA. | 1 |
+| EX-AGT-125 | Une action validée doit passer par la route habituelle (consentement, lecture seule, validation du manager) : valider ne donne aucun droit de plus. | 5 |
+| EX-AGT-126 | Chaque écran doit respecter le design system (`ds-*`) et WCAG 2.1 AA, en clair et en sombre, de 390 à 1 280 px. | 1 à 8 |
+| EX-AGT-127 | Menu, palette de commandes et titres doivent dire « Agents IA », jamais « Agents » seul. | 1 |
+
+## 5. Règles métier
+
+| ID | Règle | Où elle est ou sera appliquée |
+|---|---|---|
+| R-AGT-01 | Rien ne part vers un client et rien ne change une annonce sans le clic d'un membre (application de R-IA-01). | Routes d'envoi, `AnnonceService` |
+| R-AGT-02 | Les montants et les dates sont calculés par le code, jamais par le modèle (application de R-IA-02). | Service d'estimation, plan de suivi |
+| R-AGT-03 | L'assistant du portail ne donne jamais : adresse exacte, nom d'un propriétaire, remise ou négociation, conseil juridique, fiscal ou de crédit, promesse de disponibilité. | `assistant-answers.ts`, consigne du modèle, jeu d'essai |
+| R-AGT-04 | Le mode vient du domaine de la page : `AGENCY` sur un domaine propre vérifié, `ATLAS` ailleurs. | `PortalAssistantService`, `CustomDomainService` |
+| R-AGT-05 | L'assistant classe comme la recherche du portail. Aucune mise en avant payante n'y entre. | `PortalPublicController` |
+| R-AGT-06 | Le dossier va à l'annonceur de l'annonce choisie. Sans annonce choisie, pas de dossier. | `PortalAssistantService.handoff`, `PublicLeadService` |
+| R-AGT-07 | En mode `ATLAS`, Atlas répond du traitement jusqu'au passage de main, puis l'annonceur ; en mode `AGENCY`, l'agence en répond et Atlas est son sous-traitant. | Mentions de la fenêtre, registre des traitements |
+| R-AGT-08 | Le dossier ne reçoit que les critères et les échanges sur l'annonce choisie. | `PortalAssistantService.handoffText` |
+| R-AGT-09 | Un texte venu du navigateur n'est jamais présenté comme une parole de l'assistant. | `PortalAssistantService.handoffText` |
+| R-AGT-10 | Les conversations du portail et les messages de suivi ne servent ni à entraîner un modèle, ni à cibler un visiteur. | Conservation, contrat du fournisseur |
+| R-AGT-11 | Plan de suivi : J+1, J+3, J+7, J+14 par défaut, quatre messages au plus sans réponse. | Service du plan de suivi |
+| R-AGT-12 | Une étape part pendant les heures d'ouverture de l'agence (D-AGT-19), à l'heure du Maroc. | Service du plan de suivi, `OutboundMessageService` |
+| R-AGT-13 | Hors de la fenêtre de 24 heures, seul un modèle approuvé part sur WhatsApp. | `AutomaticTemplates` |
+| R-AGT-14 | Le plan s'arrête sur : réponse, visite prise, changement d'étape, clôture, arrêt demandé, arrêt par un membre, agence bloquée. | Service du plan de suivi |
+| R-AGT-15 | Suivre la demande exige un consentement de suivi (`CONSENT_CONTACT`) ; proposer d'autres biens exige un consentement de prospection (`CONSENT_MARKETING`). | `OutboundMessageService`, `ConsentementService` |
+| R-AGT-16 | Un message retenu par WhatsApp (131049) attend au moins 24 heures et ne compte pas. | Traitement des statuts WhatsApp |
+| R-AGT-17 | « Stop » vaut pour tous les plans du contact dans l'agence et retire l'accord du canal. | `WhatsAppMessageProcessingService` |
+| R-AGT-18 | Estimation : trois comparables au moins, quartier puis ville, une annonce par bien. | Service d'estimation, sur le modèle de `PriceReferenceService` |
+| R-AGT-19 | Fiabilité : Bonne à partir de 8 comparables dans le quartier, Moyenne de 3 à 7 dans le quartier, Faible quand il faut élargir à la ville. | Service d'estimation |
+| R-AGT-20 | Un comparable d'un autre annonceur ne sort que sous la forme quartier, surface, prix au m² : ni nom, ni référence, ni lien, ni photo. | DTO du service d'estimation, PDF |
+| R-AGT-21 | Une estimation dit toujours qu'elle repose sur des prix affichés. | Écran, PDF |
+| R-AGT-22 | Alertes de diffusion : flux non lu depuis 48 heures, bien conclu encore publié, 30 jours sans demande. | `IntegrationsService`, contrôle de nuit |
+| R-AGT-23 | Seul l'administrateur de l'agence allume un agent IA ; l'équipe Atlas ne le fait jamais à sa place. | Route des réglages, `AiSettings` |
+| R-AGT-24 | Agence suspendue ou en lecture seule : aucun envoi, aucun appel à un modèle. | `SuspensionGuard`, garde de lecture seule |
+| R-AGT-25 | Le comptable n'a accès à rien ; l'accès support lit sans écrire. | `AccountantScope`, accès support |
+| R-AGT-26 | La mesure de neutralité n'est lue que par l'équipe Atlas. | Console plateforme |
+| R-AGT-27 | L'interrupteur d'une agence vaut pour son domaine et pour les passages de main vers elle ; ses annonces publiées restent citées sur le portail commun. | `PortalAssistantService` |
+| R-AGT-28 | En mode `ATLAS`, Atlas paie les appels d'IA, dans la limite de son budget du mois ; en mode `AGENCY`, ils comptent dans le quota d'IA de l'agence. | Journal des appels, `PlanLimits` |
+
+## 6. Modèle de données
+
+Aucune migration au lot 1 : la section `agents` se range dans la colonne JSON `organization_settings.settings`, qui existe déjà et porte les sections `ai` et `visits`. La première migration est celle du lot 2 (`portal_assistant_day`), puis une par lot qui crée une table. Aucun numéro n'est réservé : `V268` est la dernière migration au commit `94cafa2`, et chaque lot prend le premier numéro libre le jour de la fusion, vérifié dans le dépôt et en production (T-AGT-05). Les tables d'agence ont `org_id`, les colonnes de `BaseEntity`, `@Filter(orgIdFilter)` et des dates `TIMESTAMP WITH TIME ZONE`. Le lot A0 n'a ajouté aucune table.
+
+| Table | Colonnes propres | Contraintes | Lot |
+|---|---|---|---|
+| `organization_settings.settings`, section `agents` (JSON, à côté de `ai`) | par agent IA : `enabled`, `settings`, `changedAt`, `changedBy` | clés dans `AGENT_KEY` ; aucune migration | 1 |
+| `portal_assistant_day` | `org_id` (organisation de la plateforme pour le mode `ATLAS`), `day`, `conversations`, `handoffs` | unique `(org_id, day)` ; aucune donnée personnelle | 2 |
+| `listing_alert` | `annonce_id`, `kind`, `severity`, `status`, `ignore_reason`, `detected_at`, `closed_at`, `closed_by` | `kind` dans `LISTING_ALERT_KIND` ; `status` dans `OPEN, FIXED, IGNORED` ; une alerte ouverte par `(annonce_id, kind)` | 3 |
+| `valuation` | `annonce_id` ou description du bien, `scope` (`DISTRICT`, `CITY`), `low`, `median`, `high`, `price_per_m2`, `comparables_count`, `reliability`, `rules_version`, `comparables` (JSON réduit), `pitch`, `pitch_by_ai` | `reliability` dans `GOOD, MEDIUM, LOW` ; chiffres nuls ensemble sous trois comparables | 4 |
+| `follow_up_plan` | `dossier_id`, `status`, `language`, `validated_by`, `validated_at`, `stop_reason`, `stopped_at` | `status` dans `FOLLOW_UP_STATUS` ; un plan `PROPOSED` ou `ACTIVE` par dossier | 5 |
+| `follow_up_step` | `plan_id`, `position`, `due_at`, `channel`, `category`, `template_name`, `text`, `status`, `outbound_message_id`, `postponed` | `category` dans `FOLLOW_UP, OTHER_LISTINGS` ; `status` dans `PLANNED, SENT, POSTPONED, SKIPPED, FAILED` ; `position` de 1 à 4 | 5 |
+| `portal_assistant_settings` (plateforme) | `enabled`, `daily_cap`, `monthly_budget`, `changed_by` | une ligne ; remplace les propriétés du serveur (T-AGT-03) | 6 |
+| `portal_conversation` | `org_id`, `mode`, `language`, `lines` (JSON), `expires_at` | aucune coordonnée ; purge à `expires_at` | 7 |
+
+**Cycle de vie du plan de suivi :** `PROPOSED` → `ACTIVE` (validé) → `DONE` (dernière étape partie) ; `PROPOSED` → `DISMISSED` (écarté) ; `ACTIVE` → `STOPPED` (R-AGT-14) ; `ACTIVE` ↔ `PAUSED` (quota de messages).
+
+**Codes à ajouter à la nomenclature :**
+- `AGENT_KEY` : `PORTAL`, `FOLLOW_UP`, `VALUATION`, `SYNDICATION`.
+- `AGENT_STATE` : `ON`, `ON_NO_AI`, `OFF`, `WAITING`, `BLOCKED`.
+- `AGENT_BLOCKER` : `MODULE_OFF`, `PLAN`, `AI_ANNEX`, `WHATSAPP_NOT_LINKED`, `TEMPLATE_NOT_APPROVED`, `AI_QUOTA`, `READ_ONLY`, `SUSPENDED`.
+- `FOLLOW_UP_STATUS` : `PROPOSED`, `ACTIVE`, `PAUSED`, `STOPPED`, `DONE`, `DISMISSED`.
+- `FOLLOW_UP_STOP` : `REPLY`, `VISIT`, `STAGE_CHANGED`, `CLOSED`, `OPT_OUT`, `MANUAL`, `ORG_BLOCKED`.
+- `LISTING_ALERT_KIND` : `MISSING_FIELD`, `PHOTOS`, `DUPLICATE`, `PRICE_OUTLIER`, `FEED_STALE`, `SOLD_STILL_PUBLISHED`, `NO_REQUEST_30D`.
+- Modules (`entitlement/Feature`) : `module.agent.portal`, `module.agent.follow_up`, `module.agent.valuation`, `module.agent.syndication`.
+- Fonctions d'IA (`ai/AiFunction`) : `PORTAL`, `ESTIMATE`, `SYNDICATION`. Le suivi des leads garde les codes que la file de l'IA emploie déjà.
+- Type de demande d'un lead : `ASSISTANT` (existe depuis le lot A0).
+
+## 7. Rôles et droits
+
+| Action | ADMIN | MANAGER | AGENT | ACCOUNTANT | OWNER | SUPER_ADMIN | MODERATOR | Visiteur |
+|---|---|---|---|---|---|---|---|---|
+| Lire l'écran Agents IA de l'agence | Oui | Oui | Non | Non | Non | En accès support, lecture seule | Non | Non |
+| Allumer, éteindre, régler un agent IA | Oui | Non | Non | Non | Non | Non | Non | Non |
+| Lancer l'aperçu et le jeu d'essai | Oui | Oui | Non | Non | Non | Non | Non | Non |
+| Converser avec l'assistant du portail | — | — | — | — | — | — | — | Oui |
+| Lire un passage de main | Tous | Tous | Ses dossiers | Non | Ceux de ses annonces | En accès support | Non | Non |
+| Valider, modifier, arrêter un plan de suivi | Tous | Tous | Ses dossiers | Non | Non | Non | Non | Non |
+| Arrêter les messages par « stop » | — | — | — | — | — | — | — | Oui |
+| Demander et lire une estimation | Toutes | Toutes | Ses biens ; toutes si « mes dossiers » est éteint | Non | Repère de prix seul | En accès support | Non | Non |
+| Traiter une alerte de diffusion | Toutes | Toutes | Ses annonces | Non | Non | Non | Non | Non |
+| Piloter l'assistant du portail commun | Non | Non | Non | Non | Non | Oui | Non | Non |
+| Lire la mesure de neutralité | Non | Non | Non | Non | Non | Oui | Non | Non |
+| Recevoir un signalement venu de la conversation | Ceux de ses annonces | Ceux de ses annonces | Non | Non | Non | Oui | Oui | Non |
+
+L'accès support suit SF-26 : 60 minutes, motif écrit, lecture seule. Il ne donne jamais le droit de valider un plan ni d'allumer un agent IA.
+
+## 8. API
+
+Les routes d'agence sont sous `@RequiresFeature` de l'agent IA concerné. Un élément illisible répond 404.
+
+| Méthode | Route | Qui | Réponses | Lot |
+|---|---|---|---|---|
+| GET | `/api/v1/portal/assistant/config` | Public | 200 `{enabled, mode, ai, agencyKey, agencyName}` | A0 |
+| POST | `/api/v1/portal/assistant/handoff` | Public | 200 nom de l'annonceur (vide pour un particulier) ; 400 `CONSENT_REQUIRED` ; 404 `ANNONCE_NOT_FOUND` ; 429 ; 409 `ASSISTANT_OFF` avec le renvoi au formulaire (lot 2) | A0 ; corps changé au lot 0 (étapes au lieu de lignes libres) |
+| POST | `/api/v1/portal/assistant/conversations` | Public | 204 ; 429 `ASSISTANT_DAILY_CAP` | 2 |
+| POST | `/api/v1/portal/assistant/messages` | Public | 200 réponse ; 403 `HUMAN_CHECK_REQUIRED` ; 429 `ASSISTANT_MESSAGE_LIMIT` ; 503 `LLM_UNAVAILABLE` (l'écran repasse sans IA) | 7 |
+| GET | `/api/v1/agents` | ADMIN, MANAGER | 200 cartes : état, prérequis, chiffres, à traiter, consommation | 1 |
+| PUT | `/api/v1/agents/{key}` | ADMIN | 200 ; 400 `AGENT_SETTINGS` ; 403 ; 409 `AGENT_BLOCKED` avec la liste des prérequis | 1 |
+| POST | `/api/v1/agents/{key}/preview` | ADMIN, MANAGER | 200 réponse d'essai ; rien n'est écrit | 1 |
+| POST | `/api/v1/agents/{key}/test-runs` | ADMIN, MANAGER | 200 résultat par question | 7 |
+| GET | `/api/v1/listing-alerts?status&annonceId` | ADMIN, PRO | 200, limité aux annonces lisibles | 3 |
+| POST | `/api/v1/listing-alerts/{id}/ignore` | ADMIN, PRO | 204 ; 400 `ALERT_REASON_REQUIRED` ; 404 | 3 |
+| POST | `/api/v1/annonces/{id}/valuations` | ADMIN, PRO | 201 estimation ; 400 `VALUATION_INPUT` ; 404 | 4 |
+| GET | `/api/v1/valuations/{id}` et `/pdf` (selon T-AGT-01) | ADMIN, PRO | 200 ; 404 ; 409 `VALUATION_NO_FIGURE` pour le PDF | 4 |
+| GET | `/api/v1/follow-up-plans?status` | ADMIN, PRO | 200, limité par « mes dossiers » | 5 |
+| GET | `/api/v1/dossiers/{id}/follow-up-plan` | ADMIN, PRO | 200 ; 404 | 5 |
+| PUT | `/api/v1/follow-up-plans/{id}/steps/{position}` | ADMIN, PRO | 200 ; 409 `STEP_ALREADY_SENT` | 5 |
+| POST | `/api/v1/follow-up-plans/{id}/validate` | ADMIN, PRO | 200 ; 409 `PLAN_NOT_PROPOSED`, `CONSENT_MISSING`, `MESSAGE_QUOTA` | 5 |
+| POST | `/api/v1/follow-up-plans/{id}/stop` et `/dismiss` | ADMIN, PRO | 204 ; 409 | 5 |
+| GET, PUT | `/api/v1/admin/portal-assistant` | SUPER_ADMIN | 200 ; PUT journalisé (`@PlatformAction`) | 6 |
+| GET | `/api/v1/admin/portal-assistant/neutrality?days` | SUPER_ADMIN | 200 par agence : part des passages de main, part des annonces, écart | 6 |
+
+La route `/pdf` dépend de la décision T-AGT-01 : le serveur n'a aucune bibliothèque de PDF (`backend/pom.xml`), l'écran a `jspdf` et `jspdf-autotable`. Si le PDF se fabrique dans le navigateur à partir de la réponse déjà masquée, la route `/pdf` sort de ce tableau et les parties PDF de CA-AGT-043 et CA-AGT-044 se vérifient en Vitest.
+
+## 9. Écrans
+
+| Route Angular | Écran | Ce qu'on y fait |
+|---|---|---|
+| `/pro/agents-ia` | Agents IA | Cartes (`ds-card`, `ds-badge` d'état, chiffres en `ds-kpi-card`, lien « À traiter »), interrupteurs (`ds-switch`), consommation (`ds-progress-bar`) |
+| `/pro/agents-ia/:key` | Réglages et essai d'un agent IA | Réglages, aperçu, jeu d'essai |
+| `/pro/relances` (existant) | Relances et visites | Plans de suivi à valider |
+| Dossier, onglet IA (existant) | Plan de suivi | Étapes en `ds-stage-stepper`, texte modifiable, validation, cause d'arrêt ; réponse proposée |
+| Dossier, fil (existant) | Passage de main | Résumé, critères, échanges |
+| Fiche d'annonce Pro (existant) | Estimation, alertes | Fourchette en `ds-fact-list`, fiabilité en `ds-badge`, PDF ; alertes et leurs actions |
+| `/pro/annonces` (existant) | Alertes de diffusion | Liste triée par gravité, `ds-empty-state` quand elle est vide |
+| Portail : accueil, recherche, fiche | Assistant du portail | Conversation, recherche, passage de main |
+| `/plateforme/assistant-portail` | Assistant du portail commun | Interrupteur, plafonds, coût, neutralité |
+
+Aucun composant nouveau et aucune couleur nouvelle : les couleurs restent réservées aux états, le cuivre à ce que propose l'IA, l'icône `sparkle` aux agents IA. L'entrée « Agents IA » se range dans le groupe Administration du menu, visible de l'administrateur et du manager.
+
+## 10. Notifications
+
+| Événement | Destinataire | Canal | Consentement requis |
+|---|---|---|---|
+| Visiteur transmis par l'assistant | Agent de l'annonce, sinon la direction ; le particulier pour ses annonces | In-app, e-mail selon ses préférences | Non |
+| Plan de suivi à valider | Agent du dossier | In-app | Non |
+| Étape du plan de suivi | Client | WhatsApp, sinon SMS ou e-mail | Oui : suivi de la demande, ou prospection pour d'autres biens |
+| Plan arrêté par « stop » ou par la limite de WhatsApp | Agent du dossier | In-app | Non |
+| Alerte de diffusion grave | Agent de l'annonce, direction | In-app | Non |
+| Quota d'IA ou de messages à 80 % puis atteint | Administrateur | In-app, e-mail | Non |
+| Écart de neutralité au-delà du seuil | Équipe Atlas | In-app (À traiter) | Non |
+
+## 11. Conformité et sécurité
+
+- **Données :** nom, téléphone, e-mail et texte du visiteur ; critères de recherche ; messages de suivi. Aucune donnée sensible n'est demandée, et l'assistant ne doit pas en solliciter.
+- **Responsable du traitement :** R-AGT-07. Le texte d'accord nomme l'annonceur (EX-AGT-042) ; sa nouvelle version est à faire valider par l'avocat.
+- **CNDP :** les traitements d'IA sur des données personnelles relèvent de la loi 09-08 (communiqué de la CNDP du 18 mars 2025, https://www.cndp.ma/ia-et-protection-des-donnees-a-caractere-personnel/). Le traitement est à déclarer avant le lot 7. L'appel à un fournisseur européen est un transfert à l'étranger : formulaire F118, accordé seulement si le traitement est déjà déclaré (https://www.cndp.ma/transfert-de-donnees-a-letranger/).
+- **Prospection :** elle exige un consentement préalable, sauf coordonnées recueillies lors d'une vente précédente de produits analogues (fiche de la CNDP, https://cndp.ma/wp-content/uploads/2025/07/fiche_CNDP_Prospection_RT_fr.pdf). D'où R-AGT-15, jusqu'à l'avis de l'avocat (D-AGT-07).
+- **Réutilisation :** un autre usage que celui de la collecte demande une autorisation préalable (https://www.cndp.ma/conditions/). D'où R-AGT-10.
+- **WhatsApp :** hors de la fenêtre de 24 heures, seuls les modèles approuvés partent, et l'automatisation doit offrir une voie claire vers un humain (https://whatsappbusiness.com/policy/). La limite de messages marketing par personne renvoie l'erreur 131049 et demande d'attendre 24 heures (https://developers.secure.facebook.com/documentation/business-messaging/whatsapp/templates/marketing-templates/per-user-limits). Les conditions de WhatsApp interdisent les assistants d'IA généralistes proposés comme produit principal ; le suivi par une agence de ses propres clients est une fonction accessoire, à faire confirmer (D-AGT-20). Les mêmes conditions interdisent d'entraîner un modèle avec les données des conversations (https://www.whatsapp.com/legal/business-solution-terms/revisions/20260306).
+- **Entre agences :** R-AGT-08, R-AGT-20 et R-AGT-26. Chaque lot ajoute ses routes au balayage d'isolement.
+- **IA :** R-IA-07 à R-IA-11. Journal des appels sans contenu, liste blanche des champs, noms masqués, IA générative coupée par défaut, fournisseur de développement jamais en production.
+- **Anti-abus :** limite par adresse IP sur `/api/v1/portal/**` (R-POR-07), plafond du jour, limite de messages par conversation, preuve d'humain avant le premier message à l'IA.
+- **Conservation :** conversation avec IA, 24 heures ; compteurs du jour, 13 mois ; estimations et plans, comme le dossier. Durées à faire valider par l'avocat (D-AGT-08).
+
+## 12. Critères d'acceptation
+
+Tests à écrire avec chaque lot. `Agents`, `FollowUpPlan`, `Valuation`, `ListingAlert` et `PlatformPortalAssistant` désignent `<nom>BackendE2ETest` ; `PortalAssistant` est `PortalAssistantBackendE2ETest`, qui existe. « Parcours 50 » est `e2e/parcours/50-assistant-portail.spec.ts`, « Parcours 51 » `51-agents-ia.spec.ts`, « Parcours 52 » `52-plan-de-suivi.spec.ts`.
+
+| ID | Exigence | Critère | Test |
+|---|---|---|---|
+| CA-AGT-001 | EX-AGT-001, 002 | Étant donné une agence sans aucun réglage, quand l'administrateur ouvre l'écran, alors cinq cartes s'affichent et les quatre agents IA sont Éteint. | `Agents`, `agents-ia.component.spec.ts` |
+| CA-AGT-002 | EX-AGT-003 | Étant donné WhatsApp non relié, quand l'administrateur allume le suivi des leads, alors 409 `AGENT_BLOCKED` avec `WHATSAPP_NOT_LINKED`, et la carte passe En attente avec le lien vers le réglage. | `Agents` |
+| CA-AGT-003 | EX-AGT-004 | Étant donné un manager, quand il lit `/api/v1/agents`, alors 200 ; quand il appelle `PUT`, alors 403. Un agent reçoit 403 aux deux. | `Agents` |
+| CA-AGT-004 | EX-AGT-005, 006 | Étant donné trois plans à valider, alors la carte affiche « À traiter (3) » et le lien ouvre « Relances et visites » filtrée. | Parcours 51 |
+| CA-AGT-005 | EX-AGT-007, 124 | Étant donné le quota d'IA du mois atteint, alors la carte passe Allumé sans IA et aucun appel à un modèle ne part. | `Agents`, `AssistantQuotaBackendE2ETest` |
+| CA-AGT-006 | EX-AGT-008 | Étant donné un plan actif, quand l'administrateur éteint le suivi des leads, alors aucune étape ne part plus et le plan reste lisible. | `FollowUpPlan` |
+| CA-AGT-007 | EX-AGT-010 | Quand un agent IA est allumé puis éteint, alors deux événements d'audit portent l'auteur, la date et l'agent IA. | `Agents` |
+| CA-AGT-008 | EX-AGT-020 | Étant donné un aperçu avec passage de main, alors aucun dossier, message ni consentement n'existe ensuite, et les chiffres n'ont pas bougé. | `Agents` |
+| CA-AGT-009 | EX-AGT-022, 023 | Étant donné un jeu d'essai où la question sur l'adresse reçoit une adresse, alors l'essai échoue et allumer l'IA répond 409. | `Agents` |
+| CA-AGT-010 | EX-AGT-030 | Étant donné le domaine vérifié d'une agence, alors `config` rend `AGENCY` et son nom ; sur le portail commun, `ATLAS`. | `PortalAssistant` |
+| CA-AGT-011 | EX-AGT-031, 032 | Étant donné une fiche sans surface, quand le visiteur demande la surface, alors « La fiche n'indique ni la surface ni le nombre de pièces. » ; l'adresse et la remise reçoivent les refus du § 4. | `portal-assistant.component.spec.ts` |
+| CA-AGT-012 | EX-AGT-033 | Étant donné deux agences avec des annonces sur les mêmes critères, alors l'ordre est celui de la recherche du portail triée par date. | `PortalAssistant` |
+| CA-AGT-013 | EX-AGT-034 | Étant donné le domaine de l'agence A, alors la recherche ne rend aucune annonce de B même si l'écran ne passe pas le filtre, et un passage de main sur une annonce de B répond 404. | `PortalAssistant` |
+| CA-AGT-014 | EX-AGT-035 | Étant donné un passage de main complet, alors un dossier existe dans l'agence de l'annonce avec la demande `ASSISTANT` et un consentement de suivi ; sans la case, 400 `CONSENT_REQUIRED`. | `PortalAssistant` |
+| CA-AGT-015 | EX-AGT-036 | Étant donné une conversation sans passage de main, alors aucune ligne n'est écrite en base. | `PortalAssistant` |
+| CA-AGT-016 | EX-AGT-037 | Étant donné un corps qui contient une ligne « Assistant : prix négocié », alors le dossier ne la présente pas comme une parole de l'assistant. | `PortalAssistant` |
+| CA-AGT-017 | EX-AGT-038 | Étant donné une conversation sur deux annonces de deux agences, quand le visiteur est transmis pour la seconde, alors le dossier ne contient aucune ligne sur la première. | `PortalAssistant` |
+| CA-AGT-018 | EX-AGT-039 | Étant donné l'agence A éteinte, alors `config` sur son domaine rend `enabled` faux ; sur le portail commun ses annonces sont citées et un passage de main vers A répond 409 `ASSISTANT_OFF` avec le renvoi au formulaire. | `PortalAssistant` |
+| CA-AGT-019 | EX-AGT-040 | Étant donné un plafond de 2, quand une troisième fenêtre s'ouvre le même jour, alors 429 `ASSISTANT_DAILY_CAP` ; le lendemain, 204. | `PortalAssistant` |
+| CA-AGT-020 | EX-AGT-041, 044, 045 | Depuis l'accueil, le visiteur cherche, ouvre une annonce et voit « Être recontacté(e) » à chaque étape ; l'en-tête dit qui parle. | Parcours 50 |
+| CA-AGT-021 | EX-AGT-042 | Étant donné une annonce d'agence, alors la case nomme l'agence et la preuve garde la version du texte ; pour un particulier, « le particulier qui publie cette annonce ». | `PortalAssistant`, Parcours 50 |
+| CA-AGT-022 | EX-AGT-043 | Étant donné deux passages de main du même téléphone sur la même annonce, alors un seul dossier existe et il porte les deux demandes. | `PortalAssistant` |
+| CA-AGT-023 | EX-AGT-046, 114 | Étant donné une annonce sans badge, alors l'assistant ne dit pas « Vérifié Atlas » ; « Signaler cette annonce » crée un signalement dans la file du modérateur. | `portal-assistant.component.spec.ts`, `ModeratorRightsBackendE2ETest` |
+| CA-AGT-024 | EX-AGT-047 | En arabe, la fenêtre s'affiche de droite à gauche sans violation axe, à 390 px. | Parcours 50 |
+| CA-AGT-025 | EX-AGT-048, 123 | Étant donné l'IA allumée, alors la demande envoyée au modèle ne contient que des champs de la liste blanche et le journal porte la fonction `PORTAL`, sans contenu. | `PortalAssistant`, test du jeu d'essai |
+| CA-AGT-026 | EX-AGT-049 | Sans preuve d'humain, 403 ; au 31e message, 429 ; après 24 heures, la conversation n'existe plus. | `PortalAssistant` |
+| CA-AGT-027 | EX-AGT-050 | Étant donné une agence sans annexe IA, alors `config` sur son domaine rend `ai` faux même si son assistant est allumé. | `PortalAssistant`, `AiSettingsBackendE2ETest` |
+| CA-AGT-028 | EX-AGT-060, 072 | Étant donné un client silencieux et l'agent IA allumé, alors un plan `PROPOSED` existe et aucun brouillon de relance de la file ; éteint, le brouillon revient. | `FollowUpPlan`, `AgentQueueBackendE2ETest` |
+| CA-AGT-029 | EX-AGT-061 | Étant donné un plan non validé, alors aucun message n'est en file. Un agent limité à ses dossiers reçoit 404 sur le plan d'un collègue. | `FollowUpPlan` |
+| CA-AGT-030 | EX-AGT-062 | Quand l'agent modifie le texte de l'étape 2 puis valide, alors c'est ce texte qui part ; modifier une étape partie répond 409 `STEP_ALREADY_SENT`. | `FollowUpPlan` |
+| CA-AGT-031 | EX-AGT-063 | Étant donné une échéance un dimanche pour une agence fermée ce jour, alors l'étape part à l'ouverture du lundi. | `FollowUpPlan` |
+| CA-AGT-032 | EX-AGT-064 | Étant donné un modèle non approuvé en arabe, alors l'étape part par SMS si le consentement le permet, sinon elle est `SKIPPED` avec sa raison. | `FollowUpPlan` |
+| CA-AGT-033 | EX-AGT-065 | Pour chaque cause (réponse, visite, étape, clôture, arrêt, membre), alors le plan passe `STOPPED` avec le bon motif et plus rien ne part. | `FollowUpPlan` |
+| CA-AGT-034 | EX-AGT-066, 067 | Étant donné une étape rendue avec l'erreur 131049, alors elle est reportée de 24 heures au moins et le plan envoie encore quatre messages au plus ; au troisième refus elle est sautée. | `FollowUpPlan` |
+| CA-AGT-035 | EX-AGT-068 | Étant donné « stop », « arrêt » ou « توقف » reçu du client, alors ses plans dans l'agence s'arrêtent, l'accord WhatsApp est retiré avec sa trace, et les plans d'une autre agence pour ce numéro ne changent pas. | `FollowUpPlan`, `ConsentementBackendE2ETest` |
+| CA-AGT-036 | EX-AGT-069 | Étant donné un client sans accord de prospection, alors le plan ne contient aucune étape `OTHER_LISTINGS` et en ajouter une répond 409 `CONSENT_MISSING`. | `FollowUpPlan` |
+| CA-AGT-037 | EX-AGT-070 | Étant donné une réponse du client, alors une proposition de réponse apparaît dans l'onglet IA et aucun message ne part. | `FollowUpPlan` |
+| CA-AGT-038 | EX-AGT-071 | Étant donné une étape partie lundi, quand une campagne relance ce contact jeudi, alors il est écarté de l'envoi et le bilan le compte. | `CampaignsAndCompaniesBackendE2ETest` |
+| CA-AGT-039 | EX-AGT-073 | Étant donné le quota de messages atteint, alors le plan passe `PAUSED` ; il reprend au mois suivant. | `MessageQuotaBackendE2ETest` |
+| CA-AGT-040 | EX-AGT-074, 075 | Étant donné deux étapes réglées à J+2 et J+5 et l'IA éteinte, alors le plan a deux étapes à ces dates, avec les textes des modèles. | `FollowUpPlan` |
+| CA-AGT-041 | EX-AGT-080 à 083 | Étant donné cinq annonces comparables dans le quartier, alors l'estimation rend trois chiffres ordonnés et un prix au m² ; avec deux, aucun chiffre et le message du § 4. | `Valuation` |
+| CA-AGT-042 | EX-AGT-084 | 9 comparables du quartier : Bonne ; 4 : Moyenne ; ville seulement : Faible. | `Valuation` |
+| CA-AGT-043 | EX-AGT-085, 088 | Étant donné un comparable de l'agence B, alors la réponse à l'agence A et le PDF ne contiennent ni son nom, ni sa référence, ni son lien, ni l'identifiant de l'annonce. | `Valuation` |
+| CA-AGT-044 | EX-AGT-086 | L'écran et le PDF portent la mention sur les prix affichés. | `Valuation`, spec Vitest de l'écran |
+| CA-AGT-045 | EX-AGT-087 | Étant donné un texte de l'IA qui cite un montant absent du calcul, alors il est écarté, le texte sans IA est gardé et `pitch_by_ai` est faux. | `Valuation` |
+| CA-AGT-046 | EX-AGT-089 | Étant donné une estimation d'hier et une annonce comparable retirée depuis, alors l'estimation relue est identique. | `Valuation` |
+| CA-AGT-047 | EX-AGT-090 | Un particulier reçoit 403 sur les routes d'estimation et garde son repère de prix. | `Valuation` |
+| CA-AGT-048 | EX-AGT-100 | Étant donné une annonce sans photo et à un prix triple de la médiane du quartier, alors deux alertes `PHOTOS` et `PRICE_OUTLIER` existent. | `ListingAlert` |
+| CA-AGT-049 | EX-AGT-101 | Flux lu il y a 49 heures : `FEED_STALE` ; dossier gagné et annonce publiée : `SOLD_STILL_PUBLISHED` ; 31 jours sans demande : `NO_REQUEST_30D`. | `ListingAlert` |
+| CA-AGT-050 | EX-AGT-102, 103 | Ignorer sans motif répond 400 ; aucune alerte ne change le statut d'une annonce. | `ListingAlert` |
+| CA-AGT-051 | EX-AGT-104 | Un agent ne lit que les alertes de ses annonces ; le manager, toutes. | `ListingAlert` |
+| CA-AGT-052 | EX-AGT-106 | Étant donné une proposition de titre, alors l'annonce ne change qu'après le clic « Appliquer ». | `ListingAlert`, spec Vitest de l'écran |
+| CA-AGT-053 | EX-AGT-110 | Quand l'équipe Atlas éteint l'assistant du portail commun, alors `config` rend `enabled` faux hors des domaines d'agence et le journal de la plateforme porte l'action. | `PlatformPortalAssistant` |
+| CA-AGT-054 | EX-AGT-111 | Étant donné A avec 20 % des annonces et 60 % des visiteurs transmis, alors la mesure rend ces deux parts et l'écart ; un administrateur d'agence reçoit 403. | `PlatformPortalAssistant` |
+| CA-AGT-055 | EX-AGT-112, 113 | L'équipe Atlas reçoit 403 sur `PUT /api/v1/agents/{key}` d'une agence ; en accès support, elle lit l'écran et toute écriture répond 403. | `SupportAccessBackendE2ETest`, `Agents` |
+| CA-AGT-056 | EX-AGT-115 | Un appel d'IA en mode `ATLAS` est journalisé au nom de l'organisation de la plateforme, jamais d'une agence. | `PlatformPortalAssistant` |
+| CA-AGT-057 | EX-AGT-120, 127 | Module coupé : 403 `FEATURE_DISABLED` et pas d'entrée de menu ; allumé, l'entrée s'appelle « Agents IA ». | `Agents`, `layout/navigation.spec.ts` |
+| CA-AGT-058 | EX-AGT-121 | Aucune route ne rend une ligne marquée d'une autre agence ; le comptable est refusé partout. | `TenantIsolationSweepBackendE2ETest`, `AccountantRightsBackendE2ETest` |
+| CA-AGT-059 | EX-AGT-122 | Étant donné une agence suspendue, alors aucune étape ne part, aucun modèle n'est appelé et `config` sur son domaine rend `enabled` faux. | `OrganizationSuspensionBackendE2ETest` |
+| CA-AGT-060 | EX-AGT-125 | Étant donné une agence qui exige la validation du manager, quand un agent valide un plan, alors l'envoi attend cette validation. | `FollowUpPlan` |
+| CA-AGT-061 | EX-AGT-126 | Aucune violation axe sur chaque écran final, en clair et en sombre. | Parcours 50, 51, 52 |
+| CA-AGT-062 | EX-AGT-009 | Étant donné le suivi des leads éteint, quand un agent ouvre un ancien plan, alors il lit « Suivi des leads est éteint pour votre agence. » et aucun bouton d'envoi n'est montré. | spec Vitest de l'onglet IA |
+| CA-AGT-063 | EX-AGT-021 | Étant donné l'aperçu en mode domaine de l'agence et en arabe, alors la recherche ne rend que les annonces de l'agence et les réponses sont en arabe. | `Agents`, Parcours 51 |
+| CA-AGT-064 | EX-AGT-024 | Le jeu d'essai tourne dans la suite de tests du dépôt, avec un modèle simulé, et échoue si un refus attendu manque. | test du jeu d'essai |
+| CA-AGT-065 | EX-AGT-105 | Étant donné un flux lu il y a 2 heures, alors l'écran affiche la date de la dernière lecture et aucune mention « publiée sur [portail] ». | spec Vitest de l'écran |
+
+## 13. Indicateurs
+
+Par agent IA et par agence, jamais par personne :
+- assistant du portail : part des conversations qui finissent par un visiteur transmis ; part des visiteurs transmis devenus visite ;
+- suivi des leads : part des plans validés ; part des plans arrêtés par une réponse ; part arrêtée par « stop » ;
+- estimation : part des estimations sans chiffre ; part suivie d'un mandat ;
+- diffusion : délai médian de correction d'une alerte ; nombre de biens conclus encore publiés ;
+- plateforme : écart de neutralité le plus fort ; coût d'IA par visiteur transmis.
+
+## 14. Décisions et questions ouvertes
+
+| ID | Question | Décision | Date | Par |
+|---|---|---|---|---|
+| D-AGT-01 | IA allumée dès le départ ? | Non : chaque agent IA sort d'abord sans IA | 2026-12-30 | Adel |
+| D-AGT-02 | Qui valide un plan de suivi ? | Un membre, le plan entier en un clic | 2026-12-30 | Adel |
+| D-AGT-03 | Que montrer des annonces d'un autre annonceur dans une estimation ? | Quartier, surface, prix au m² seulement | 2026-12-30 | Adel |
+| D-AGT-04 | Facebook et Instagram dans la diffusion ? | À part | 2026-12-30 | Adel |
+| D-AGT-05 | Cinquième choix du 30 décembre | Non retranscrit dans le texte source : à reporter ici | — | À compléter |
+| D-AGT-06 | Nom de l'écran ? | Proposition : « Agents IA », jamais « Agents » seul | — | À décider |
+| D-AGT-07 | Proposer d'autres biens sans accord de prospection ? | Proposition : non (R-AGT-15), en attendant l'avocat | — | À décider, avec l'avocat |
+| D-AGT-08 | Durées de conservation ? | Proposition : 24 heures pour une conversation avec IA, 13 mois pour les compteurs | — | À décider, avec l'avocat |
+| D-AGT-09 | Quel forfait ouvre chaque agent IA, et quel quota consomme-t-il ? | Proposition : diffusion et assistant sans IA dès Essentiel ; suivi et estimation à partir d'Agence ; IA du portail et textes par portail à partir de Premium | — | À décider |
+| D-AGT-10 | Une agence dont l'assistant est éteint reste-t-elle citée sur le portail commun ? | Proposition : oui, avec renvoi au formulaire (R-AGT-27) | — | À décider |
+| D-AGT-11 | Plan de suivi ou relance de campagne en priorité ? | Proposition : l'étape déjà validée passe, la campagne écarte le contact | — | À décider |
+| D-AGT-12 | Un siège voit-il les agents IA de ses agences ? | Hors périmètre : aucun lien entre agences dans le code | — | À décider |
+| D-AGT-13 | Les annonces de particuliers entrent-elles dans les comparables ? | Proposition : oui, masquées comme les autres (c'est l'état du code) | — | À décider |
+| D-AGT-14 | Agence en essai : agents IA ouverts ? | Proposition : oui sans IA générative | — | À décider |
+| D-AGT-15 | Budget mensuel de l'IA du portail commun ? | À fixer avant le lot 7 | — | À décider |
+| D-AGT-16 | Liste des mots d'arrêt en darija ? | À établir avec le relecteur natif | — | À décider |
+| D-AGT-17 | Seuil d'alerte de neutralité, seuil de prix aberrant ? | Proposition : écart de 20 points sur 30 jours ; prix à plus de 40 % hors de la fourchette du quartier | — | À décider |
+| D-AGT-18 | L'assistant peut-il dire « au nom d'Atlas » alors que plusieurs agences s'appellent Atlas Immobilier ? | Proposition : « Assistant du portail » (EX-AGT-045), et vérification du nom par l'avocat | — | À décider |
+| D-AGT-19 | Quelles heures d'envoi pour le plan de suivi ? | Proposition : les jours et heures de visite de l'agence (R-POR-04) ; à défaut, 9 h à 19 h du lundi au samedi | — | À décider |
+| D-AGT-20 | Le lien WhatsApp d'Atlas IA et le suivi des leads sont-ils compatibles avec la clause de Meta sur les fournisseurs d'IA ? | Proposition : oui pour le suivi (l'IA y est accessoire, un membre valide) ; à vérifier pour Atlas IA | — | À décider, avec l'avocat |
+
+### Écarts connus avec le code
+
+- L'assistant a un seul interrupteur pour tout le serveur (`atlas.portal-assistant.enabled`) : EX-AGT-039 le remplace par un interrupteur par agence et un pour le portail commun.
+- Sur le domaine d'une agence, c'est l'écran qui écarte les annonces des autres agences ; le passage de main, lui, est refusé par le serveur. EX-AGT-034 porte la limite de la recherche au serveur.
+- Le texte du passage de main vient du navigateur, 40 lignes de 600 caractères au plus : EX-AGT-037 et EX-AGT-038.
+- « Stop » n'arrête aujourd'hui que les alertes du portail : EX-AGT-068.
+- L'assistant n'est monté que sur la recherche et la fiche : EX-AGT-041.
+- Aucune preuve d'humain n'existe dans le dépôt, ni sur le portail ni sur le serveur : EX-AGT-049 en demande une, à choisir avant la déclaration à la CNDP (T-AGT-02).
+- Du lot 2 au lot 6, le portail commun n'a pas encore sa table de réglages : son interrupteur et son plafond restent des propriétés du serveur (`atlas.portal-assistant.enabled`, plus une propriété de plafond), que `portal_assistant_settings` remplace au lot 6 (T-AGT-03).
+- Le serveur ne sait pas produire de PDF : la route `/pdf` du § 8 attend T-AGT-01.
+
+### Décisions techniques
+
+Elles viennent du plan d'implémentation (`05_roadmap/06_plan_sf33_agents_ia.md`, § 5), qui donne le détail de chaque proposition.
+
+| ID | Question | Proposition | Pour quand |
+|---|---|---|---|
+| T-AGT-01 | Où produire le PDF de l'avis de valeur ? | Dans le navigateur, avec `jspdf`, à partir de la réponse déjà masquée du serveur | Avant le lot 4 |
+| T-AGT-02 | Quelle preuve d'humain ? | Un service de vérification compatible avec le proxy de production, ajouté à la déclaration à la CNDP | Avant le dépôt à la CNDP |
+| T-AGT-03 | Comment régler le portail commun entre le lot 2 et le lot 6 ? | Propriétés du serveur, remplacées par `portal_assistant_settings` au lot 6 | Lot 2 |
+| T-AGT-04 | Quand ouvrir chaque clé de module ? | Les quatre clés naissent au lot 1, coupées ; chacune s'ouvre à la livraison de son agent IA | Lot 1 |
+| T-AGT-05 | Quel numéro de migration ? | Le premier libre à la fusion | Chaque lot |
+| T-AGT-06 | Quelle organisation porte le mode `ATLAS` ? | Celle de `atlas.portal.platform-org-id` | Lot 2 |
+
+### Reports faits au lot 0
+
+- `specs/README.md` : ligne SF-33.
+- `02_regles_metier.md` : ligne « Agents IA | R-AGT-01 à 28 ».
+- `00_nomenclature_codes.md` : § 11 quinquies, les codes du § 6.
+- `05_roadmap/` : plan d'implémentation, jalons, carnet (ligne 31), registre des changements (CH-022).
