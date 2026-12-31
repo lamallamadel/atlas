@@ -176,7 +176,7 @@ import { ConversationThreadComponent } from '../../pages/owner/conversation-thre
               <h3 class="dcs-title">Documents partagés</h3>
               <p class="dcs-muted">
                 {{ v.sharedDocuments ? v.sharedDocuments + ' document' + (v.sharedDocuments > 1 ? 's visibles' : ' visible') + ' par le client.' : 'Aucun document visible par le client.' }}
-                Choisissez-les dans « Compromis et documents » (« Visible par le client »).
+                Choisissez-les dans « {{ documentsTab }} » (« Visible par le client »).
               </p>
             </ds-card>
           </div>
@@ -222,6 +222,8 @@ export class DossierClientSpaceComponent implements OnChanges {
 
   @Input({ required: true }) dossierId!: number;
   @Input() clientName: string | null = null;
+  /** Nom de l'onglet documents de la fiche : il suit le type du dossier (SF-03 EX-CRM-054). */
+  @Input() documentsTab = 'Compromis et documents';
   /** « requests » : seulement ses demandes de rendez-vous (onglet Rendez-vous). */
   readonly part = input<'space' | 'requests'>('space');
   /** Une demande acceptée a créé un rendez-vous. */

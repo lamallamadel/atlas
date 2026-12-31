@@ -149,6 +149,10 @@ describe('DossierDetailComponent', () => {
       getById: vi.fn().mockName('DossierApiService.getById'),
       patchStatus: vi.fn().mockName('DossierApiService.patchStatus'),
       patchLead: vi.fn().mockName('DossierApiService.patchLead'),
+      // Fiche par type (SF-03 lot 5) : chiffre clé, prochaine échéance, fiche du mandat.
+      summaries: vi.fn().mockName('DossierApiService.summaries').mockReturnValue(of([])),
+      mandateSheet: vi.fn().mockName('DossierApiService.mandateSheet').mockReturnValue(NEVER),
+      specifyCaseType: vi.fn().mockName('DossierApiService.specifyCaseType'),
       // SF-31 : avis « même personne » sur la fiche.
       checkDuplicates: vi.fn().mockName('DossierApiService.checkDuplicates').mockReturnValue(of([])),
       // Carte « Statut » : transitions servies par le workflow du dossier.
@@ -526,6 +530,9 @@ describe('DossierDetailComponent', () => {
       expect(component.headMeta).toContain('Dossier #42 · suivi par Salma Idrissi');
       component.dossier = { ...mockDossier, assignedToName: null, caseType: 'CRM_MANDATE_SALE' };
       expect(component.headMeta).toContain('à attribuer');
+      // Une origine inconnue ne s'affiche pas (dossier né d'un mandat papier, par exemple).
+      component.dossier = { ...mockDossier, id: 7, assignedToName: null, leadSource: undefined, source: 'UNKNOWN' as never };
+      expect(component.headMeta).toBe('Dossier #7 · à attribuer');
     });
 
     it('accords : une ligne par canal et finalité, « non renseigné » sans réponse', () => {
@@ -627,7 +634,7 @@ describe('DossierDetailComponent', () => {
     it('CA-CRM-13 : le titre et le rôle viennent du référentiel de type, jamais d’un morceau du code', () => {
       const of = (caseType: string | undefined) => {
         component.dossier = { ...mockDossier, id: 42, caseType, assignedToName: undefined, leadSource: undefined, source: undefined };
-        return [component.titleKind, component.headMeta.split(' · ')[0], component.type.tone];
+        return [component.titleKind, component.headRole || component.headMeta.split(' · ')[0], component.type.tone];
       };
       expect(of('CRM_MANDATE_RENT')).toEqual(['Mandat de location', 'Bailleur', 'copper']);
       expect(of('CRM_LEAD_RENT')).toEqual(['Location', 'Locataire', 'marine']);
@@ -636,6 +643,109 @@ describe('DossierDetailComponent', () => {
       expect(of('CRM_LEAD')).toEqual(['Prospect', 'Client', 'neutral']);
       // Type absent : le nom seul, et aucun rôle affirmé.
       expect(of(undefined)).toEqual(['', 'Dossier #42', 'neutral']);
+    });
+
+    it('CA-CRM-19 : l’onglet des documents porte le nom du type, sans changer d’identifiant', () => {
+      const load = (caseType: string) => {
+        dossierApiService.getById.mockReturnValue(of({ ...mockDossier, caseType }));
+        component.loadDossier();
+        return component.dossierTabs.find(t => t.value === 'compromis')?.label;
+      };
+      messageApiService.list.mockReturnValue(of(mockMessagesPage));
+      appointmentApiService.list.mockReturnValue(of(mockAppointmentsPage));
+      consentementApiService.list.mockReturnValue(of(mockConsentementsPage));
+      auditEventApiService.listByDossier.mockReturnValue(of(mockAuditEventsPage));
+      expect(load('CRM_LEAD_RENT')).toBe('Bail et documents');
+      // Un lien existant vers l'onglet documents ouvre toujours le même onglet.
+      component.selectTab('documents');
+      expect(component.activeTab).toBe('compromis');
+      expect(load('CRM_MANDATE_SALE')).toBe('Mandat et documents');
+      expect(load('CRM_LEAD_BUY')).toBe('Compromis et documents');
+      expect(load('CRM_LEAD_B2B_DEMO')).toBe('Documents');
+      expect(component.dossierTabs.map(t => t.value).slice(0, 7)).toEqual(['suivi', 'rendezvous', 'compromis', 'client', 'espace', 'ia', 'activite']);
+    });
+
+    it('EX-CRM-053 : chiffre clé du type et accès direct au client dans l’en-tête', () => {
+      component.dossier = { ...mockDossier, caseType: 'CRM_LEAD_RENT', leadPhone: '0612345678', leadEmail: ' salma@example.ma ' };
+      component.summary = { id: 1, caseType: 'CRM_LEAD_RENT', subject: null, amount: { value: 9000, currency: 'MAD', kind: 'BUDGET' }, next: null } as any;
+      expect(component.keyFigure).toEqual({ label: 'Loyer maximum', amount: expect.stringMatching(/^9\s000 MAD$/), perMonth: true });
+      expect([component.telHref, component.whatsAppHref, component.mailHref])
+        .toEqual(['tel:0612345678', 'https://wa.me/212612345678', 'mailto:salma@example.ma']);
+      // Sans montant connu, ou pour un prospect sans projet arrêté : aucun chiffre affiché.
+      component.summary = { ...component.summary!, amount: null } as any;
+      expect(component.keyFigure).toBeNull();
+      component.dossier = { ...mockDossier, caseType: 'CRM_LEAD', leadPhone: undefined, leadEmail: null };
+      component.summary = { id: 1, caseType: 'CRM_LEAD', subject: null, amount: { value: 1, currency: 'MAD', kind: 'BUDGET' }, next: null } as any;
+      expect([component.keyFigure, component.telHref, component.whatsAppHref, component.mailHref]).toEqual([null, null, null, null]);
+      // « Appeler » demande la fiche d'appel du dossier.
+      const calls = TestBed.inject(CallsApiService);
+      component.dossier = { ...mockDossier, id: 7 };
+      component.noteCall();
+      expect(calls.logRequested()).toBe(7);
+      calls.logRequested.set(null);
+    });
+
+    it('EX-CRM-056 : la prochaine échéance est relue avec les rendez-vous, une tâche faite la remplace', () => {
+      const next = { kind: 'TASK', id: 31, title: 'Rappeler le client', place: null, at: '2027-01-04T09:00:00', late: false };
+      dossierApiService.summaries.mockReturnValue(of([{ id: 1, caseType: 'CRM_LEAD_BUY', subject: null, amount: null, next }]));
+      appointmentApiService.list.mockReturnValue(of({ ...mockAppointmentsPage, content: [{ id: 5, notes: ' Clés chez le gardien ', status: 'SCHEDULED', startTime: '2027-01-05T10:00:00' }] }));
+      component.dossier = { ...mockDossier, caseType: 'CRM_LEAD_BUY' };
+      component.loadAppointments();
+      expect(dossierApiService.summaries).toHaveBeenCalledWith([1]);
+      expect(component.summary?.next).toEqual(next);
+      // Les notes n'accompagnent que le rendez-vous qui est la prochaine échéance.
+      expect(component.nextNote).toBeNull();
+      component.summary = { ...component.summary!, next: { kind: 'APPOINTMENT', id: 5, title: null, place: 'Malabata', at: '2027-01-05T10:00:00', late: false } } as any;
+      expect(component.nextNote).toBe('Clés chez le gardien');
+    });
+
+    it('EX-CRM-057 : seul un prospect ouvert se précise ; le dossier précisé garde son numéro et prend l’écran du type', () => {
+      component.dossier = { ...mockDossier, caseType: 'CRM_LEAD', status: DossierStatus.QUALIFIED };
+      expect(component.canSpecifyType).toBe(true);
+      component.dossier = { ...mockDossier, caseType: 'CRM_LEAD', status: DossierStatus.LOST };
+      expect(component.canSpecifyType).toBe(false);
+      component.dossier = { ...mockDossier, caseType: 'CRM_LEAD_BUY', status: DossierStatus.QUALIFIED };
+      expect(component.canSpecifyType).toBe(false);
+
+      auditEventApiService.listByDossier.mockReturnValue(of(mockAuditEventsPage));
+      component.dossier = { ...mockDossier, caseType: 'CRM_LEAD', status: DossierStatus.QUALIFIED, notes: 'Rappeler après 18 h' };
+      component.onTypeSpecified({ ...mockDossier, caseType: 'CRM_LEAD_RENT', status: DossierStatus.QUALIFIED });
+      expect([component.dossier!.id, component.dossier!.status, component.type.label, component.seeksProperty, component.canSpecifyType])
+        .toEqual([1, DossierStatus.QUALIFIED, 'Location', true, false]);
+      expect(component.dossierTabs.find(t => t.value === 'compromis')?.label).toBe('Bail et documents');
+      expect(dossierApiService.summaries).toHaveBeenCalledWith([1]);
+      expect(toastService.success).toHaveBeenCalledWith('Dossier Location');
+      // La réponse d'un autre dossier (fiche changée entre-temps) est ignorée.
+      component.onTypeSpecified({ ...mockDossier, id: 99, caseType: 'CRM_LEAD_BUY' });
+      expect(component.type.label).toBe('Location');
+    });
+
+    it('EX-CRM-055 : la fiche du mandat n’est lue que pour un bien confié, avec sa colonne de clients', () => {
+      const sheet = { property: null, mandate: null, listings: [], visits: 0, offers: 0, matchAnnonceId: null };
+      dossierApiService.mandateSheet.mockReturnValue(of(sheet));
+      component.dossier = { ...mockDossier, caseType: 'CRM_LEAD_BUY' };
+      component.loadMandateSheet();
+      expect(dossierApiService.mandateSheet).not.toHaveBeenCalled();
+      expect([component.isMandate, component.rightPaneLabel]).toEqual([false, 'Biens']);
+
+      component.dossier = { ...mockDossier, caseType: 'CRM_MANDATE_RENT' };
+      component.loadMandateSheet();
+      expect(dossierApiService.mandateSheet).toHaveBeenCalledWith(1);
+      expect([component.isMandate, component.mandateSheet, component.rightPaneLabel]).toEqual([true, sheet, 'Locataires']);
+      component.dossier = { ...mockDossier, caseType: 'CRM_MANDATE_SALE' };
+      expect(component.rightPaneLabel).toBe('Acquéreurs');
+      // Mandat papier : le résumé n'a pas le bien, le chiffre clé vient du bien confié.
+      component.summary = null;
+      component.mandateSheet = { ...sheet, property: { id: 3, title: 'Villa', category: null, surface: null, rooms: null, city: null, district: null, address: null, landTitleNumber: null, price: 1150000, currency: 'MAD' } };
+      expect(component.keyFigure).toMatchObject({ label: 'Prix affiché', perMonth: false });
+      expect(component.keyFigure?.amount.replace(/\s/g, ' ')).toBe('1 150 000 MAD');
+      // Lecture refusée ou en panne : la fiche le dit au lieu de rester sur son squelette.
+      dossierApiService.mandateSheet.mockReturnValue(throwError(() => ({ status: 500 })));
+      component.loadMandateSheet();
+      expect(component.mandateSheetFailed).toBe(true);
+      // Prospect ou démo : ni biens, ni clients à droite.
+      component.dossier = { ...mockDossier, caseType: 'CRM_LEAD_B2B_DEMO' };
+      expect(component.rightPaneLabel).toBe('');
     });
 
     it('projet et biens seulement pour un client qui cherche', () => {

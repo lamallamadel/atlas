@@ -1,7 +1,7 @@
 .bm { display: block; }
-.bm__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); margin-bottom: var(--ds-space-3); }
+.bm__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2); margin-bottom: var(--ds-space-3); }
 .bm__title {
-  display: flex; align-items: center; gap: var(--ds-space-2);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2);
   margin: 0; font-size: 16px; font-weight: 600; color: var(--ds-text);
 }
 .bm__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-2); }
@@ -11,7 +11,7 @@
   border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md); background: var(--ds-surface);
 }
 .bm__item-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2); }
-.bm__badges { display: flex; align-items: center; gap: var(--ds-space-2); }
+.bm__badges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
 .bm__link {
   min-height: 0 !important; padding: 0; font-size: 14px; font-weight: 600; color: var(--ds-marine);
   &:hover { color: var(--ds-marine-hover); }

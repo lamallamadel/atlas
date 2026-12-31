@@ -269,6 +269,57 @@ export interface DossierSummaryNext {
   late: boolean;
 }
 
+/** Fiche d'un dossier de mandat (SF-03 EX-CRM-055) : bien confié, mandat, diffusion. */
+export interface DossierMandateSheet {
+  property: DossierMandateGood | null;
+  mandate: DossierMandateTerms | null;
+  listings: DossierMandateListing[];
+  /** Visites planifiées sur les annonces du bien. */
+  visits: number;
+  /** Offres transmises au propriétaire. */
+  offers: number;
+  /** Annonce en ligne sur laquelle se lit l'appariement ; absente tant que rien n'est publié. */
+  matchAnnonceId: number | null;
+}
+
+export interface DossierMandateGood {
+  id: number | null;
+  title: string | null;
+  category: string | null;
+  surface: number | null;
+  rooms: number | null;
+  city: string | null;
+  district: string | null;
+  /** Absents une fois terminé un mandat signé sur Atlas. */
+  address: string | null;
+  landTitleNumber: string | null;
+  price: number | null;
+  currency: string | null;
+}
+
+export interface DossierMandateTerms {
+  id: number | null;
+  /** `ATLAS` : signé en ligne. `PAPER`, `VERBAL` : confié hors Atlas, conditions non saisies. */
+  origin: 'ATLAS' | 'PAPER' | 'VERBAL';
+  mandateType: string | null;
+  durationMonths: number | null;
+  status: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  signedAt: string | null;
+  commissionKind: string | null;
+  commissionValue: number | null;
+  commissionPayer: string | null;
+}
+
+export interface DossierMandateListing {
+  id: number;
+  title: string | null;
+  status: string | null;
+  price: number | null;
+  currency: string | null;
+}
+
 export interface DossierBulkAssignRequest {
   ids: number[];
   status: DossierStatus;
@@ -362,6 +413,18 @@ export class DossierApiService {
   summaries(ids: readonly number[]): Observable<DossierSummary[]> {
     return this.http.get<DossierSummary[]>(`${this.apiUrl}/summaries`, {
       params: new HttpParams().set('ids', ids.join(',')),
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
+    });
+  }
+
+  /** Précise un dossier Prospect en Achat ou en Location, à la même étape (SF-03 EX-CRM-057). */
+  specifyCaseType(id: number, caseType: 'CRM_LEAD_BUY' | 'CRM_LEAD_RENT'): Observable<DossierResponse> {
+    return this.http.post<DossierResponse>(`${this.apiUrl}/${id}/case-type`, { caseType });
+  }
+
+  /** Bien confié, mandat et diffusion d'un dossier de mandat. Sans notification : la fiche s'affiche sans ces cartes. */
+  mandateSheet(id: number): Observable<DossierMandateSheet> {
+    return this.http.get<DossierMandateSheet>(`${this.apiUrl}/${id}/mandate-sheet`, {
       context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
     });
   }

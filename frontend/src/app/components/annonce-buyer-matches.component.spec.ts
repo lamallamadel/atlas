@@ -66,6 +66,24 @@ describe('AnnonceBuyerMatchesComponent', () => {
     expect(el.querySelector('a')?.getAttribute('href')).toBe('/pro/dossiers/10');
   });
 
+  it('sur la fiche d’un mandat, les clients portent le nom donné : acquéreurs ou locataires (SF-03 EX-CRM-055)', () => {
+    api.list.mockReturnValue(of([match({ id: 1 }), match({ id: 2 })]));
+    fixture = TestBed.createComponent(AnnonceBuyerMatchesComponent);
+    fixture.componentRef.setInput('annonceId', 5);
+    fixture.componentRef.setInput('seeker', { one: 'locataire', many: 'locataires' });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('2 locataires pour ce bien');
+    expect(el.querySelector('.bm__scopes')?.getAttribute('aria-label')).toBe('Locataires affichés');
+    expect(el.textContent).not.toContain('acheteur');
+
+    api.refresh.mockReturnValue(of([]));
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+    expect(toast.success).toHaveBeenCalledWith('Aucun locataire ne correspond pour le moment');
+    expect(fixture.componentInstance.title()).toBe('Locataires pour ce bien');
+  });
+
   it('compte les acheteurs et filtre ceux qui ont répondu ou restent à prévenir', () => {
     const el = create([
       match({ id: 1, leadName: 'À prévenir' }),

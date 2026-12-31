@@ -15,9 +15,9 @@ import { DossierStatusCardComponent } from '../../components/dossier-status-card
 import { DemoAgencyCardComponent } from '../../components/b2b-demo/demo-agency-card.component';
 import { DossierPerson, PersonPick } from '../../components/deals/dossier-deal.component';
 import { ChangeDetectorRef, Component, OnInit, OnDestroy, effect, viewChild, inject } from '@angular/core';
-import { CallsApiService } from '../../services/calls-api.service';
+import { CallsApiService, telLink, whatsAppLink } from '../../services/calls-api.service';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { DossierApiService, DossierResponse, DossierStatus, PartiePrenanteResponse, PartiePrenanteRole } from '../../services/dossier-api.service';
+import { DossierApiService, DossierMandateSheet, DossierResponse, DossierStatus, DossierSummary, DossierSummaryNext, PartiePrenanteResponse, PartiePrenanteRole } from '../../services/dossier-api.service';
 import { ImportOrigin, ListingImportApiService, importOriginText } from '../../services/listing-import-api.service';
 import { PartiePrenanteApiService } from '../../services/partie-prenante-api.service';
 import { MessageApiService, MessageResponse, MessageChannel, MessageDirection } from '../../services/message-api.service';
@@ -39,6 +39,12 @@ import { CallLog } from '../../services/calls-api.service';
 import { DossierSearchCriteria } from '../../services/dossier-matching-api.service';
 import { dayLabel, statusLabel as statusName, time, failureText } from '../../utils/activity-view';
 import { DossierType, dossierType } from '../../utils/dossier-types';
+import { summaryAmount } from '../../utils/dossier-summary';
+import { formatAnnoncePrice } from '../../utils/annonce-format';
+import { DossierTypeChoiceComponent } from '../../components/dossier-workspace/dossier-type-choice.component';
+import { DossierMandateClientsComponent, DossierMandateComponent, mandateSeeker } from '../../components/dossier-workspace/dossier-mandate.component';
+import { TaskFormDialogComponent } from '../../components/task-form-dialog.component';
+import { TaskApiService, TaskResponse } from '../../services/task-api.service';
 import { initials } from '../../utils/people-view';
 import { agendaMessage } from '../../utils/agenda';
 import { AppointmentFormDialogComponent, AppointmentFormData } from '../../components/appointment-form-dialog.component';
@@ -110,6 +116,9 @@ export interface DiffChange {
         DossierStatusCardComponent,
         DemoAgencyCardComponent,
         DossierNextActionsComponent,
+        DossierTypeChoiceComponent,
+        DossierMandateComponent,
+        DossierMandateClientsComponent,
         DossierConversionScoreComponent,
         DossierCallsComponent,
         DossierClosingComponent,
@@ -167,6 +176,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   // Application sans zone : une réponse HTTP ne redessine pas la vue d'elle-même.
   private cdr = inject(ChangeDetectorRef);
   private callsApi = inject(CallsApiService);
+  private taskApi = inject(TaskApiService);
 
   /**
    * « Appeler le client » des actions rapides demande la fiche d'appel, qui vit sous la conversation
@@ -222,8 +232,13 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     { value: 'ia',         label: 'IA' },
     { value: 'activite',   label: 'Activité' },
   ];
-  /** Colonne de « Suivi » affichée sur téléphone. */
+  /** Colonne de « Suivi » affichée sur téléphone. « biens » : la colonne de droite, biens à proposer ou clients pour le bien confié. */
   pane: 'echanges' | 'biens' | 'client' = 'echanges';
+  /** Chiffre clé et prochaine échéance du dossier (résumé par type) ; absent tant qu'il n'est pas lu. */
+  summary: DossierSummary | null = null;
+  /** Bien confié, mandat et diffusion d'un dossier de mandat ; absent pendant la lecture. */
+  mandateSheet: DossierMandateSheet | null = null;
+  mandateSheetFailed = false;
   /** Critères du client ; undefined tant qu'ils ne sont pas lus. */
   criteria: DossierSearchCriteria | null | undefined = undefined;
   calls: CallLog[] = [];
@@ -243,6 +258,53 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   /** Libellé, rôle et repère du type du dossier (référentiel unique, SF-03 EX-CRM-047). */
   get type(): DossierType {
     return dossierType(this.dossier?.caseType);
+  }
+
+  /** Un bien confié : la fiche montre le bien, le mandat, sa diffusion et les clients pour ce bien. */
+  get isMandate(): boolean {
+    return this.type.family === 'mandate';
+  }
+
+  /** Un prospect encore ouvert : la fiche propose de préciser s'il achète ou s'il loue (EX-CRM-057). */
+  get canSpecifyType(): boolean {
+    return this.type.code === 'CRM_LEAD' && !this.closed;
+  }
+
+  /** Colonne de droite sur téléphone : « Biens » pour qui cherche, « Acquéreurs » ou « Locataires » pour un bien confié. */
+  get rightPaneLabel(): string {
+    if (this.seeksProperty) return 'Biens';
+    if (!this.isMandate) return '';
+    const many = mandateSeeker(this.type).many;
+    return many.charAt(0).toUpperCase() + many.slice(1);
+  }
+
+  /** Chiffre clé du type dans l'en-tête : « Budget maximum », « 2 400 000 MAD », « par mois » pour un loyer. */
+  get keyFigure(): { label: string; amount: string; perMonth: boolean } | null {
+    const figure = this.type.keyFigure;
+    // Mandat papier ou verbal : le résumé n'a pas le bien, la fiche de mandat a son prix.
+    const good = this.mandateSheet?.property;
+    const amount = summaryAmount(this.summary)
+      || (this.isMandate && good?.price ? formatAnnoncePrice({ price: good.price, currency: good.currency }) : '');
+    return figure && amount ? { label: figure.label, amount, perMonth: figure.perMonth } : null;
+  }
+
+  get telHref(): string | null { return telLink(this.dossier?.leadPhone); }
+  get whatsAppHref(): string | null { return whatsAppLink(this.dossier?.leadPhone); }
+  get mailHref(): string | null {
+    const email = this.dossier?.leadEmail?.trim();
+    return email ? `mailto:${email}` : null;
+  }
+
+  /** Après l'appel lancé depuis l'en-tête, la fiche d'appel s'ouvre sous la conversation. */
+  noteCall(): void {
+    if (this.dossier) this.callsApi.logRequested.set(this.dossier.id);
+  }
+
+  /** Les notes du rendez-vous, quand il est la prochaine échéance. */
+  get nextNote(): string | null {
+    const next = this.summary?.next;
+    if (next?.kind !== 'APPOINTMENT') return null;
+    return this.appointments.find(a => a.id === next.id)?.notes?.trim() || null;
   }
 
   get upcomingAppointments(): AppointmentResponse[] {
@@ -275,11 +337,16 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   get headMeta(): string {
     const d = this.dossier;
     if (!d) return '';
-    const origin = this.sourceLabel(d);
-    // Le rôle affiché décrit le type : rien n'est affirmé pour un type que l'écran ne connaît pas.
-    const role = this.type.label ? this.type.role : null;
-    return [role, `Dossier #${d.id}`, d.assignedToName ? `suivi par ${d.assignedToName}` : 'à attribuer', origin ? `vient de ${origin}` : null]
+    // Une origine inconnue ne se dit pas : « vient de Non renseignée » n'apprend rien.
+    const known = d.leadSource?.trim() || (d.source && String(d.source).toUpperCase() !== 'UNKNOWN');
+    const origin = known ? this.sourceLabel(d) : null;
+    return [`Dossier #${d.id}`, d.assignedToName ? `suivi par ${d.assignedToName}` : 'à attribuer', origin ? `vient de ${origin}` : null]
       .filter(Boolean).join(' · ');
+  }
+
+  /** Le rôle affiché décrit le type : rien n'est affirmé pour un type que l'écran ne connaît pas. */
+  get headRole(): string {
+    return this.dossier && this.type.label ? this.type.role : '';
   }
 
   /** En-tête (maquette) : le type de dossier, puis le client en italique cuivre. */
@@ -663,6 +730,7 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
       next: (response) => {
         this.dossier = response;
         this.selectedStatus = response.status;
+        this.updateDocumentsTab();
         this.updateBillingTab();
         this.loading = false;
         // Les onglets dépendent de l'id du dossier : on les charge une fois le dossier connu.
@@ -863,6 +931,74 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     this.loadAuditEvents();
     this.loadDuplicates();
     this.loadImportOrigin();
+    this.loadMandateSheet();
+  }
+
+  /** L'onglet des documents porte le nom du type ; son identifiant reste « compromis » (EX-CRM-054). */
+  private updateDocumentsTab(): void {
+    const label = this.type.documentsTab;
+    if (this.dossierTabs.some(t => t.value === 'compromis' && t.label !== label)) {
+      this.dossierTabs = this.dossierTabs.map(t => t.value === 'compromis' ? { ...t, label } : t);
+    }
+  }
+
+  /** Chiffre clé et prochaine échéance : relus après tout ce qui les déplace (rendez-vous, tâche, étape, type). */
+  loadSummary(): void {
+    const id = this.dossier?.id;
+    if (!id) return;
+    this.dossierApiService.summaries([id]).subscribe({
+      next: list => {
+        if (this.dossier?.id !== id) return;
+        this.summary = list.find(s => s.id === id) ?? null;
+        this.cdr.markForCheck();
+      },
+      error: () => { /* la fiche reste lisible sans chiffre clé ni échéance */ },
+    });
+  }
+
+  loadMandateSheet(): void {
+    const id = this.dossier?.id;
+    if (!id || !this.isMandate) { this.mandateSheet = null; this.mandateSheetFailed = false; return; }
+    this.dossierApiService.mandateSheet(id).subscribe({
+      next: sheet => {
+        if (this.dossier?.id !== id) return;
+        this.mandateSheet = sheet;
+        this.mandateSheetFailed = false;
+        this.cdr.markForCheck();
+      },
+      error: () => { this.mandateSheetFailed = true; this.cdr.markForCheck(); },
+    });
+  }
+
+  /** « Nouvelle tâche » de la carte « Prochaine action » : la tâche est rattachée au dossier. */
+  openTaskDialog(): void {
+    if (!this.dossier) return;
+    this.dsDialogService.open<TaskResponse>(TaskFormDialogComponent, { width: '600px', data: { dossierId: this.dossier.id } })
+      .closed.subscribe(task => {
+        if (!task) return;
+        this.toastService.success('Tâche créée');
+        this.loadSummary();
+      });
+  }
+
+  /** « Marquer comme faite » : la tâche planifiée est terminée, la suivante prend sa place. */
+  completeNextTask(next: DossierSummaryNext): void {
+    if (next.kind !== 'TASK') return;
+    this.taskApi.complete(next.id).subscribe({
+      next: () => { this.toastService.success('Tâche terminée'); this.loadSummary(); },
+      error: () => this.toastService.error('La tâche n’a pas pu être terminée'),
+    });
+  }
+
+  /** Prospect précisé en Achat ou en Location : même dossier, même étape, écran du nouveau type. */
+  onTypeSpecified(updated: DossierResponse): void {
+    if (!this.dossier || this.dossier.id !== updated.id) return;
+    this.dossier = { ...this.dossier, ...updated };
+    this.updateDocumentsTab();
+    this.toastService.success(`Dossier ${this.type.label}`);
+    this.loadSummary();
+    this.loadAuditEvents();
+    this.cdr.markForCheck();
   }
 
   /** Un lead arrivé par le portail, l'API, un import ou WhatsApp est reconnu ici comme doublon. */
@@ -979,6 +1115,8 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
       next: (response) => { this.cdr.markForCheck(); this.appointments = response.content; this.loadingAppointments = false; },
       error: () => { this.cdr.markForCheck(); this.loadingAppointments = false; }
     });
+    // Un rendez-vous créé, déplacé ou terminé déplace la prochaine échéance.
+    this.loadSummary();
   }
 
   loadConsentements(): void {

@@ -47,6 +47,15 @@ describe('TaskFormDialogComponent', () => {
     expect(close).toHaveBeenCalled();
   });
 
+  it('créée depuis la fiche d’un dossier, la tâche y est rattachée (SF-03 EX-CRM-056)', () => {
+    open({ dossierId: 42 });
+    component.taskForm.patchValue({ title: 'Envoyer le compromis' });
+    component.onSubmit();
+    const req = http.expectOne({ method: 'POST', url: '/api/v1/tasks' });
+    expect(req.request.body.dossierId).toBe(42);
+    req.flush(TASK);
+  });
+
   it('modifie en gardant l’heure, et retire l’échéance quand on la vide', () => {
     open({ task: TASK });
     expect(component.taskForm.value.dueDate).toBe('2027-01-04');

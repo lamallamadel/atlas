@@ -79,6 +79,11 @@ export function sortMatches(list: BuyerMatch[]): BuyerMatch[] {
 })
 export class AnnonceBuyerMatchesComponent implements OnInit {
   readonly annonceId = input.required<number>();
+  /**
+   * Comment l'écran nomme ces clients : « acheteur » sur une annonce, « acquéreur » ou
+   * « locataire » sur la fiche d'un mandat (SF-03 EX-CRM-055).
+   */
+  readonly seeker = input<{ one: string; many: string }>({ one: 'acheteur', many: 'acheteurs' });
 
   private readonly api = inject(AnnonceBuyerMatchesApiService);
   private readonly toast = inject(DsToastService);
@@ -113,6 +118,16 @@ export class AnnonceBuyerMatchesComponent implements OnInit {
   readonly dismissed = computed(() => this.matches().filter((m) => m.status === 'DISMISSED'));
   readonly newCount = computed(() => this.matches().filter((m) => m.status === 'NEW').length);
   readonly scoreStatus = scoreStatus;
+  /** « 3 acquéreurs pour ce bien », ou « Acquéreurs pour ce bien » tant qu'il n'y en a pas. */
+  readonly title = computed(() => {
+    const n = this.active().length;
+    const { one, many } = this.seeker();
+    return n ? `${n} ${n > 1 ? many : one} pour ce bien` : `${this.capital(many)} pour ce bien`;
+  });
+
+  capital(word: string): string {
+    return word.charAt(0).toUpperCase() + word.slice(1);
+  }
 
   ngOnInit(): void {
     this.load();
@@ -140,12 +155,12 @@ export class AnnonceBuyerMatchesComponent implements OnInit {
         this.matches.set(sortMatches(list));
         this.refreshing.set(false);
         const n = list.filter((m) => m.status !== 'DISMISSED').length;
-        this.toast.success(n ? `${n} acheteur(s) correspondant(s)` : 'Aucun acheteur ne correspond pour le moment');
+        this.toast.success(n ? `${n} ${n > 1 ? this.seeker().many : this.seeker().one} pour ce bien` : `Aucun ${this.seeker().one} ne correspond pour le moment`);
       },
       error: (e: HttpErrorResponse) => {
         this.refreshing.set(false);
         this.toast.error(
-          e?.status === 503 ? "Le service d'IA est indisponible, réessayez plus tard" : 'La recherche d\'acheteurs a échoué',
+          e?.status === 503 ? "Le service d'IA est indisponible, réessayez plus tard" : `La recherche des ${this.seeker().many} a échoué`,
         );
       },
     });

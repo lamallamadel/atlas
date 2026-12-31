@@ -1,7 +1,7 @@
 <ds-card elevation="xs" class="bm" data-testid="annonce-buyer-matches">
   <header class="bm__head">
     <h2 class="bm__title">
-      {{ active().length ? active().length + (active().length > 1 ? ' acheteurs' : ' acheteur') + ' pour ce bien' : 'Acheteurs pour ce bien' }}
+      {{ title() }}
       @if (newCount()) {
         <ds-badge status="info" size="sm" [showDot]="false" data-testid="bm-new-count">{{ newCount() }} nouveau(x)</ds-badge>
       }
@@ -16,19 +16,19 @@
   @if (loading()) {
     <ds-skeleton variant="rect" width="100%" height="120px" [animate]="true"></ds-skeleton>
   } @else if (loadError()) {
-    <ds-empty-state icon="alert-circle" title="Impossible de charger les acheteurs potentiels"
+    <ds-empty-state icon="alert-circle" [title]="'Impossible de charger les ' + seeker().many + ' potentiels'"
                     description="Réessayez dans un instant."></ds-empty-state>
   } @else if (!matches().length) {
-    <ds-empty-state icon="users" title="Aucun acheteur ne correspond pour le moment"
+    <ds-empty-state icon="users" [title]="'Aucun ' + seeker().one + ' ne correspond pour le moment'"
                     description="Les dossiers dont les critères de recherche correspondent à ce bien apparaîtront ici."
                     data-testid="bm-empty"></ds-empty-state>
   } @else {
-    <div class="bm__scopes" role="group" aria-label="Acheteurs affichés">
+    <div class="bm__scopes" role="group" [attr.aria-label]="capital(seeker().many) + ' affichés'">
       <ds-filter-chip [active]="scope() === 'all'" (toggled)="scope.set('all')">Tous</ds-filter-chip>
       <ds-filter-chip [active]="scope() === 'replied'" (toggled)="scope.set('replied')">Ont répondu</ds-filter-chip>
       <ds-filter-chip [active]="scope() === 'toNotify'" (toggled)="scope.set('toNotify')">À prévenir</ds-filter-chip>
     </div>
-    @if (!shown().length) { <p class="bm__muted">Aucun acheteur dans cette partie.</p> }
+    @if (!shown().length) { <p class="bm__muted">Aucun {{ seeker().one }} dans cette partie.</p> }
     <ul class="bm__list" data-testid="bm-list">
       @for (m of shown(); track m.id) {
         <li class="bm__item">
