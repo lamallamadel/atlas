@@ -98,6 +98,15 @@ public class EntitlementService {
         return switchedOn(orgId, feature) && includedInPlan(orgId, feature);
     }
 
+    /**
+     * Le module est ouvert pour l'agence, sans regarder son niveau : l'écran Agents IA montre la
+     * carte d'un agent IA ouvert mais hors du niveau, avec le niveau qui l'inclut (SF-33).
+     */
+    @Transactional(readOnly = true)
+    public boolean isSwitchedOn(String orgId, Feature feature) {
+        return feature.core() || orgId == null || orgId.isBlank() || switchedOn(orgId, feature);
+    }
+
     /** Réglage de l'agence (ou défaut), sans regarder son niveau. */
     private boolean switchedOn(String orgId, Feature feature) {
         return flags(orgId).getOrDefault(feature.key(), enabledByDefault(feature));

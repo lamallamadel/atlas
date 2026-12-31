@@ -253,7 +253,11 @@ public class AssistantSettings {
     // ------------------------------------------------------------------ messages du mois
 
     public Usage usage() {
-        String orgId = TenantContext.getOrgId();
+        return usage(TenantContext.getOrgId());
+    }
+
+    /** Requêtes d'IA du mois d'une agence donnée (écran Agents IA, SF-33). */
+    public Usage usage(String orgId) {
         return new Usage(used(orgId), ownKey(orgId) ? null : limit(orgId));
     }
 

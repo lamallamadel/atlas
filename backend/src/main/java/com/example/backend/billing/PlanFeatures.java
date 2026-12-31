@@ -29,6 +29,10 @@ public final class PlanFeatures {
         MINIMUM.put(Feature.MODULE_CONVERSION_SCORE, Plan.AGENCE);
         MINIMUM.put(Feature.ADDON_PUBLIC_API, Plan.AGENCE);
         MINIMUM.put(Feature.ADDON_MCP, Plan.AGENCE);
+        // Agents IA (SF-33) : proposition de D-AGT-09, à confirmer. L'assistant du portail et la
+        // diffusion des annonces sont dans tous les niveaux.
+        MINIMUM.put(Feature.MODULE_AGENT_FOLLOW_UP, Plan.AGENCE);
+        MINIMUM.put(Feature.MODULE_AGENT_VALUATION, Plan.AGENCE);
         // Premium : l'image propre de l'agence et l'analyse fine.
         MINIMUM.put(Feature.MODULE_JOURNEY, Plan.PREMIUM);
         MINIMUM.put(Feature.MODULE_NEUF, Plan.PREMIUM);
