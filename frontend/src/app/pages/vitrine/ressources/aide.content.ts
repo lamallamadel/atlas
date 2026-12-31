@@ -82,6 +82,7 @@ export const AIDE: Collection = {
             h2('La fiche d’un dossier'),
             p('En haut, le nom du client, les boutons d’appel et la ligne des étapes : l’étape en cours est marquée, et les étapes permises se choisissent d’un clic. La fiche a six onglets : Suivi, Rendez-vous, Compromis et documents, Personnes et accords, Espace client, Activité. Le troisième prend le nom du type de dossier : « Bail et documents » pour une location, « Mandat et documents » pour un mandat.'),
             p('L’onglet Suivi montre à gauche le projet du client, son prochain rendez-vous et vos notes, au centre les échanges, et à droite les biens qui lui correspondent. « Envoyer » propose un bien au client et « Visite » planifie la visite, sans quitter le dossier.'),
+            p('Selon le type du dossier, la fiche liste les pièces attendues : « Pièces de l’acquéreur », « Pièces du locataire » ou « Pièces du bien ». Une pièce passe à « Reçue » quand vous déposez son fichier dans le troisième onglet en la choisissant, ou quand vous la déclarez « Vue sur place » après avoir vu l’original. Une pièce manquante ne bloque aucune étape. L’administrateur de l’agence règle la liste dans « Règles des dossiers ».'),
             h2('Les étapes d’un dossier'),
             ol(
               'Nouveau : le contact vient d’arriver.',

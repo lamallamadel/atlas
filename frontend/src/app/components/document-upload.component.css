@@ -25,7 +25,7 @@
   border: 1px solid var(--ds-divider);
   border-radius: 4px;
   font-size: 14px;
-  background-color: white;
+  background-color: var(--ds-surface);
   cursor: pointer;
 }
 
@@ -85,7 +85,7 @@
 }
 
 .selected-files {
-  background-color: white;
+  background-color: var(--ds-surface);
   border: 1px solid var(--ds-divider);
   border-radius: 8px;
   padding: 20px;
@@ -153,7 +153,7 @@
 }
 
 .upload-progress-list {
-  background-color: white;
+  background-color: var(--ds-surface);
   border: 1px solid var(--ds-divider);
   border-radius: 8px;
   padding: 20px;

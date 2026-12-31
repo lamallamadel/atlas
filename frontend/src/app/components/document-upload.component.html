@@ -9,6 +9,17 @@
         prefixIcon="folder">
       </ds-select>
     </div>
+    @if (pieces().length) {
+      <div class="piece-selector" style="margin-bottom: 24px;">
+        <ds-select
+          label="Pièce attendue"
+          [options]="pieceOptions()"
+          [(ngModel)]="selectedPiece"
+          [disabled]="isUploading()">
+        </ds-select>
+        <p style="margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--ds-text-muted);">La pièce choisie passe à « Reçue » sur la fiche. Le document reste invisible du client tant que vous ne le partagez pas.</p>
+      </div>
+    }
 
     <div
       class="drop-zone"

@@ -47,7 +47,7 @@ import {
 } from '../../design-system';
 import { LISTED_DOSSIER_TYPES, dossierType } from '../../utils/dossier-types';
 import { stageLabel } from '../../utils/dossier-stages';
-import { summaryAmount, summaryAmountNote, summaryMissingSubject, summaryNextTitle, summaryNextWhen, summaryPlace, summaryPropertyFacts, summarySubject } from '../../utils/dossier-summary';
+import { summaryAmount, summaryAmountNote, summaryMissingSubject, summaryNextTitle, summaryNextWhen, summaryPieces, summaryPlace, summaryPropertyFacts, summarySubject } from '../../utils/dossier-summary';
 import { CommonModule } from '@angular/common';
 
 import { WriteActionDirective } from '../../directives/write-action.directive';
@@ -311,6 +311,7 @@ export class DossiersComponent implements OnInit {
   readonly nextTitle = (d: DossierResponse): string => summaryNextTitle(this.summary(d)?.next);
   readonly nextWhen = (d: DossierResponse): string => summaryNextWhen(this.summary(d)?.next);
   readonly late = (d: DossierResponse): boolean => !!this.summary(d)?.next?.late;
+  readonly pieces = (d: DossierResponse): string => summaryPieces(this.summary(d));
   /** Dossier gagné ou perdu : plus rien n'est attendu. */
   readonly closed = (d: DossierResponse): boolean => d.status === DossierStatus.WON || d.status === DossierStatus.LOST;
 

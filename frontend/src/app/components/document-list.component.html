@@ -3,7 +3,7 @@
     <h3 class="section-title" style="margin: 0; font-size: 18px; font-weight: 700; color: var(--ds-marine);">Documents</h3>
   </div>
 
-  <app-document-upload [dossierId]="dossierId()" (uploadComplete)="onUploadComplete($event)">
+  <app-document-upload [dossierId]="dossierId()" [pieces]="pieces" (uploadComplete)="onUploadComplete($event)">
   </app-document-upload>
 
   <div class="documents-section" style="margin-top: 32px;">
@@ -68,6 +68,19 @@
                 <div class="document-share">
                   <ds-switch label="Visible par le client" [checked]="!!document.sharedWithClient" [disabled]="sharing === document.id" (checkedChange)="toggleShared(document, $event)"></ds-switch>
                 </div>
+
+                @if (pieces.length || document.pieceCode) {
+                  <div class="document-piece" style="margin-top: 12px;">
+                    <ds-select
+                      label="Pièce attendue"
+                      [ariaLabelSelect]="'Pièce attendue : ' + document.fileName"
+                      [options]="pieceOptions(document)"
+                      [ngModel]="document.pieceCode || ''"
+                      [disabled]="attaching === document.id"
+                      (valueChange)="setPiece(document, $event)">
+                    </ds-select>
+                  </div>
+                }
 
                 @if (document.category) {
                   <div class="document-tags" style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--ds-divider);">

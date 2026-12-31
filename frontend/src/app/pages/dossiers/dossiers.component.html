@@ -174,6 +174,7 @@
                 <div><dt>Vient de</dt><dd>{{ source(d) }}</dd></div>
                 <div><dt>Agent</dt><dd>{{ agent(d) }}</dd></div>
                 @if (d.annonceTitle && d.annonceTitle !== subject(d)) { <div><dt>Annonce</dt><dd>{{ d.annonceTitle }}</dd></div> }
+                @if (pieces(d)) { <div><dt>Pièces reçues</dt><dd>{{ pieces(d) }}</dd></div> }
                 <div><dt>Créé le</dt><dd>{{ day(d.createdAt) }}</dd></div>
                 <div><dt>Mis à jour le</dt><dd>{{ day(d.updatedAt) }}</dd></div>
               </dl>

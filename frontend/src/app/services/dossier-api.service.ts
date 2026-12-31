@@ -236,6 +236,8 @@ export interface DossierSummary {
   subject: DossierSummarySubject | null;
   amount: DossierSummaryAmount | null;
   next: DossierSummaryNext | null;
+  /** Pièces attendues reçues (SF-03 EX-CRM-062) ; absent quand le type n'en attend pas. */
+  pieces?: { received: number; total: number } | null;
 }
 
 export interface DossierSummarySubject {

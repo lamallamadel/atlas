@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DossierSummary, DossierSummaryNext } from '../services/dossier-api.service';
 import { dossierType } from './dossier-types';
 import {
-  summaryAmount, summaryAmountNote, summaryMissingSubject, summaryNextLine, summaryNextTitle, summaryNextWhen, summaryPlace, summaryPropertyFacts,
+  summaryAmount, summaryAmountNote, summaryMissingSubject, summaryNextLine, summaryNextTitle, summaryNextWhen, summaryPieces, summaryPlace, summaryPropertyFacts,
   summarySubject, summaryWhen,
 } from './dossier-summary';
 
@@ -102,5 +102,13 @@ describe('dossier-summary (SF-03 EX-CRM-051)', () => {
     expect(summaryNextLine(next({ title: 'Relancer', at: '2026-12-30T00:00:00', late: true }), false, now)).toBe('Relancer · En retard · Hier');
     expect(summaryNextLine(null, false, now)).toBe('Aucune action prévue');
     expect(summaryNextLine(undefined, true, now)).toBe('Dossier clôturé');
+  });
+
+  it('pièces reçues (EX-CRM-062) : « 2 sur 4 », et rien pour un type qui n’en attend pas', () => {
+    expect(summaryPieces(summary({ pieces: { received: 2, total: 4 } }))).toBe('2 sur 4');
+    expect(summaryPieces(summary({ pieces: { received: 0, total: 3 } }))).toBe('0 sur 3');
+    expect(summaryPieces(summary({ pieces: null }))).toBe('');
+    expect(summaryPieces(summary())).toBe('');
+    expect(summaryPieces(null)).toBe('');
   });
 });

@@ -12,8 +12,13 @@ import {
   DsCardComponent,
   DsToastService,
   DsDialogService,
+  DsSelectComponent,
+  DsSelectOption,
   DsSwitchComponent
 } from '../design-system';
+import { FormsModule } from '@angular/forms';
+import { DossierPieceApiService } from '../services/dossier-piece-api.service';
+import { serverText } from '../utils/server-text';
 import { ClientSpaceApiService } from '../services/client-space-api.service';
 import { serverMessage } from './annonce-publication-panel.component';
 
@@ -30,7 +35,9 @@ import { serverMessage } from './annonce-publication-panel.component';
       DsIconComponent,
       DsBadgeComponent,
       DsCardComponent,
-      DsSwitchComponent
+      DsSelectComponent,
+      DsSwitchComponent,
+      FormsModule
     ]
 })
 export class DocumentListComponent implements OnInit {
@@ -39,8 +46,14 @@ export class DocumentListComponent implements OnInit {
   private toastService = inject(DsToastService);
   private clientSpace = inject(ClientSpaceApiService);
 
+  private pieceApi = inject(DossierPieceApiService);
+
   /** Document dont le partage avec le client est en cours d'enregistrement. */
   sharing: number | null = null;
+  /** Pièces attendues du dossier ; vide quand son type n'en attend pas (SF-03 EX-CRM-060). */
+  pieces: DsSelectOption[] = [];
+  /** Document dont la pièce est en cours d'enregistrement. */
+  attaching: number | null = null;
 
   private readonly cdr = inject(ChangeDetectorRef);
   readonly dossierId = input.required<number>();
@@ -51,6 +64,51 @@ export class DocumentListComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadDocuments();
+    this.loadPieces();
+  }
+
+  /** Sans réponse, la liste reste utilisable : seul le choix de la pièce manque. */
+  private loadPieces(): void {
+    const dossierId = this.dossierId();
+    if (!dossierId) return;
+    this.pieceApi.pieces(dossierId).subscribe({
+      next: (res) => {
+        this.pieces = res.pieces.map(p => ({ value: p.code, label: p.label }));
+        this.cdr.markForCheck();
+      },
+      error: () => { this.pieces = []; this.cdr.markForCheck(); }
+    });
+  }
+
+  /** Choix proposés pour un document : sa pièce reste lisible même si l'agence l'a retirée de sa liste. */
+  pieceOptions(document: DocumentResponse): DsSelectOption[] {
+    const options: DsSelectOption[] = [{ value: '', label: 'Aucune pièce' }, ...this.pieces];
+    const code = document.pieceCode;
+    return code && !this.pieces.some(p => p.value === code)
+      ? [...options, { value: code, label: 'Pièce retirée de la liste', disabled: true }]
+      : options;
+  }
+
+  /** Rattache le document à une pièce attendue, ou le détache. */
+  setPiece(document: DocumentResponse, code: string): void {
+    const pieceCode = code || null;
+    if ((document.pieceCode ?? null) === pieceCode) return;
+    this.attaching = document.id;
+    this.documentApiService.setPiece(document.id, pieceCode).subscribe({
+      next: (res) => {
+        this.attaching = null;
+        this.documents = this.documents.map(d => d.id === document.id ? { ...d, pieceCode: res.pieceCode ?? null } : d);
+        this.toastService.success(pieceCode ? 'Document rattaché à la pièce.' : 'Document détaché de la pièce.');
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.attaching = null;
+        // Nouvelle liste : le choix revient à la pièce enregistrée.
+        this.documents = this.documents.map(d => ({ ...d }));
+        this.toastService.error(serverText(err.error?.detail, 'La pièce n’a pas pu être enregistrée.'));
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   loadDocuments(): void {

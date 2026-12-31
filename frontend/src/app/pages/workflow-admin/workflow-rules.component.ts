@@ -7,6 +7,7 @@ import { WorkflowGraphComponent } from './workflow-graph/workflow-graph.componen
 import { TransitionRuleFormComponent } from './transition-rule-form/transition-rule-form.component';
 import { WorkflowPreviewComponent } from './workflow-preview/workflow-preview.component';
 import { dossierTypeOptions } from '../../utils/dossier-types';
+import { PieceRulesComponent } from './piece-rules.component';
 
 /** Types dont l'agence règle le parcours : libellés du référentiel unique (SF-03 EX-CRM-047). */
 export const CASE_TYPES = dossierTypeOptions(['CRM_LEAD_BUY', 'CRM_LEAD_RENT', 'CRM_LEAD', 'CRM_MANDATE_SALE', 'CRM_MANDATE_RENT']);
@@ -29,7 +30,7 @@ export const REQUIRABLE = [
   selector: 'app-workflow-rules',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, WriteActionDirective, WorkflowGraphComponent, TransitionRuleFormComponent, WorkflowPreviewComponent],
+  imports: [DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, WriteActionDirective, WorkflowGraphComponent, TransitionRuleFormComponent, WorkflowPreviewComponent, PieceRulesComponent],
   template: `
     <div class="wr">
       <label class="ds-field wr-type">
@@ -179,6 +180,7 @@ export const REQUIRABLE = [
           <app-workflow-preview [definition]="d" [dirty]="dirty()"></app-workflow-preview>
         </ds-card>
       }
+      <app-piece-rules [caseType]="caseType()"></app-piece-rules>
     </div>
   `,
   styles: [`

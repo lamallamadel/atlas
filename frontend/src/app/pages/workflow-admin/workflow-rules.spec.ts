@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { WorkflowRulesComponent } from './workflow-rules.component';
 import { WorkflowApiService, WorkflowDefinition } from '../../services/workflow-api.service';
+import { DossierPieceApiService } from '../../services/dossier-piece-api.service';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
@@ -42,7 +43,9 @@ function setup(versions: WorkflowDefinition[] = [], over: Record<string, unknown
     ] } })),
     ...over,
   };
-  TestBed.configureTestingModule({ imports: [WorkflowRulesComponent], providers: [provideRouter([]), { provide: WorkflowApiService, useValue: api }] });
+  TestBed.configureTestingModule({ imports: [WorkflowRulesComponent], providers: [provideRouter([]), { provide: WorkflowApiService, useValue: api },
+    // Les pièces attendues ont leurs propres tests (piece-rules.component.spec.ts).
+    { provide: DossierPieceApiService, useValue: { rules: () => of([]) } }] });
   const fixture = TestBed.createComponent(WorkflowRulesComponent);
   fixture.detectChanges();
   return { fixture, api, el: fixture.nativeElement as HTMLElement };
