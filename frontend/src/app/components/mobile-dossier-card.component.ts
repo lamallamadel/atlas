@@ -1,6 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
 import { dossierOriginLabel } from '../utils/lead-source';
-import { DossierResponse } from '../services/dossier-api.service';
+import { DossierResponse, DossierSummary } from '../services/dossier-api.service';
 import { SwipeGestureDirective } from '../directives/swipe-gesture.directive';
 import { BadgeStatusComponent } from './badge-status.component';
 import { DateFormatPipe } from '../pipes/date-format.pipe';
@@ -8,6 +8,7 @@ import { PhoneFormatPipe } from '../pipes/phone-format.pipe';
 import { CommonModule } from '@angular/common';
 import { DsIconComponent, DsButtonComponent, DsTypeMarkComponent } from '../design-system';
 import { dossierType } from '../utils/dossier-types';
+import { summaryAmount, summaryNextTitle, summaryNextWhen, summaryPlace, summarySubject } from '../utils/dossier-summary';
 
 export interface DossierAction {
   type: 'call' | 'message' | 'view' | 'more';
@@ -57,6 +58,14 @@ export interface DossierAction {
           <p class="card-subtitle" style="margin: 0; font-size: 13px; color: var(--ds-text-muted);">@if (type().label) { {{ type().label }}@if (dossier().leadPhone) { <span aria-hidden="true"> · </span> } }{{ dossier().leadPhone | phoneFormat }}</p>
         </div>
     
+        @if (summary(); as s) {
+          <dl class="card-summary">
+            @if (subject()) { <div><dt>{{ type().subject }}</dt><dd>{{ subject() }}@if (place()) { &ngsp;<span class="card-summary__more">{{ place() }}</span> }</dd></div> }
+            @if (amount()) { <div><dt>{{ figure() }}</dt><dd><strong>{{ amount() }}</strong></dd></div> }
+            <div><dt>Prochaine action</dt><dd [class.card-summary__late]="s.next?.late">{{ next() }}</dd></div>
+          </dl>
+        }
+
         <div class="card-meta" style="display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
           @if (dossier().leadSource || dossier().source) {
             <div class="meta-item" style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ds-text-faint);">
@@ -102,6 +111,14 @@ export interface DossierAction {
     `,
     host: { role: 'listitem' },
     styles: [`
+    .card-summary { margin: 0 0 14px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ds-text); }
+    .card-summary div { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 10px; }
+    .card-summary dt { color: var(--ds-text-muted); }
+    .card-summary dd { margin: 0; overflow-wrap: anywhere; }
+    .card-summary strong { color: var(--ds-marine); font-variant-numeric: tabular-nums; }
+    .card-summary__more { display: block; color: var(--ds-text-muted); }
+    .card-summary__late { color: var(--ds-error-text); font-weight: 600; }
+
     .card-open {
       all: unset;
       cursor: pointer;
@@ -187,7 +204,23 @@ export interface DossierAction {
 export class MobileDossierCardComponent {
   readonly dossier = input.required<DossierResponse>();
   /** Libellé et repère du type (référentiel unique, SF-03 EX-CRM-047). */
+  /** Résumé par type (SF-03 EX-CRM-051) ; absent, la carte reste celle d'avant. */
+  readonly summary = input<DossierSummary | undefined>(undefined);
   readonly type = computed(() => dossierType(this.dossier().caseType));
+  readonly subject = computed(() => summarySubject(this.summary()) || this.dossier().annonceTitle || '');
+  readonly place = computed(() => summaryPlace(this.summary()));
+  readonly amount = computed(() => summaryAmount(this.summary()));
+  /** « Loyer demandé par mois » : sur la carte, le chiffre clé porte son nom. */
+  readonly figure = computed(() => {
+    const figure = this.type().keyFigure;
+    return figure ? `${figure.label}${figure.perMonth ? ' par mois' : ''}` : 'Montant';
+  });
+  readonly next = computed(() => {
+    const next = this.summary()?.next;
+    if (next) return `${summaryNextTitle(next)} · ${summaryNextWhen(next)}`;
+    const status = this.dossier().status;
+    return status === 'WON' || status === 'LOST' ? 'Dossier clôturé' : 'Aucune action prévue';
+  });
   /** Source lisible (jamais un code comme BOURSE_MANDATS). */
   origin(): string | null {
     return dossierOriginLabel(this.dossier());

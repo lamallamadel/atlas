@@ -26,13 +26,36 @@ export interface DossierType {
   documentsTab: string;
   /** Projet et biens à proposer : tout sauf un mandat et une démo. */
   seeksProperty: boolean;
+  /** Ce que le dossier porte, en tête de colonne et dans l'aperçu : « Recherche » ou « Bien confié ». */
+  subject: string;
+  /** Chiffre clé du type (SF-03 § 4.9) ; absent pour un prospect sans projet arrêté et une démo. */
+  keyFigure: DossierKeyFigure | null;
+}
+
+export interface DossierKeyFigure {
+  /** En toutes lettres, dans l'aperçu : « Budget maximum ». */
+  label: string;
+  /** En tête de colonne et sous le montant : « Budget ». */
+  short: string;
+  /** Un loyer : le montant se lit « par mois ». */
+  perMonth: boolean;
 }
 
 const TONE: Record<DossierFamily, DsTypeMarkTone> = { lead: 'marine', mandate: 'copper', neutral: 'neutral' };
 
+const figure = (label: string, short: string, perMonth = false): DossierKeyFigure => ({ label, short, perMonth });
+
+const KEY_FIGURES: Record<string, DossierKeyFigure> = {
+  CRM_LEAD_BUY: figure('Budget maximum', 'Budget'),
+  CRM_LEAD_RENT: figure('Loyer maximum', 'Loyer max.', true),
+  CRM_MANDATE_SALE: figure('Prix affiché', 'Prix affiché'),
+  CRM_MANDATE_RENT: figure('Loyer demandé', 'Loyer demandé', true),
+};
+
 const type = (code: string, label: string, role: string, plural: string, family: DossierFamily, icon: DsIconName, documentsTab: string,
   seeksProperty = family !== 'mandate'): DossierType =>
-  ({ code, label, role, plural, family, icon, tone: TONE[family], documentsTab, seeksProperty });
+  ({ code, label, role, plural, family, icon, tone: TONE[family], documentsTab, seeksProperty,
+    subject: family === 'mandate' ? 'Bien confié' : 'Recherche', keyFigure: KEY_FIGURES[code] ?? null });
 
 /** Dans l'ordre où les écrans les proposent. */
 export const DOSSIER_TYPES: readonly DossierType[] = [

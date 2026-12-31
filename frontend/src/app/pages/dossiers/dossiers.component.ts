@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { DossierApiService, DossierFacets, DossierResponse, DossierStatus, Page } from '../../services/dossier-api.service';
+import { DossierApiService, DossierFacets, DossierResponse, DossierStatus, DossierSummary, Page } from '../../services/dossier-api.service';
 import { DossierListStateService } from '../../services/dossier-list-state.service';
 import { AnnonceApiService, AnnonceResponse } from '../../services/annonce-api.service';
 import { FilterPresetService } from '../../services/filter-preset.service';
@@ -47,6 +47,7 @@ import {
 } from '../../design-system';
 import { LISTED_DOSSIER_TYPES, dossierType } from '../../utils/dossier-types';
 import { stageLabel } from '../../utils/dossier-stages';
+import { summaryAmount, summaryNextTitle, summaryNextWhen, summaryPlace, summaryPropertyFacts, summarySubject } from '../../utils/dossier-summary';
 import { CommonModule } from '@angular/common';
 
 import { WriteActionDirective } from '../../directives/write-action.directive';
@@ -261,6 +262,56 @@ export class DossiersComponent implements OnInit {
     return [t.label, t.label ? t.role : null, `n° ${d.id}`].filter(Boolean).join(' · ');
   };
 
+  // ---------- Colonnes et aperçu par type (SF-03 EX-CRM-051) ----------
+
+  /** Résumé par type des dossiers de la page ; vide tant que le serveur n'a pas répondu, ou s'il a échoué. */
+  private summaries = new Map<number, DossierSummary>();
+  private summaries$ = new Subject<number[]>();
+
+  /** Résumé d'un dossier ; absent, la ligne garde son contenu commun (annonce ou source, agent, date). */
+  readonly summary = (d: DossierResponse): DossierSummary | undefined => this.summaries.get(d.id);
+
+  /** En-têtes des colonnes : ceux du type choisi, sinon des intitulés qui valent pour tous. */
+  get columns(): string[] {
+    const t = this.selectedType ? dossierType(this.selectedType) : null;
+    return t
+      ? [t.role, t.subject, t.keyFigure?.short ?? 'Montant', 'Étape', 'Prochaine action']
+      : ['Client', 'Recherche ou bien', 'Montant', 'Étape', 'Prochaine action'];
+  }
+
+  /** Sous le nom : le type quand la liste les mêle, le téléphone quand l'aperçu ne le montre pas, le numéro. */
+  readonly rowKind = (d: DossierResponse): string =>
+    [this.selectedType ? '' : this.type(d).label, this.wide ? '' : d.leadPhone, `n° ${d.id}`].filter(Boolean).join(' · ');
+
+  /** L'étape exacte du dossier, dans les mots de l'agence ; l'état commun n'en donne que la teinte. */
+  readonly stage = (d: DossierResponse): string => stageLabel(d.statusCode || d.status);
+
+  /** Recherche ou bien ; l'annonce du dossier quand le résumé n'en dit rien. */
+  readonly subject = (d: DossierResponse): string => summarySubject(this.summary(d)) || d.annonceTitle || '';
+  /** Ce qui manque encore, quand ni recherche ni bien ne sont connus. */
+  readonly subjectMissing = (d: DossierResponse): string => (this.type(d).family === 'mandate' ? 'Bien à préciser' : 'Recherche à préciser');
+  readonly place = (d: DossierResponse): string => summaryPlace(this.summary(d));
+  readonly propertyFacts = (d: DossierResponse): string => summaryPropertyFacts(this.summary(d));
+  readonly amount = (d: DossierResponse): string => summaryAmount(this.summary(d));
+  /** Nom entier du chiffre clé pour qui n'en voit pas la colonne : « Budget maximum », « Loyer demandé »… */
+  readonly figure = (d: DossierResponse): string => this.type(d).keyFigure?.label ?? 'Montant';
+  /** Sous le montant : ce qu'il mesure quand la liste mêle les types, et « par mois » pour un loyer. */
+  readonly amountNote = (d: DossierResponse): string => {
+    const figure = this.type(d).keyFigure;
+    return [this.selectedType ? '' : figure?.short, figure?.perMonth ? 'par mois' : ''].filter(Boolean).join(', ');
+  };
+  /** Dans l'aperçu : « Loyer maximum par mois ». */
+  readonly figureLabel = (d: DossierResponse): string => {
+    const figure = this.type(d).keyFigure;
+    return figure ? `${figure.label}${figure.perMonth ? ' par mois' : ''}` : '';
+  };
+  readonly placeLabel = (d: DossierResponse): string => (this.type(d).family === 'mandate' ? 'Quartier' : 'Secteurs');
+  readonly nextTitle = (d: DossierResponse): string => summaryNextTitle(this.summary(d)?.next);
+  readonly nextWhen = (d: DossierResponse): string => summaryNextWhen(this.summary(d)?.next);
+  readonly late = (d: DossierResponse): boolean => !!this.summary(d)?.next?.late;
+  /** Dossier gagné ou perdu : plus rien n'est attendu. */
+  readonly closed = (d: DossierResponse): boolean => d.status === DossierStatus.WON || d.status === DossierStatus.LOST;
+
   /** `short` : sans l'année quand c'est l'année en cours. */
   day(value: string | null | undefined, short = false): string {
     const date = new Date(value ?? '');
@@ -326,6 +377,10 @@ export class DossiersComponent implements OnInit {
         this.error = null;
         this.page = response;
         this.dossiers = response.content;
+        // Les résumés déjà lus restent le temps que ceux de la page arrivent : pas de saut à l'écran.
+        const ids = response.content.map(d => d.id);
+        this.summaries = new Map([...this.summaries].filter(([id]) => ids.includes(id)));
+        this.summaries$.next(ids);
       } else {
         this.error = 'Échec du chargement des dossiers';
         this.toastService.error(this.error);
@@ -334,6 +389,11 @@ export class DossiersComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // Résumés de la page affichée, en une requête. Un échec laisse les lignes comme avant ce lot.
+    this.summaries$.pipe(
+      switchMap(ids => (ids.length ? this.dossierApiService.summaries(ids).pipe(catchError(() => of(null))) : of([]))),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(list => { this.summaries = new Map((list ?? []).map(s => [s.id, s])); });
     // Compteurs : mêmes critères que la liste, sans l'étape. Seule la dernière réponse compte.
     this.facets$.pipe(
       switchMap(() => this.dossierApiService.facets({ ...this.criteria(), caseType: this.selectedType || undefined }).pipe(

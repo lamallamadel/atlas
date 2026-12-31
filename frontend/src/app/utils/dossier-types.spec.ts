@@ -38,6 +38,18 @@ describe('dossier-types (SF-03 EX-CRM-047)', () => {
     ]);
   });
 
+  it('EX-CRM-051 : chaque type dit ce qu’il porte et son chiffre clé ; un prospect et une démo n’en ont pas', () => {
+    expect(DOSSIER_TYPES.map(t => [t.code, t.subject, t.keyFigure?.label ?? null, t.keyFigure?.short ?? null, t.keyFigure?.perMonth ?? null])).toEqual([
+      ['CRM_LEAD_BUY', 'Recherche', 'Budget maximum', 'Budget', false],
+      ['CRM_LEAD_RENT', 'Recherche', 'Loyer maximum', 'Loyer max.', true],
+      ['CRM_MANDATE_SALE', 'Bien confié', 'Prix affiché', 'Prix affiché', false],
+      ['CRM_MANDATE_RENT', 'Bien confié', 'Loyer demandé', 'Loyer demandé', true],
+      ['CRM_LEAD', 'Recherche', null, null, null],
+      ['CRM_LEAD_B2B_DEMO', 'Recherche', null, null, null],
+    ]);
+    expect(dossierType('CRM_AUTRE').keyFigure).toBeNull();
+  });
+
   it('EX-CRM-049 : le filtre de la liste propose les cinq types d’une agence, avec le rôle au pluriel, sans les démos', () => {
     expect(LISTED_DOSSIER_TYPES.map(t => [t.code, t.plural])).toEqual([
       ['CRM_LEAD_BUY', 'Acquéreurs'], ['CRM_LEAD_RENT', 'Locataires'], ['CRM_MANDATE_SALE', 'Vendeurs'],
