@@ -1,3 +1,14 @@
+# Changelog — dossiers-par-type-lot-5-2026-12-31
+
+- Fiche du dossier, en-tête : le rôle du client dans une pastille, le chiffre clé du type à droite du titre (budget, loyer, prix affiché, loyer demandé) et trois liens directs, « Appeler », « WhatsApp » et « E-mail ». Une origine inconnue n'est plus écrite.
+- L'onglet documents porte le nom du type : « Compromis et documents », « Bail et documents », « Mandat et documents ». Les liens existants l'ouvrent toujours.
+- Une seule carte « Prochaine action » : la prochaine échéance planifiée d'abord (tâche à marquer comme faite, rendez-vous avec son lieu et ses notes), les suggestions ensuite. Sans rien de prévu, elle le dit et propose une tâche ou un rendez-vous ; la tâche créée d'ici est rattachée au dossier. Les cartes « Prochain rendez-vous » et « À faire maintenant » sont retirées.
+- Fiche d'un mandat : cartes « Bien confié », « Mandat » (type, durée, échéance, honoraires, titre foncier) et « Diffusion » (annonces, visites planifiées, offres reçues), et à droite les acquéreurs ou les locataires de l'agence pour ce bien. Sans annonce en ligne, la carte dit de publier d'abord l'annonce. Un bien confié sur papier ou par accord verbal dit son origine, sans conditions inventées.
+- Prospect : la carte « Projet à préciser » le range en Achat ou en Location, à la même étape et sous le même numéro, avec une ligne dans l'historique ; l'affaire déjà ouverte suit. Le choix se confirme, il ne se défait pas depuis l'écran. Un bien confié reste un nouveau dossier de mandat.
+- Serveur : `POST /api/v1/dossiers/{id}/case-type` (prospect ouvert vers Achat ou Location seulement) et `GET /api/v1/dossiers/{id}/mandate-sheet` (bien, mandat, annonces, visites, offres ; adresse et titre foncier seulement tant que le mandat signé sur Atlas est en cours). Aucune migration.
+- La boîte « Nouvelle tâche » porte son titre comme nom pour les lecteurs d'écran ; dans une colonne étroite, les boutons de la liste des acquéreurs passent à la ligne au lieu d'être coupés.
+- SF-03 : EX-CRM-053 à 057 faites, R-CRM-12 et 13 tenues ; le palier décidé (D9) est codé. Parcours 23 et 06.
+
 # Changelog — dossiers-cartes-du-tableau-2026-12-31
 
 - Tableau des dossiers : chaque carte dit ce que dit la ligne de la liste. Pour un acquéreur ou un locataire, sa recherche et ses secteurs ; pour un vendeur ou un bailleur, le bien confié et son quartier ; le chiffre clé du type (budget maximum, loyer maximum, prix affiché, loyer demandé) ; la prochaine action, en rouge et « En retard » quand son échéance est passée, sinon « Aucune action prévue » ou « Dossier clôturé ».
