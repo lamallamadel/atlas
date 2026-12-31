@@ -66,6 +66,16 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
         return annonce(orgId, status, "Appartement Maârif", "1450000");
     }
 
+    private ResultActions configOn(String host) throws Exception {
+        return mockMvc.perform(
+                get("/api/v1/portal/assistant/config")
+                        .with(
+                                r -> {
+                                    r.setServerName(host);
+                                    return r;
+                                }));
+    }
+
     private Annonce annonce(String orgId, AnnonceStatus status, String title, String price) {
         return testDataBuilder
                 .annonceBuilder()
@@ -283,13 +293,19 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
         Annonce own = annonce(AGENCY_A, AnnonceStatus.PUBLISHED);
         Annonce other = annonce(AGENCY_B, AnnonceStatus.PUBLISHED);
 
+        // SF-33, EX-AGT-120 : sur son domaine, la fenêtre attend que l'administrateur de l'agence
+        // allume l'assistant du portail ; la propriété du serveur ne suffit plus.
+        configOn(DOMAIN_A).andExpect(jsonPath("$.enabled").value(false));
         mockMvc.perform(
-                        get("/api/v1/portal/assistant/config")
-                                .with(
-                                        r -> {
-                                            r.setServerName(DOMAIN_A);
-                                            return r;
-                                        }))
+                        put("/api/v1/agents/portal")
+                                .header(TENANT_HEADER, AGENCY_A)
+                                .with(asUser(AGENCY_A, "admin-assist", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"enabled\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("ON_NO_AI"));
+
+        configOn(DOMAIN_A)
                 .andExpect(jsonPath("$.enabled").value(true))
                 .andExpect(jsonPath("$.mode").value("AGENCY"))
                 .andExpect(jsonPath("$.ai").value(false))

@@ -34,6 +34,12 @@ class EntitlementDefaultsTest {
         props.putAll(yaml.getObject());
         assertThat(props.getProperty("atlas.features.off-by-default"))
                 .contains("module.coop_habitat", "module.meeting")
+                // SF-33, EX-AGT-120 : chaque agent IA a sa clé, coupée par défaut.
+                .contains(
+                        "module.agent.portal",
+                        "module.agent.follow_up",
+                        "module.agent.valuation",
+                        "module.agent.syndication")
                 .doesNotContain("addon.public_api");
     }
 
