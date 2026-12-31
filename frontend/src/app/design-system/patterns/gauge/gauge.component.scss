@@ -1,0 +1,23 @@
+.ds-gauge {
+  display: grid;
+  gap: var(--ds-space-2);
+
+  &__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--ds-space-1) var(--ds-space-3);
+    font-size: 13.5px;
+    color: var(--ds-text);
+
+    strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+  }
+
+  &__hint {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--ds-text-muted);
+  }
+}

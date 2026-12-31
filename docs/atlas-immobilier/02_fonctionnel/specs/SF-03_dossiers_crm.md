@@ -168,7 +168,7 @@ Adel juge l'import actuel trop pauvre pour le nombre d'objets (contacts, leads, 
 | R-CRM-07 | Un contact confidentiel n'est vu que par son auteur, les managers et l'administrateur, et n'est jamais inscrit à une campagne. | `AccessPolicy.canSeeContact`, `CampaignService` |
 | R-CRM-08 | Le bien n'appartient à aucune agence ; une agence ne le lit que par son mandat ou parce qu'elle l'a saisi. | `EntrustedPropertyService`, ADR 0005 |
 | R-CRM-09 | « Supprimer » un dossier l'archive ; c'est refusé s'il porte une demande d'honoraires, un mandat, un parrainage, une réservation de lot (`DOSSIER_HAS_PROOFS`) ou un rendez-vous à venir (`DOSSIER_HAS_APPOINTMENTS`). | `security/DossierArchive`, V237 |
-| R-CRM-10 | Les chiffres d'une campagne se comptent sur les dossiers visibles, jamais stockés ; l'envoi de messages exige un consentement MARKETING confirmé, un modèle approuvé, une fois par jour, 500 contacts au plus. | `CampaignService`, `CampaignMessageService` |
+| R-CRM-10 | Les chiffres d'une campagne se comptent sur les dossiers visibles, jamais stockés ; l'envoi de messages exige un consentement MARKETING confirmé, un modèle approuvé, une fois par jour, 500 contacts au plus ; chaque envoi laisse une ligne d'historique (`campaign_send`, V268). L'état d'une campagne (en cours, à venir, terminée) se lit de ses dates. Le budget, l'objectif chiffré et le coût par lead ne sont envoyés qu'aux managers et à l'administrateur. Le nombre de campagnes en cours ou à venir est borné par le niveau (SF-08). | `CampaignService`, `CampaignMessageService` |
 
 ## 6. Modèle de données
 
@@ -193,7 +193,7 @@ erDiagram
 
 | Objet | Table | Migration | Ce qu'il dit |
 |---|---|---|---|
-| Campagne | `campaign`, `campaign_contact` | V225 | D'où vient le lead ; quels contacts on vise |
+| Campagne | `campaign`, `campaign_contact`, `campaign_send` | V225, V267, V268 | D'où vient le lead ; quels contacts on vise ; canal, objectif, budget ; relances envoyées |
 | Lead | `lead` | V225 | Qui s'est manifesté et pour quoi ; garde la demande telle qu'elle est arrivée |
 | Contact | `contact` | V225 | Qui est la personne (nom, téléphone, e-mail, adresse, confidentiel) |
 | Société | `societe` | V225 | Raison sociale, ICE, RC |
@@ -279,7 +279,10 @@ Le client n'a pas d'état enregistré : il est actif s'il a au moins un compte n
 | `/pro/contacts/:id` | Fiche contact | Coordonnées, société, dossiers, clients et comptes, rôles passés, consentements |
 | `/pro/societes/:id` | Fiche société | Raison sociale, ICE, RC, contacts |
 | `/pro/clients` | Clients et comptes | Les clients nés d'une affaire gagnée ou d'un mandat signé, et leurs comptes |
-| `/pro/campagnes`, `/pro/campagnes/:id` | Campagnes | Création (managers), contacts inscrits, chiffres, envoi de messages |
+| `/pro/campagnes` | Campagnes | Chiffres clés, recherche, filtres par état (en cours, à venir, terminées) et par canal ; pour un manager, l'objectif de chaque campagne et la note de limite du niveau |
+| `/pro/campagnes/canaux` | Bilan par canal | Leads, qualifiés, gagnés et part des leads gagnés par canal ; à retenir ; coût par lead pour un manager |
+| `/pro/campagnes/nouvelle` | Nouvelle campagne (managers) | Trois étapes : campagne (nom, canal, objectif), période et budget, contacts à inscrire ; récapitulatif ; `?copie=ID` reprend une campagne existante |
+| `/pro/campagnes/:id` | Fiche campagne | Onglets Vue d'ensemble (leads par étape, objectif et budget, par agent, dernière relance), Leads, Contacts inscrits (part des accords confirmés), puis Relance et Réglages pour un manager |
 | `/pro/relances` | Relances et visites | La liste du jour : nouveaux clients sans contact, tâches dues, réponses, clients silencieux depuis 3 jours, rendez-vous des 7 jours |
 | `/pro/workflow-admin` | Règles des dossiers | Étapes et automatisations par type (admin) |
 

@@ -12,9 +12,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.billing.AgencySubscriptionEntity;
+import com.example.backend.billing.AgencySubscriptionRepository;
+import com.example.backend.billing.BillingPeriod;
+import com.example.backend.billing.Plan;
+import com.example.backend.billing.SubscriptionStatus;
 import com.example.backend.util.TenantContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,8 +35,10 @@ class CampaignsAndCompaniesBackendE2ETest extends BaseBackendE2ETest {
 
     private static final String ORG = "ORG-CAMPAIGN-A";
     private static final String OTHER = "ORG-CAMPAIGN-B";
+    private static final String LIMITED = "ORG-CAMPAIGN-ESSENTIEL";
 
     @Autowired private EntityManager em;
+    @Autowired private AgencySubscriptionRepository subscriptions;
 
     @AfterEach
     void clear() {
@@ -95,7 +104,21 @@ class CampaignsAndCompaniesBackendE2ETest extends BaseBackendE2ETest {
             }
             agent(
                             patch("/api/v1/dossiers/" + dossier + "/status"),
-                            "{\"statusCode\":\"" + code + "\"}")
+                            "{\"statusCode\":\""
+                                    + code
+                                    + (code.equals("CRM_CLOSED_LOST")
+                                            ? "\",\"lossReason\":\"PRICE_TOO_HIGH\"}"
+                                            : "\"}"))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    /** Ces dossiers viennent de la campagne. */
+    private void from(long campaign, long... dossiers) throws Exception {
+        for (long d : dossiers) {
+            agent(
+                            put("/api/v1/dossiers/" + d + "/deal/campaign"),
+                            "{\"campaignId\":" + campaign + "}")
                     .andExpect(status().isOk());
         }
     }
@@ -238,6 +261,314 @@ class CampaignsAndCompaniesBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.goalMetric").isEmpty());
     }
 
+    /**
+     * Budget d'une campagne (V268) : réservé aux managers, à partir de 1 dirham. Rôle, autre
+     * agence, lecture seule et module : comme pour le canal et l'objectif, ci-dessus.
+     */
+    @Test
+    void theBudget_isForManagers_andStartsAtOne() throws Exception {
+        long campaign =
+                id(
+                        manager(
+                                        post("/api/v1/campaigns"),
+                                        "{\"name\":\"Salon du logement\",\"budget\":15000}")
+                                .andExpect(jsonPath("$.budget").value(15000)));
+        manager(get("/api/v1/campaigns/" + campaign), null)
+                .andExpect(jsonPath("$.budget").value(15000));
+        agent(get("/api/v1/campaigns/" + campaign), null)
+                .andExpect(jsonPath("$.name").value("Salon du logement"))
+                .andExpect(jsonPath("$.budget").isEmpty());
+        agent(get("/api/v1/campaigns").param("q", "logement"), null)
+                .andExpect(jsonPath("$.content[0].budget").isEmpty());
+
+        manager(put("/api/v1/campaigns/" + campaign), "{\"name\":\"Autre\",\"budget\":0}")
+                .andExpect(status().isBadRequest());
+        manager(post("/api/v1/campaigns"), "{\"name\":\"Refusée\",\"budget\":-5}")
+                .andExpect(status().isBadRequest());
+        manager(get("/api/v1/campaigns/" + campaign), null)
+                .andExpect(jsonPath("$.name").value("Salon du logement"))
+                .andExpect(jsonPath("$.budget").value(15000));
+        manager(get("/api/v1/campaigns").param("q", "Refusée"), null)
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void theList_filtersByStateAndChannel_andTheSummaryCounts() throws Exception {
+        LocalDate today = LocalDate.now();
+        String body = "{\"name\":\"%s\",\"startsOn\":\"%s\",\"endsOn\":%s,\"channel\":\"%s\"}";
+        manager(
+                        post("/api/v1/campaigns"),
+                        body.formatted("En cours", today.minusDays(3), "null", "EVENT"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.state").value("ACTIVE"));
+        manager(
+                        post("/api/v1/campaigns"),
+                        body.formatted("À venir", today.plusDays(9), "null", "SOCIAL_MEDIA"))
+                .andExpect(jsonPath("$.state").value("UPCOMING"));
+        manager(
+                        post("/api/v1/campaigns"),
+                        body.formatted(
+                                "Terminée",
+                                today.minusDays(30),
+                                "\"" + today.minusDays(1) + "\"",
+                                "EVENT"))
+                .andExpect(jsonPath("$.state").value("ENDED"));
+
+        agent(get("/api/v1/campaigns").param("state", "ACTIVE"), null)
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].name").value("En cours"));
+        agent(get("/api/v1/campaigns").param("state", "ENDED"), null)
+                .andExpect(jsonPath("$.content[0].name").value("Terminée"));
+        agent(get("/api/v1/campaigns").param("channel", "EVENT"), null)
+                .andExpect(jsonPath("$.totalElements").value(2));
+        agent(get("/api/v1/campaigns").param("channel", "EVENT").param("state", "UPCOMING"), null)
+                .andExpect(jsonPath("$.totalElements").value(0));
+        agent(get("/api/v1/campaigns").param("size", "2").param("page", "1"), null)
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.content.length()").value(1));
+        agent(get("/api/v1/campaigns").param("state", "PAUSED"), null)
+                .andExpect(status().isBadRequest());
+
+        agent(get("/api/v1/campaigns/summary"), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.campaigns").value(3))
+                .andExpect(jsonPath("$.active").value(1))
+                .andExpect(jsonPath("$.matching").value(3))
+                .andExpect(jsonPath("$.matchingActive").value(1))
+                .andExpect(jsonPath("$.matchingUpcoming").value(1))
+                .andExpect(jsonPath("$.matchingEnded").value(1))
+                .andExpect(jsonPath("$.channels[0]").value("EVENT"))
+                .andExpect(jsonPath("$.channels[1]").value("SOCIAL_MEDIA"))
+                .andExpect(jsonPath("$.limit.open").value(2))
+                .andExpect(jsonPath("$.limit.reached").value(false));
+        agent(get("/api/v1/campaigns/summary").param("channel", "EVENT").param("q", "termin"), null)
+                .andExpect(jsonPath("$.campaigns").value(3))
+                .andExpect(jsonPath("$.matching").value(1))
+                .andExpect(jsonPath("$.matchingEnded").value(1));
+    }
+
+    @Test
+    void eachChannel_showsWhatItBroughtIn_andItsCostToManagersOnly() throws Exception {
+        long paid =
+                id(
+                        manager(
+                                post("/api/v1/campaigns"),
+                                "{\"name\":\"Salon\",\"channel\":\"EVENT\",\"budget\":10000}"));
+        long free =
+                id(
+                        manager(
+                                post("/api/v1/campaigns"),
+                                "{\"name\":\"Stand\",\"channel\":\"EVENT\"}"));
+        campaign();
+        long won = dossier("CRM_LEAD_BUY", "0612000011");
+        from(paid, won, dossier("CRM_LEAD_BUY", "0612000012"));
+        from(free, dossier("CRM_LEAD_RENT", "0612000013"));
+        move(won, "CRM_QUALIFYING", "CRM_QUALIFIED", "CRM_VISIT_PLANNED", "CRM_CLOSED_WON");
+
+        manager(get("/api/v1/campaigns/channels"), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].channel").value("EVENT"))
+                .andExpect(jsonPath("$[0].campaigns").value(2))
+                .andExpect(jsonPath("$[0].leads").value(3))
+                .andExpect(jsonPath("$[0].qualified").value(1))
+                .andExpect(jsonPath("$[0].won").value(1))
+                .andExpect(jsonPath("$[0].budget").value(10000))
+                .andExpect(jsonPath("$[0].paidLeads").value(2))
+                // Campagne créée avant qu'on lui demande un canal.
+                .andExpect(jsonPath("$[1].channel").isEmpty())
+                .andExpect(jsonPath("$[1].campaigns").value(1))
+                .andExpect(jsonPath("$[1].leads").value(0));
+        agent(get("/api/v1/campaigns/channels"), null)
+                .andExpect(jsonPath("$[0].leads").value(3))
+                .andExpect(jsonPath("$[0].budget").isEmpty())
+                .andExpect(jsonPath("$[0].paidLeads").isEmpty());
+    }
+
+    @Test
+    void theOverviewAndTheLeads_followTheDossiers() throws Exception {
+        long campaign = campaign();
+        long fresh = dossier("CRM_LEAD_BUY", "0612000021");
+        long won = dossier("CRM_LEAD_BUY", "0612000022");
+        long lost = dossier("CRM_LEAD_RENT", "0612000023");
+        from(campaign, fresh, won, lost);
+        move(won, "CRM_QUALIFYING", "CRM_QUALIFIED", "CRM_VISIT_PLANNED", "CRM_CLOSED_WON");
+        move(lost, "CRM_CLOSED_LOST");
+        String url = "/api/v1/campaigns/" + campaign;
+
+        manager(get(url + "/overview"), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps.length()").value(3))
+                .andExpect(jsonPath("$.steps[0].status").value("NEW"))
+                .andExpect(jsonPath("$.steps[0].leads").value(1))
+                .andExpect(jsonPath("$.steps[1].status").value("WON"))
+                .andExpect(jsonPath("$.steps[2].status").value("LOST"))
+                .andExpect(jsonPath("$.agents.length()").value(1))
+                .andExpect(jsonPath("$.agents[0].leads").value(3))
+                .andExpect(jsonPath("$.agents[0].qualified").value(1))
+                .andExpect(jsonPath("$.agents[0].won").value(1))
+                .andExpect(jsonPath("$.latest.length()").value(3))
+                .andExpect(jsonPath("$.contacts").value(0))
+                .andExpect(jsonPath("$.lastSend").isEmpty());
+        // Le détail par agent et la dernière relance sont pour les managers.
+        agent(get(url + "/overview"), null)
+                .andExpect(jsonPath("$.steps.length()").value(3))
+                .andExpect(jsonPath("$.agents.length()").value(0))
+                .andExpect(jsonPath("$.latest[0].client").value("Nadia Fassi"));
+
+        agent(get(url + "/leads"), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(3))
+                .andExpect(jsonPath("$.all").value(3))
+                .andExpect(jsonPath("$.qualified").value(1))
+                .andExpect(jsonPath("$.won").value(1))
+                .andExpect(jsonPath("$.lost").value(1));
+        agent(get(url + "/leads").param("filter", "WON"), null)
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.page.content[0].dossierId").value(won))
+                .andExpect(jsonPath("$.page.content[0].qualified").value(true))
+                .andExpect(jsonPath("$.page.content[0].caseType").value("CRM_LEAD_BUY"));
+        agent(get(url + "/leads").param("filter", "QUALIFIED"), null)
+                .andExpect(jsonPath("$.page.content[0].dossierId").value(won));
+        agent(get(url + "/leads").param("filter", "LOST"), null)
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.page.content[0].dossierId").value(lost))
+                .andExpect(jsonPath("$.page.content[0].status").value("LOST"));
+        agent(get(url + "/leads").param("size", "2").param("page", "1"), null)
+                .andExpect(jsonPath("$.page.content.length()").value(1));
+        agent(get(url + "/leads").param("filter", "OPEN"), null).andExpect(status().isBadRequest());
+    }
+
+    /**
+     * Inscriptions à la création. Rôle : {@code managersManage_agentsOnlyEnrol} ; lecture seule :
+     * {@code BillingBackendE2ETest} ; pas de module à désactiver ; rejouer la création ouvre une
+     * seconde campagne, comme avant.
+     */
+    @Test
+    void aCampaign_enrolsItsFirstContacts_orIsNotCreated() throws Exception {
+        long dossier = dossier("CRM_LEAD_BUY", "0612000031");
+        move(dossier, "CRM_QUALIFYING", "CRM_QUALIFIED");
+        long contact = contactOf(dossier);
+        agent(get("/api/v1/campaigns/candidates").param("q", "nadia"), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(contact))
+                .andExpect(jsonPath("$.content[0].consentConfirmed").value(false));
+
+        // Un contact inconnu, ou celui d'une autre agence : rien n'est créé.
+        long elsewhere =
+                id(
+                        call(
+                                post("/api/v1/dossiers"),
+                                OTHER,
+                                "ADMIN",
+                                "{\"leadName\":\"Omar Ailleurs\",\"leadPhone\":\"0612000032\","
+                                        + "\"caseType\":\"CRM_LEAD_BUY\"}"));
+        for (String code : new String[] {"CRM_QUALIFYING", "CRM_QUALIFIED"}) {
+            call(
+                            patch("/api/v1/dossiers/" + elsewhere + "/status"),
+                            OTHER,
+                            "ADMIN",
+                            "{\"statusCode\":\"" + code + "\"}")
+                    .andExpect(status().isOk());
+        }
+        long theirs =
+                json(call(get("/api/v1/dossiers/" + elsewhere + "/deal"), OTHER, "ADMIN", null))
+                        .at("/contact/id")
+                        .asLong();
+        for (long unknown : new long[] {999_999L, theirs}) {
+            manager(
+                            post("/api/v1/campaigns"),
+                            "{\"name\":\"Sans suite\",\"contactIds\":[%d,%d]}"
+                                    .formatted(contact, unknown))
+                    .andExpect(status().isNotFound());
+        }
+        manager(get("/api/v1/campaigns").param("q", "Sans suite"), null)
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        long campaign =
+                id(
+                        manager(
+                                post("/api/v1/campaigns"),
+                                "{\"name\":\"Relance d'hiver\",\"contactIds\":[%d,%d]}"
+                                        .formatted(contact, contact)));
+        String url = "/api/v1/campaigns/" + campaign;
+        agent(get(url + "/contacts"), null)
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(contact))
+                .andExpect(jsonPath("$.content[0].phone").isNotEmpty())
+                .andExpect(jsonPath("$.content[0].consentConfirmed").value(false));
+        agent(get(url + "/contacts/consents"), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.confirmed").value(0));
+        agent(get(url + "/overview"), null).andExpect(jsonPath("$.contacts").value(1));
+        // Déjà inscrit : on ne le propose plus pour cette campagne.
+        agent(
+                        get("/api/v1/campaigns/candidates")
+                                .param("q", "nadia")
+                                .param("campaignId", String.valueOf(campaign)),
+                        null)
+                .andExpect(jsonPath("$.totalElements").value(0));
+        // La modification n'inscrit personne.
+        manager(put(url), "{\"name\":\"Relance d'hiver\",\"contactIds\":[999999]}")
+                .andExpect(status().isOk());
+        agent(get(url + "/contacts"), null).andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    /** Limite du niveau (SF-08) : campagnes en cours ou à venir ; une terminée ne compte pas. */
+    @Test
+    void theLevel_limitsTheCampaignsStillOpen() throws Exception {
+        AgencySubscriptionEntity sub = new AgencySubscriptionEntity();
+        sub.setOrgId(LIMITED);
+        sub.setStatus(SubscriptionStatus.ACTIVE);
+        sub.setPlan(Plan.ESSENTIEL);
+        sub.setBillingPeriod(BillingPeriod.MONTHLY);
+        sub.setTrialEndsAt(LocalDateTime.now().minusDays(10));
+        sub.setPaidUntil(LocalDateTime.now().plusDays(20));
+        subscriptions.save(sub);
+        String yesterday = "\"" + LocalDate.now().minusDays(1) + "\"";
+
+        long first = id(call(post("/api/v1/campaigns"), LIMITED, "ADMIN", "{\"name\":\"Une\"}"));
+        id(call(post("/api/v1/campaigns"), LIMITED, "ADMIN", "{\"name\":\"Deux\"}"));
+        long ended =
+                id(
+                        call(
+                                post("/api/v1/campaigns"),
+                                LIMITED,
+                                "ADMIN",
+                                "{\"name\":\"Passée\",\"endsOn\":" + yesterday + "}"));
+
+        call(post("/api/v1/campaigns"), LIMITED, "ADMIN", "{\"name\":\"Trois\"}")
+                .andExpect(status().isConflict())
+                .andExpect(content().string(containsString("CAMPAIGN_LIMIT")))
+                .andExpect(content().string(containsString("Le niveau Essentiel permet 2")))
+                .andExpect(content().string(containsString("Passez au niveau Agence")));
+        // Rouvrir une campagne terminée compte comme en ouvrir une.
+        call(put("/api/v1/campaigns/" + ended), LIMITED, "ADMIN", "{\"name\":\"Passée\"}")
+                .andExpect(status().isConflict());
+        call(get("/api/v1/campaigns"), LIMITED, "ADMIN", null)
+                .andExpect(jsonPath("$.totalElements").value(3));
+        call(get("/api/v1/campaigns/" + ended), LIMITED, "ADMIN", null)
+                .andExpect(jsonPath("$.state").value("ENDED"));
+        call(get("/api/v1/campaigns/summary"), LIMITED, "ADMIN", null)
+                .andExpect(jsonPath("$.limit.max").value(2))
+                .andExpect(jsonPath("$.limit.open").value(2))
+                .andExpect(jsonPath("$.limit.reached").value(true))
+                .andExpect(jsonPath("$.limit.message").value(containsString("jusqu'à 20")));
+
+        // Celles qui sont ouvertes se modifient toujours ; en clore une libère une place.
+        call(put("/api/v1/campaigns/" + first), LIMITED, "ADMIN", "{\"name\":\"Une, revue\"}")
+                .andExpect(status().isOk());
+        call(
+                        put("/api/v1/campaigns/" + first),
+                        LIMITED,
+                        "ADMIN",
+                        "{\"name\":\"Une\",\"endsOn\":" + yesterday + "}")
+                .andExpect(status().isOk());
+        id(call(post("/api/v1/campaigns"), LIMITED, "ADMIN", "{\"name\":\"Trois\"}"));
+    }
+
     @Test
     void aCompany_groupsItsContacts_andItsIceIsUnique() throws Exception {
         long company =
@@ -280,6 +611,27 @@ class CampaignsAndCompaniesBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isNotFound());
         call(put("/api/v1/campaigns/" + campaign), OTHER, "ADMIN", "{\"name\":\"X\"}")
                 .andExpect(status().isNotFound());
+        for (String part :
+                new String[] {
+                    "/overview", "/leads", "/contacts", "/contacts/consents", "/messages/sends"
+                }) {
+            call(get("/api/v1/campaigns/" + campaign + part), OTHER, "ADMIN", null)
+                    .andExpect(status().isNotFound());
+        }
+        call(
+                        get("/api/v1/campaigns/candidates")
+                                .param("campaignId", String.valueOf(campaign)),
+                        OTHER,
+                        "ADMIN",
+                        null)
+                .andExpect(status().isNotFound());
+        call(get("/api/v1/campaigns/candidates").param("q", "nadia"), OTHER, "ADMIN", null)
+                .andExpect(jsonPath("$.totalElements").value(0));
+        call(get("/api/v1/campaigns/summary"), OTHER, "ADMIN", null)
+                .andExpect(jsonPath("$.campaigns").value(1));
+        call(get("/api/v1/campaigns/channels"), OTHER, "ADMIN", null)
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].leads").value(0));
         call(get("/api/v1/companies/" + company), OTHER, "ADMIN", null)
                 .andExpect(status().isNotFound());
         call(put("/api/v1/companies/" + company), OTHER, "ADMIN", "{\"name\":\"X\"}")

@@ -9,15 +9,22 @@ test('manager : campagne, origine d’un lead, contact inscrit et société', as
   const api = apiPour(manager.sub);
   const cle = Date.now().toString(36).toUpperCase();
 
-  // 1. Nouvelle campagne.
+  // 1. Nouvelle campagne, en trois étapes : la campagne et son canal, la période, les contacts.
   await page.goto('/pro/campagnes');
   await page.getByRole('button', { name: 'Nouvelle campagne' }).click();
   const creation = page.getByRole('form', { name: 'Nouvelle campagne' });
   await creation.getByRole('textbox', { name: 'Nom' }).fill(`Salon ${cle}`);
+  await creation.getByRole('radio', { name: /Salon ou événement/ }).check();
+  await sansViolationAxe(page, 'main');
+  await creation.getByRole('button', { name: 'Continuer' }).click();
+  await expect(creation.getByRole('group', { name: 'Période' })).toBeVisible();
+  await creation.getByRole('button', { name: 'Continuer' }).click();
+  await expect(creation.getByRole('group', { name: 'Contacts à inscrire (facultatif)' })).toBeVisible();
   await sansViolationAxe(page, 'main');
   await creation.getByRole('button', { name: 'Créer la campagne' }).click();
   await expect(page.getByRole('heading', { level: 1, name: `Campagne Salon ${cle}` })).toBeVisible();
   const campagne = Number(page.url().match(/campagnes\/(\d+)/)?.[1]);
+  expect((await api.get(`/api/v1/campaigns/${campagne}`)).channel).toBe('EVENT');
 
   // 2. Origine du lead, depuis son dossier.
   const lead = await api.nouveauLead('Parcours Campagne');
@@ -30,6 +37,8 @@ test('manager : campagne, origine d’un lead, contact inscrit et société', as
   for (const statusCode of ['CRM_QUALIFYING', 'CRM_QUALIFIED']) await api.send('PATCH', `/api/v1/dossiers/${lead.id}/status`, { statusCode });
   await page.goto(`/pro/campagnes/${campagne}`);
   await expect(page.getByRole('main')).toContainText('1 lead · 1 qualifié · 0 gagné');
+  await sansViolationAxe(page, 'main');
+  await page.getByRole('tab', { name: /Contacts inscrits/ }).click();
   await page.getByRole('searchbox', { name: 'Inscrire un contact' }).fill(lead.leadName);
   await page.getByRole('button', { name: `Inscrire ${lead.leadName}` }).click();
   const inscrits = page.getByRole('list', { name: 'Contacts inscrits' });

@@ -122,12 +122,22 @@ export interface CompanySheet { company: Company; contacts: Contact[] }
 
 export interface CompanyRequest { name: string; ice: string; rcNumber: string }
 
-/** Chiffres comptés sur les dossiers visibles de la personne. */
+export type CampaignChannel = 'EVENT' | 'SOCIAL_MEDIA' | 'PORTAL' | 'ADVERTISING' | 'WEB' | 'PHONE' | 'REFERRAL' | 'WALK_IN' | 'OTHER';
+export type CampaignGoalMetric = 'LEADS' | 'QUALIFIED' | 'WON';
+export type CampaignState = 'ACTIVE' | 'UPCOMING' | 'ENDED';
+export type CampaignLeadFilter = 'ALL' | 'QUALIFIED' | 'WON' | 'LOST';
+
+/** Chiffres comptés sur les dossiers visibles de la personne. Le budget n'est rendu qu'aux managers. */
 export interface Campaign {
   id: number;
   name: string;
   startsOn: string | null;
   endsOn: string | null;
+  state: CampaignState;
+  channel: CampaignChannel | null;
+  goalMetric: CampaignGoalMetric | null;
+  goalTarget: number | null;
+  budget: number | null;
   leads: number;
   qualified: number;
   won: number;
@@ -141,7 +151,72 @@ export interface CampaignAudience {
   excluded: { text: string; count: number }[];
 }
 
-export type CampaignRequest = Pick<Campaign, 'name' | 'startsOn' | 'endsOn'>;
+export interface CampaignRequest {
+  name: string;
+  startsOn: string | null;
+  endsOn: string | null;
+  channel: CampaignChannel | null;
+  goalMetric: CampaignGoalMetric | null;
+  goalTarget: number | null;
+  budget: number | null;
+  /** Contacts à inscrire dès la création. */
+  contactIds?: number[];
+}
+
+/** Limite du niveau de l'agence sur les campagnes en cours ou à venir ; `max` à -1 : sans limite. */
+export interface CampaignLimit { max: number; open: number; reached: boolean; message: string | null }
+
+/** Chiffres clés de toutes les campagnes, puis décompte par état de celles qui répondent aux filtres. */
+export interface CampaignSummary {
+  campaigns: number;
+  active: number;
+  leads: number;
+  qualified: number;
+  won: number;
+  matching: number;
+  matchingActive: number;
+  matchingUpcoming: number;
+  matchingEnded: number;
+  channels: CampaignChannel[];
+  limit: CampaignLimit;
+}
+
+/** Ce qu'un canal a rapporté ; budget et leads des campagnes à budget pour les managers seulement. */
+export interface CampaignChannelRow {
+  channel: CampaignChannel | null;
+  campaigns: number;
+  leads: number;
+  qualified: number;
+  won: number;
+  budget: number | null;
+  paidLeads: number | null;
+}
+
+export interface CampaignLead {
+  dossierId: number;
+  client: string | null;
+  caseType: string | null;
+  statusCode: string | null;
+  status: string | null;
+  qualified: boolean;
+  agent: string | null;
+  receivedAt: string;
+}
+
+export interface CampaignSend { sentAt: string; language: string; by: string | null; queued: number; refused: number }
+
+export interface CampaignOverview {
+  steps: { statusCode: string | null; status: string | null; leads: number }[];
+  agents: { name: string | null; leads: number; qualified: number; won: number }[];
+  latest: CampaignLead[];
+  contacts: number;
+  lastSend: CampaignSend | null;
+}
+
+export interface CampaignLeads { page: PeoplePage<CampaignLead>; all: number; qualified: number; won: number; lost: number }
+
+/** Contact inscrit ou à inscrire, avec son accord pour recevoir des propositions. */
+export interface CampaignContact { id: number; displayName: string | null; phone: string | null; email: string | null; consentConfirmed: boolean }
 
 export interface ContactSheet {
   contact: Contact;
@@ -236,12 +311,40 @@ export class PeopleApiService {
     return this.http.get<PeoplePage<Opportunity>>('/api/v1/opportunities', { ...this.silent, params });
   }
 
-  campaigns(q: string, page: number, size = 20): Observable<PeoplePage<Campaign>> {
-    return this.http.get<PeoplePage<Campaign>>('/api/v1/campaigns', { ...this.silent, params: this.params(q, page).set('size', size) });
+  campaigns(q: string, page: number, size = 20, state: CampaignState | null = null, channel: CampaignChannel | null = null): Observable<PeoplePage<Campaign>> {
+    let params = this.params(q, page).set('size', size);
+    if (state) params = params.set('state', state);
+    if (channel) params = params.set('channel', channel);
+    return this.http.get<PeoplePage<Campaign>>('/api/v1/campaigns', { ...this.silent, params });
+  }
+
+  campaignSummary(q = '', channel: CampaignChannel | null = null): Observable<CampaignSummary> {
+    let params = new HttpParams().set('q', q);
+    if (channel) params = params.set('channel', channel);
+    return this.http.get<CampaignSummary>('/api/v1/campaigns/summary', { ...this.silent, params });
+  }
+
+  campaignChannels(): Observable<CampaignChannelRow[]> {
+    return this.http.get<CampaignChannelRow[]>('/api/v1/campaigns/channels', this.silent);
+  }
+
+  /** Contacts qu'on peut inscrire ; `campaignId` écarte ceux qui le sont déjà. */
+  campaignCandidates(q: string, campaignId: number | null = null, size = 10): Observable<PeoplePage<CampaignContact>> {
+    let params = new HttpParams().set('q', q).set('size', size);
+    if (campaignId !== null) params = params.set('campaignId', campaignId);
+    return this.http.get<PeoplePage<CampaignContact>>('/api/v1/campaigns/candidates', { ...this.silent, params });
   }
 
   campaign(id: number): Observable<Campaign> {
     return this.http.get<Campaign>(`/api/v1/campaigns/${id}`, this.silent);
+  }
+
+  campaignOverview(id: number): Observable<CampaignOverview> {
+    return this.http.get<CampaignOverview>(`/api/v1/campaigns/${id}/overview`, this.silent);
+  }
+
+  campaignLeads(id: number, filter: CampaignLeadFilter, page: number, size = 10): Observable<CampaignLeads> {
+    return this.http.get<CampaignLeads>(`/api/v1/campaigns/${id}/leads`, { ...this.silent, params: new HttpParams().set('filter', filter).set('page', page).set('size', size) });
   }
 
   /** Sans identifiant : création. */
@@ -251,8 +354,13 @@ export class PeopleApiService {
       : this.http.put<Campaign>(`/api/v1/campaigns/${id}`, request, this.silent);
   }
 
-  campaignContacts(id: number, page: number): Observable<PeoplePage<Contact>> {
-    return this.http.get<PeoplePage<Contact>>(`/api/v1/campaigns/${id}/contacts`, { ...this.silent, params: this.params('', page) });
+  campaignContacts(id: number, page: number, size = 10): Observable<PeoplePage<CampaignContact>> {
+    return this.http.get<PeoplePage<CampaignContact>>(`/api/v1/campaigns/${id}/contacts`, { ...this.silent, params: this.params('', page).set('size', size) });
+  }
+
+  /** Part des inscrits dont l'accord est confirmé ; `confirmed` vide au-delà de 500 inscrits. */
+  campaignConsents(id: number): Observable<{ total: number; confirmed: number | null }> {
+    return this.http.get<{ total: number; confirmed: number | null }>(`/api/v1/campaigns/${id}/contacts/consents`, this.silent);
   }
 
   enrol(id: number, contactId: number): Observable<void> {
@@ -261,6 +369,10 @@ export class PeopleApiService {
 
   unenrol(id: number, contactId: number): Observable<void> {
     return this.http.delete<void>(`/api/v1/campaigns/${id}/contacts/${contactId}`, this.silent);
+  }
+
+  campaignSends(id: number): Observable<CampaignSend[]> {
+    return this.http.get<CampaignSend[]>(`/api/v1/campaigns/${id}/messages/sends`, this.silent);
   }
 
   campaignAudience(id: number, language: string): Observable<CampaignAudience> {

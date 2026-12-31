@@ -1,0 +1,29 @@
+.ds-facts {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.ds-facts__row {
+  display: grid;
+  grid-template-columns: minmax(96px, 38%) minmax(0, 1fr);
+  gap: var(--ds-space-1) var(--ds-space-3);
+  align-items: baseline;
+}
+
+.ds-facts--stack .ds-facts__row { grid-template-columns: minmax(0, 1fr); }
+
+.ds-facts__label { color: var(--ds-text-muted); }
+
+.ds-facts__value {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1) var(--ds-space-2);
+  font-weight: 600;
+  color: var(--ds-text);
+  overflow-wrap: anywhere;
+}

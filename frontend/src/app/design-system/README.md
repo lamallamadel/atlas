@@ -26,6 +26,9 @@ src/app/design-system/
 │   ├── filter-bar/         # Chips filtres + recherche + filtre avancé
 │   ├── entity-detail-layout/ # 3 colonnes : 360px / 1fr / 320px
 │   ├── stage-stepper/      # Progression workflow (pills horizontales)
+│   ├── choice-cards/       # Cartes de choix : radios avec titre et ligne d'explication (2 à 9 options)
+│   ├── gauge/              # Jauge légendée : étiquette, valeur, ds-progress-bar, ligne d'aide
+│   ├── fact-list/          # Liste de faits : paires étiquette et valeur (dl), `ng-template[dsFact]` par fait
 │   ├── timeline/           # Événements chronologiques (dot + line)
 │   ├── messaging-thread/   # Conversation inbound/outbound
 │   ├── auth-hero/          # Split desktop : form + hero photo marine
@@ -84,6 +87,7 @@ import { PageHeaderComponent } from '../../design-system/patterns/page-header/pa
 | `filter-bar` | `dossiers.html`, `annonces.html` |
 | `entity-detail-layout` | `dossier-detail.html`, `annonce-detail.html` |
 | `stage-stepper` | `dossier-detail.html` |
+| `choice-cards`, `gauge`, `fact-list` | Module Campagnes (création, fiche, relance) |
 | `timeline` | `dossier-detail.html` |
 | `messaging-thread` | `dossier-detail.html` |
 | `auth-hero` | `auth.html`, `Atlasia Signup.html` |

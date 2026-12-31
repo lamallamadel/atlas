@@ -61,14 +61,6 @@ export function statusBadge(code: string | null): DsBadgeStatus {
   return 'new';
 }
 
-/** Où en est une campagne, d'après ses dates (jour au format AAAA-MM-JJ). */
-export function campaignState(c: Pick<Campaign, 'startsOn' | 'endsOn'>, today: string): { label: string; badge: DsBadgeStatus } | null {
-  if (c.endsOn && c.endsOn < today) return { label: 'Terminée', badge: 'archived' };
-  if (c.startsOn && c.startsOn > today) return { label: 'À venir', badge: 'draft' };
-  if (c.startsOn || c.endsOn) return { label: 'En cours', badge: 'active' };
-  return null;
-}
-
 /** Initiales pour un avatar : deux lettres au plus. */
 export function initials(name: string | null | undefined): string {
   const words = (name ?? '').trim().split(/\s+/).filter((w) => /\p{L}/u.test(w));

@@ -131,6 +131,8 @@ export const routes: Routes = [
       { path: 'societes/:id',  loadComponent: () => import('./pages/contacts/company-detail.component').then(m => m.CompanyDetailComponent), data: { animation: 'CompanyPage' } },
       { path: 'clients',       loadComponent: () => import('./pages/clients/clients.component').then(m => m.ClientsComponent), data: { animation: 'ClientsPage' } },
       { path: 'campagnes',     loadComponent: () => import('./pages/campaigns/campaigns.component').then(m => m.CampaignsComponent), data: { animation: 'CampaignsPage' } },
+      { path: 'campagnes/canaux', loadComponent: () => import('./pages/campaigns/campaign-channels.component').then(m => m.CampaignChannelsComponent), data: { animation: 'CampaignChannelsPage' } },
+      { path: 'campagnes/nouvelle', loadComponent: () => import('./pages/campaigns/campaign-create.component').then(m => m.CampaignCreateComponent), data: { animation: 'CampaignCreatePage' } },
       { path: 'campagnes/:id', loadComponent: () => import('./pages/campaigns/campaign-detail.component').then(m => m.CampaignDetailComponent), data: { animation: 'CampaignPage' } },
       // Passages de statut à valider (managers et administrateur).
       {

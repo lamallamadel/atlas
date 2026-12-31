@@ -407,11 +407,24 @@ class DossierWhatsAppTemplateBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.ready").value(1))
                 .andExpect(jsonPath("$.excluded[0].count").value(1));
 
+        // L'accord affiché sur les inscrits est celui que la relance contrôle.
+        as("AGENT", get(url + "/contacts/consents"), null)
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.confirmed").value(1));
+        as("AGENT", get(url + "/contacts"), null)
+                .andExpect(
+                        jsonPath("$.content[?(@.id == %d)].consentConfirmed", willing).value(true))
+                .andExpect(
+                        jsonPath("$.content[?(@.id == %d)].consentConfirmed", other).value(false));
+
         String send = "{\"language\":\"fr\",\"expected\":%d}";
         as("AGENT", post(url + "/messages"), send.formatted(1)).andExpect(status().isForbidden());
         // Le nombre annoncé à l'écran ne correspond plus : rien ne part.
         as("MANAGER", post(url + "/messages"), send.formatted(2)).andExpect(status().isConflict());
         assertThat(sent()).isEmpty();
+        as("MANAGER", get(url + "/messages/sends"), null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
         as("MANAGER", post(url + "/messages"), send.formatted(1))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sent").value(1));
@@ -420,6 +433,19 @@ class DossierWhatsAppTemplateBackendE2ETest extends BaseBackendE2ETest {
         // Une seule relance par jour.
         as("MANAGER", get(url + "/messages/audience"), null)
                 .andExpect(jsonPath("$.ready").value(0));
+
+        // La relance reste dans l'historique de la campagne, pour les managers.
+        as("AGENT", get(url + "/messages/sends"), null).andExpect(status().isForbidden());
+        as("MANAGER", get(url + "/messages/sends"), null)
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].language").value("fr"))
+                .andExpect(jsonPath("$[0].queued").value(1))
+                .andExpect(jsonPath("$[0].refused").value(0))
+                .andExpect(jsonPath("$[0].sentAt").isNotEmpty());
+        as("MANAGER", get(url + "/overview"), null)
+                .andExpect(jsonPath("$.contacts").value(2))
+                .andExpect(jsonPath("$.lastSend.queued").value(1));
+        as("AGENT", get(url + "/overview"), null).andExpect(jsonPath("$.lastSend").isEmpty());
     }
 
     private ResultActions as(String role, MockHttpServletRequestBuilder b, String body)
