@@ -1,3 +1,10 @@
+# Changelog — assistant-portail-saisie-libre-2026-12-31
+
+- Assistant du portail : les choix sont dans la conversation, sous le dernier message, qui défile seule ; la zone de saisie reste visible et libre à chaque étape, formulaire de contact compris.
+- Un texte tapé est lu par mots connus, en français et en arabe, sans IA (`assistant-understanding.ts`) : sujet de la fiche, achat ou location, ville du portail, budget, pièces, visite, contact. Non compris, l'assistant le dit.
+- Corrigé : titre illisible, « 2 pièces ou plus » alors que la recherche est exacte, « Voir tous les résultats » sans résultat, nombre de pièces perdu en ouvrant la recherche (`?pieces=`), montants à l'envers en arabe.
+- Pile locale : `ATLAS_PORTAL_ASSISTANT_ENABLED` passe par `infra/.env` ; éteint par défaut.
+
 # Changelog — dossiers-par-type-lot-1-2026-12-31
 
 - Dossiers : chaque dossier porte le repère de son type (marine pour qui cherche un bien, cuivre pour qui confie un bien) et son libellé dans la liste, l'aperçu, le tableau, la carte mobile et le titre de la fiche. La fiche écrit aussi le rôle : « Acquéreur », « Locataire », « Vendeur », « Bailleur ».

@@ -263,6 +263,8 @@ services:
       IMMO_MOCK_ENABLED: "true"
       # Parrainage (SF-14) : éteint par défaut ; ATLAS_REFERRAL_ENABLED=true dans infra/.env pour l'allumer.
       ATLAS_REFERRAL_ENABLED: ${ATLAS_REFERRAL_ENABLED:-false}
+      # Assistant du portail (sans IA) : éteint par défaut ; ATLAS_PORTAL_ASSISTANT_ENABLED=true dans infra/.env pour l'allumer.
+      ATLAS_PORTAL_ASSISTANT_ENABLED: ${ATLAS_PORTAL_ASSISTANT_ENABLED:-false}
 
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379

@@ -6,6 +6,7 @@ import { PortalAssistantComponent } from './portal-assistant.component';
 import { Listing } from '../../../services/portail.service';
 import { PortalAssistantConfig } from '../../../services/portal-assistant.service';
 import { factAnswer, transcriptOf } from './assistant-answers';
+import { budgetOf, cityOf, roomsOf, topicsOf, transactionOf } from './assistant-understanding';
 
 const LISTING: Listing = {
   id: '42', slug: 'annonce-42', title: 'Appartement Maârif', tx: 'vente', price: 1450000,
@@ -37,6 +38,17 @@ describe('PortalAssistantComponent', () => {
 
   function openPanel(fixture: ReturnType<typeof create>) {
     button(fixture.nativeElement, 'Une question ? L’assistant répond').click();
+    fixture.detectChanges();
+  }
+
+  async function type(fixture: ReturnType<typeof create>, message: string) {
+    // Les champs d'un formulaire s'enregistrent après le premier rendu.
+    await fixture.whenStable();
+    const box = fixture.nativeElement.querySelector('#pa-question') as HTMLTextAreaElement;
+    box.value = message;
+    box.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
     fixture.detectChanges();
   }
 
@@ -74,6 +86,72 @@ describe('PortalAssistantComponent', () => {
     expect(log).not.toContain('Ibnou Mounir');
     expect(log).toContain('Je ne donne pas l’adresse exacte');
     expect(log).toContain('Je ne parle ni de remise ni de négociation');
+  });
+
+  it('keeps the typing box free at every step, the choices staying in the conversation', async () => {
+    const fixture = create(ATLAS);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    const free = () => {
+      const box = el.querySelector<HTMLTextAreaElement>('.pa-composer textarea');
+      expect(box && !box.disabled).toBe(true);
+      expect(el.querySelector('.pa-composer .pa-chip')).toBeNull();
+    };
+    free();
+    expect(button(el, 'Le prix').closest('.pa-thread')).not.toBeNull();
+    button(el, 'Être recontacté(e)').click();
+    fixture.detectChanges();
+    free();
+    await type(fixture, 'Je préfère le soir');
+    expect(text(el)).toContain('votre message partira avec votre demande');
+    expect(el.querySelector('#pa-name')).not.toBeNull();
+  });
+
+  it('answers a typed question from the listing, and admits what it does not know', async () => {
+    const fixture = create(ATLAS);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    await type(fixture, 'Quel est le prix et la surface ?');
+    expect(text(el)).toContain('Prix affiché sur la fiche : 1.45 M MAD.');
+    expect(text(el)).toContain('D’après la fiche : 110 m², 4 pièces.');
+    // Une question déjà posée n'est plus proposée.
+    expect(button(el, 'Le prix')).toBeUndefined();
+    await type(fixture, 'Le vendeur est-il pressé ?');
+    expect(text(el)).toContain('Je peux transmettre votre question à Agence Océan');
+    expect(el.querySelector<HTMLTextAreaElement>('#pa-question')).not.toBeNull();
+  });
+
+  it('starts a search from a listing page, even when the sentence names rooms', async () => {
+    const fixture = create(ATLAS);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    await type(fixture, 'Je cherche un appartement de 3 pièces');
+    expect(text(el)).toContain('Vous cherchez à acheter ou à louer ?');
+    expect(text(el)).not.toContain('110 m²');
+  });
+
+  it('searches from typed words, without asking again for a city already given', async () => {
+    const fixture = create(ATLAS, null);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    await type(fixture, 'Je veux acheter à Tanger');
+    httpMock.expectOne(r => r.url === '/api/v1/portal/facets').flush({ cities: ['Rabat', 'Tanger'], categories: [], districts: [] });
+    fixture.detectChanges();
+    expect(text(el)).not.toContain('Dans quelle ville');
+    await type(fixture, 'pas trop cher');
+    expect(text(el)).toContain('Je n’ai pas compris ce montant');
+    await type(fixture, '1,5 million');
+    await type(fixture, 'trois');
+    const search = httpMock.expectOne(r => r.url === '/api/v1/portal/annonces');
+    expect(search.request.params.get('city')).toBe('Tanger');
+    expect(search.request.params.get('type')).toBe('SALE');
+    expect([...search.request.params.keys()].map(k => search.request.params.get(k))).toContain('1500000');
+    expect(search.request.params.get('rooms')).toBe('3');
+    search.flush({ content: [], totalElements: 0 });
+    fixture.detectChanges();
+    // Rien à voir : pas de bouton qui mènerait à une liste vide.
+    expect(button(el, 'Voir tous les résultats')).toBeUndefined();
+    expect(button(el, 'Recommencer la recherche')).toBeDefined();
   });
 
   it('opens the online booking panel when the agency has free slots', () => {
@@ -114,6 +192,11 @@ describe('PortalAssistantComponent', () => {
     fixture.detectChanges();
     expect(send().disabled).toBe(false);
     send().click();
+
+    // Tapé pendant l'envoi : ce texte ne partirait pas, il reste dans la saisie.
+    await type(fixture, 'Et le soir ?');
+    expect(text(el)).not.toContain('votre message partira');
+    expect(el.querySelector<HTMLTextAreaElement>('#pa-question')!.value).toBe('Et le soir ?');
 
     const req = httpMock.expectOne('/api/v1/portal/assistant/handoff');
     expect(req.request.body).toEqual(expect.objectContaining({
@@ -184,5 +267,44 @@ describe('assistant answers', () => {
     expect(t.length).toBe(40);
     expect(t[0].text.startsWith('5 ')).toBe(true);
     expect(t.every(l => l.text.length <= 600)).toBe(true);
+  });
+});
+
+describe('assistant understanding', () => {
+  it('reads topics, French and Arabic', () => {
+    expect(topicsOf('Le prix est-il négociable ?')).toEqual(['negociation']);
+    expect(topicsOf('Y a-t-il un parking ?')).toEqual(['equipements']);
+    expect(topicsOf('ما هو الثمن؟')).toEqual(['prix']);
+    expect(topicsOf('Bonjour')).toEqual([]);
+  });
+
+  it('reads the kind of search, never when both are said', () => {
+    expect(transactionOf('je veux louer')).toBe('location');
+    expect(transactionOf('شراء شقة')).toBe('vente');
+    expect(transactionOf('acheter ou louer')).toBeNull();
+  });
+
+  it('finds a city without accents or in Arabic, never inside another word', () => {
+    const ar = (c: string) => ({ Tanger: 'طنجة' })[c] ?? c;
+    expect(cityOf('plutot a fes', ['Tanger', 'Fès'], ar)).toBe('Fès');
+    expect(cityOf('في طنجة', ['Tanger'], ar)).toBe('Tanger');
+    expect(cityOf('Salem', ['Salé', 'Sale'], ar)).toBeNull();
+  });
+
+  it('reads amounts in dirhams and refuses the unlikely ones', () => {
+    expect(budgetOf('1 500 000 dh', 'vente')).toBe(1500000);
+    expect(budgetOf('1.200.000 MAD', 'vente')).toBe(1200000);
+    expect(budgetOf('1,5 M', 'vente')).toBe(1500000);
+    expect(budgetOf('800k', 'vente')).toBe(800000);
+    expect(budgetOf('8 mille', 'location')).toBe(8000);
+    expect(budgetOf('150 millions', 'vente')).toBeNull();
+    expect(budgetOf('3', 'vente')).toBeNull();
+    expect(budgetOf('cher', 'vente')).toBeNull();
+  });
+
+  it('reads a number of rooms', () => {
+    expect(roomsOf('3 pièces')).toBe(3);
+    expect(roomsOf('deux')).toBe(2);
+    expect(roomsOf('beaucoup')).toBeNull();
   });
 });
