@@ -1305,6 +1305,8 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
 
   /** `?conclure=gagne|perdu` : dossier déposé dans cette colonne du kanban. */
   readonly closing = ({ gagne: 'WON', perdu: 'LOST' } as const)[this.route.snapshot.queryParamMap?.get('conclure') as 'gagne' | 'perdu'] ?? null;
+  /** `?vers=` : l'étape exacte de la colonne, quand le workflow de l'agence a plusieurs clôtures. */
+  readonly closingCode = this.route.snapshot.queryParamMap?.get('vers') ?? null;
 
   /** Relit le statut sans recharger la page (messages en cours de rédaction, onglet). */
   refreshStatus(): void {

@@ -229,3 +229,29 @@ export async function cocher(page: Page, libelle: RegExp): Promise<void> {
   await page.locator('label').filter({ hasText: libelle }).click({ position: { x: 10, y: 12 } });
   await expect(page.getByRole('checkbox', { name: libelle })).toBeChecked();
 }
+
+/**
+ * Dépose une carte du tableau sur une colonne, à la souris, par sa poignée. Si la colonne est hors
+ * de vue, la carte est tenue près du bord du tableau jusqu'à ce qu'il ait défilé jusqu'à elle.
+ */
+export async function deposer(page: Page, carte: Locator, colonne: Locator): Promise<void> {
+  const centre = async (zone: Locator) => {
+    const b = (await zone.boundingBox())!;
+    return { ...b, x: b.x + b.width / 2, y: b.y + b.height / 2, left: b.x, top: b.y };
+  };
+  const depart = await centre(carte.getByTitle('Glisser pour déplacer'));
+  await page.mouse.move(depart.x, depart.y);
+  await page.mouse.down();
+  await page.mouse.move(depart.x + 16, depart.y + 8, { steps: 4 });
+
+  const tableau = await centre(page.getByRole('region', { name: 'Tableau des dossiers' }));
+  const droite = tableau.left + tableau.width;
+  let cible = await centre(colonne);
+  if (cible.x < tableau.left + 40 || cible.x > droite - 40) {
+    await page.mouse.move(cible.x > tableau.x ? droite - 12 : tableau.left + 12, depart.y, { steps: 12 });
+    await expect(colonne).toBeInViewport({ ratio: 0.9 });
+    cible = await centre(colonne);
+  }
+  await page.mouse.move(cible.x, cible.top + Math.min(100, cible.height / 2), { steps: 12 });
+  await page.mouse.up();
+}

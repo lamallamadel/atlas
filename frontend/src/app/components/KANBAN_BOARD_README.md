@@ -193,55 +193,33 @@ Each status has a distinct badge color defined in the component CSS:
 
 ## Workflow Validation
 
-The component enforces business rules for status transitions:
+The board holds no list of allowed transitions (SF-03 EX-CRM-052, R-CRM-11). When a card is dropped, it reads the
+moves the server allows for that dossier (`GET /api/v1/dossiers/{id}/transitions`) and follows the same rules as the
+dossier page.
 
-```typescript
-private readonly workflowTransitions: Record<DossierStatus, DossierStatus[]> = {
-  [DossierStatus.NEW]: [DossierStatus.QUALIFYING, DossierStatus.LOST],
-  [DossierStatus.QUALIFYING]: [DossierStatus.NEW, DossierStatus.QUALIFIED, DossierStatus.LOST],
-  [DossierStatus.QUALIFIED]: [DossierStatus.QUALIFYING, DossierStatus.APPOINTMENT, DossierStatus.LOST],
-  [DossierStatus.APPOINTMENT]: [DossierStatus.QUALIFIED, DossierStatus.WON, DossierStatus.LOST],
-  [DossierStatus.WON]: [],
-  [DossierStatus.LOST]: [DossierStatus.NEW, DossierStatus.QUALIFYING]
-};
-```
+### Columns
 
-### Validation Process
+- Without `stages`: the six common columns (`DossierStatus`).
+- With `stages` (`KanbanStage[]`, the stages of the chosen type as returned by `GET /api/v1/dossiers/facets`): one
+  column per stage, in the server's order and with its labels. Cards are placed by `statusCode`.
 
-1. User drags a card to a new column
-2. Component checks if transition is allowed
-3. If valid: Updates backend → Shows success toast → Emits event
-4. If invalid: Prevents drop → Shows warning toast → Returns card to original position
+### Drop outcomes
 
-### Error Recovery
+1. Target not among the allowed moves: the card returns, a warning toast lists the possible stages.
+2. Target is a won stage, or a lost stage that needs a reason: `closeRequested` is emitted
+   (`{ dossier, stage, statusCode }`); the page opens the dossier to conclude. Nothing is saved before that.
+3. Otherwise `PATCH /api/v1/dossiers/{id}/status` with the target `statusCode`:
+   - 200: success toast, `dossierUpdated` is emitted;
+   - 202 (manager approval required): the card returns, a toast says the request was sent;
+   - error (role, condition): the card returns, the server's message is shown.
 
-- **Optimistic Updates**: Card moves immediately, then rolls back on error
-- **User Feedback**: Toast notifications for all outcomes
-- **State Consistency**: Emits `dossierUpdated` event to refresh parent data
+Holding a card near an edge scrolls the board (`cdkScrollable` on the board; each `ds-kanban-column` registers it).
 
 ## Testing
 
 ### Unit Tests
 
 ```typescript
-it('should validate workflow transitions', () => {
-  component.ngOnInit();
-  const isAllowed = (component as any).isTransitionAllowed(
-    DossierStatus.NEW, 
-    DossierStatus.QUALIFYING
-  );
-  expect(isAllowed).toBe(true);
-});
-
-it('should reject invalid workflow transitions', () => {
-  component.ngOnInit();
-  const isAllowed = (component as any).isTransitionAllowed(
-    DossierStatus.WON, 
-    DossierStatus.NEW
-  );
-  expect(isAllowed).toBe(false);
-});
-
 it('should apply quick filter', () => {
   component.dossiers = [
     { id: 1, status: DossierStatus.NEW, leadName: 'John Doe' } as any,

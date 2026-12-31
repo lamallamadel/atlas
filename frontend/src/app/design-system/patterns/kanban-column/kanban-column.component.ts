@@ -1,4 +1,4 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { AfterViewInit, Component, EventEmitter, Input, Output, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   CdkDragDrop,
@@ -9,6 +9,7 @@ import {
   moveItemInArray,
   transferArrayItem,
 } from '@angular/cdk/drag-drop';
+import { ScrollDispatcher } from '@angular/cdk/scrolling';
 import { DsBadgeComponent, DsBadgeStatus } from '../../primitives/ds-badge/ds-badge.component';
 import { DsAvatarComponent } from '../../primitives/ds-avatar/ds-avatar.component';
 import { DsSkeletonComponent } from '../../primitives/ds-skeleton/ds-skeleton.component';
@@ -104,6 +105,7 @@ export interface DsKanbanDropEvent {
         [id]="'dsk-' + column.id"
         [cdkDropListData]="column.cards"
         [cdkDropListConnectedTo]="connectedTo"
+        [cdkDropListAutoScrollStep]="autoScrollStep"
         (cdkDropListDropped)="onDrop($event)"
         [attr.aria-label]="'Colonne ' + column.label">
 
@@ -135,7 +137,8 @@ export interface DsKanbanDropEvent {
             (keydown.enter)="cardClick.emit(card)">
 
             <!-- Drag handle -->
-            <div class="dsk-card__handle" cdkDragHandle aria-label="Déplacer la carte" title="Glisser pour déplacer">
+            <!-- Poignée à la souris seulement : sans nom pour un lecteur d'écran, qui ouvre la carte. -->
+            <div class="dsk-card__handle" cdkDragHandle aria-hidden="true" title="Glisser pour déplacer">
               <ds-icon name="filter" [size]="20"></ds-icon>
             </div>
 
@@ -192,16 +195,34 @@ export interface DsKanbanDropEvent {
   `,
   styleUrls: ['./kanban-column.component.scss'],
 })
-export class KanbanColumnComponent {
+export class KanbanColumnComponent implements AfterViewInit {
+  private readonly scrollDispatcher = inject(ScrollDispatcher);
+  @ViewChild(CdkDropList) private dropList?: CdkDropList<DsKanbanCard[]>;
+
   @Input() column!: DsKanbanColumn;
   @Input() connectedTo: string[] = [];
   @Input() loading = false;
   @Input() loadingMore = false;
   readonly skeletonItems = [1, 2, 3];
+  /** Pas du défilement automatique, en pixels par image : 8 fait passer une colonne en moins d'une seconde (2 par défaut dans le CDK). */
+  readonly autoScrollStep = 8;
 
   @Output() loadMore = new EventEmitter<void>();
   @Output() cardClick = new EventEmitter<DsKanbanCard>();
   @Output() cardDropped = new EventEmitter<DsKanbanDropEvent>();
+
+  /**
+   * Le CDK ne cherche les conteneurs défilants (`cdkScrollable`) que pour la colonne d'où part la carte :
+   * dès que la carte survole une autre colonne, le tableau ne défile plus vers les colonnes hors de vue.
+   * Chaque colonne les déclare donc elle-même.
+   */
+  ngAfterViewInit(): void {
+    const list = this.dropList;
+    if (!list) return;
+    const parents = this.scrollDispatcher.getAncestorScrollContainers(list.element)
+      .map(scrollable => scrollable.getElementRef().nativeElement as HTMLElement);
+    if (parents.length) list._dropListRef.withScrollableParents(parents);
+  }
 
   /** Éléments de la colonne pas encore chargés. */
   get more(): number { return Math.max(0, (this.column.total ?? 0) - this.column.cards.length); }

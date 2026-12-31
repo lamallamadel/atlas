@@ -23,7 +23,7 @@ import { DossierFilterApiService } from '../../services/dossier-filter-api.servi
 import { MobileAction, MobileActionSheetComponent } from '../../components/mobile-action-sheet.component';
 import { Observable, Subject, Subscription, forkJoin, of, timer } from 'rxjs';
 import { catchError, debounceTime, map, startWith, switchMap, takeUntil } from 'rxjs/operators';
-import { KanbanBoardComponent } from '../../components/kanban-board.component';
+import { KanbanBoardComponent, type KanbanCloseRequest, type KanbanStage } from '../../components/kanban-board.component';
 import { DossierBulkAssignComponent } from '../../components/dossier-bulk/dossier-bulk-assign.component';
 import { AuthService } from '../../services/auth.service';
 import { isManagerOrAdmin } from '../../services/agency-role';
@@ -220,6 +220,11 @@ export class DossiersComponent implements OnInit {
         this.loading = true;
         this.reload$.next();
       }
+    }
+    // Le tableau attendait ces étapes pour ses colonnes. Sans réponse : les six colonnes communes.
+    if (this.boardWaiting) {
+      this.boardWaiting = false;
+      this.loadColumns(this.selectedType ? facets?.stages ?? [] : []);
     }
   }
 
@@ -456,8 +461,8 @@ export class DossiersComponent implements OnInit {
   }
 
   loadDossiers(): void {
-    this.facets$.next();
     if (this.viewMode === 'kanban') { this.loadBoard(); return; }
+    this.facets$.next();
     this.loading = true;
     this.reload$.next();
   }
@@ -479,17 +484,31 @@ export class DossiersComponent implements OnInit {
   // ---------- Kanban : chaque colonne est chargée pour elle-même ----------
 
   board: DossierResponse[] = [];
-  boardTotals: Partial<Record<DossierStatus, number>> = {};
+  /** Étapes du type montrées en colonnes (SF-03 EX-CRM-052) ; vide : les six colonnes communes. */
+  boardStages: KanbanStage[] = [];
+  /** Type dont le tableau montre les étapes : celui des colonnes affichées, pas celui en cours de chargement. */
+  private boardType = '';
+  boardTotals: Record<string, number> = {};
   boardLoading = false;
   boardFailed = false;
-  boardMore: DossierStatus | null = null;
-  private boardPages: Partial<Record<DossierStatus, number>> = {};
+  boardMore: string | null = null;
+  private boardPages: Record<string, number> = {};
   private boardLoad?: Subscription;
+  /** Le tableau attend les étapes du type, qui arrivent avec les compteurs. */
+  private boardWaiting = false;
   private static readonly BOARD_SIZE = 25;
+
+  /** Ce que montrent les colonnes, et où se conclut un dossier. */
+  get boardHint(): string {
+    return this.boardStages.length
+      ? `Étapes du type ${dossierType(this.boardType).label}, dans l’ordre de son workflow. Une carte déposée sur une étape de clôture ouvre le dossier pour le conclure.`
+      : 'Colonnes communes à tous les types. Choisissez un type pour voir toutes ses étapes.';
+  }
 
   showList(): void {
     if (this.viewMode === 'list') return;
     this.viewMode = 'list';
+    this.boardWaiting = false;
     this.reloadFromFirstPage();
   }
 
@@ -499,20 +518,36 @@ export class DossiersComponent implements OnInit {
     this.loadBoard();
   }
 
-  private column(status: DossierStatus, page: number): Observable<Page<DossierResponse>> {
-    return this.dossierApiService.list({ ...this.criteria(), caseType: this.selectedType || undefined, status, page, size: DossiersComponent.BOARD_SIZE });
+  /** Une colonne : une étape exacte du type choisi, ou l'un des six états communs. */
+  private column(id: string, page: number, byType: boolean): Observable<Page<DossierResponse>> {
+    const step = byType ? { statusCode: id } : { status: id as DossierStatus };
+    return this.dossierApiService.list({ ...this.criteria(), caseType: this.selectedType || undefined, ...step, page, size: DossiersComponent.BOARD_SIZE });
   }
 
+  /**
+   * Recharge le tableau et ses compteurs. Avec un type, les colonnes sont ses étapes : elles sont
+   * lues d'abord, avec les compteurs ; sans type, les six colonnes communes partent tout de suite.
+   */
   loadBoard(): void {
-    const statuses = Object.values(DossierStatus);
     this.boardLoad?.unsubscribe();
     this.boardMore = null;
     this.boardLoading = !this.board.length;
     this.boardFailed = false;
-    this.boardLoad = forkJoin(statuses.map(s => this.column(s, 0))).subscribe({
+    const byType = !!this.selectedType;
+    this.boardWaiting = byType;
+    this.facets$.next();
+    if (!byType) this.loadColumns([]);
+  }
+
+  private loadColumns(stages: KanbanStage[]): void {
+    const ids = stages.length ? stages.map(s => s.statusCode) : Object.values(DossierStatus) as string[];
+    this.boardLoad?.unsubscribe();
+    this.boardLoad = forkJoin(ids.map(id => this.column(id, 0, stages.length > 0))).subscribe({
       next: pages => {
+        this.boardStages = stages;
+        this.boardType = stages.length ? this.selectedType : '';
         this.board = pages.flatMap(p => p.content);
-        this.boardTotals = Object.fromEntries(statuses.map((s, i) => [s, pages[i].totalElements]));
+        this.boardTotals = Object.fromEntries(ids.map((id, i) => [id, pages[i].totalElements]));
         this.boardPages = {};
         this.boardLoading = false;
       },
@@ -520,15 +555,15 @@ export class DossiersComponent implements OnInit {
     });
   }
 
-  loadMoreOf(status: DossierStatus): void {
-    const page = (this.boardPages[status] ?? 0) + 1;
-    this.boardMore = status;
-    this.boardLoad = this.column(status, page).subscribe({
+  loadMoreOf(id: string): void {
+    const page = (this.boardPages[id] ?? 0) + 1;
+    this.boardMore = id;
+    this.boardLoad = this.column(id, page, this.boardStages.length > 0).subscribe({
       next: p => {
-        this.boardPages[status] = page;
+        this.boardPages[id] = page;
         const known = new Set(this.board.map(d => d.id));
         this.board = [...this.board, ...p.content.filter(d => !known.has(d.id))];
-        this.boardTotals = { ...this.boardTotals, [status]: p.totalElements };
+        this.boardTotals = { ...this.boardTotals, [id]: p.totalElements };
         this.boardMore = null;
       },
       error: () => { this.boardMore = null; this.toastService.error('Les dossiers suivants n’ont pas pu être chargés'); },
@@ -536,8 +571,10 @@ export class DossiersComponent implements OnInit {
   }
 
   /** « Gagné » et « Perdu » se terminent sur le dossier : bien et prix, ou raison. */
-  closeFromBoard(d: DossierResponse, status: DossierStatus): void {
-    this.router.navigate(['/pro/dossiers', d.id], { queryParams: { conclure: status === DossierStatus.WON ? 'gagne' : 'perdu' } });
+  closeFromBoard(close: KanbanCloseRequest): void {
+    this.router.navigate(['/pro/dossiers', close.dossier.id], {
+      queryParams: { conclure: close.stage === 'WON' ? 'gagne' : 'perdu', vers: close.statusCode },
+    });
   }
 
   /** Tous les dossiers, les miens, ou ceux à attribuer. */

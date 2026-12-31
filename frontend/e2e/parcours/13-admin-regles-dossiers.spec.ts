@@ -1,9 +1,9 @@
-import { agenceNeuve, connecter, expect, sansViolationAxe, test } from './support';
+import { agenceNeuve, connecter, deposer, expect, sansViolationAxe, test } from './support';
 
 /**
  * Parcours 13 — Règles des dossiers : l'admin d'une agence neuve personnalise les règles « Achat »
  * (plus de visite directe depuis « Nouveau » ; la qualification réservée aux managers), publie,
- * active : le dossier ne propose plus ce passage. Puis retour aux règles standard.
+ * active : le dossier ne propose plus ce passage, le tableau le refuse. Puis retour aux règles standard.
  */
 test('admin : règles des dossiers personnalisées, publiées, actives, puis retour au standard', async ({ page, apiPour }) => {
   const admin = agenceNeuve('PARC-REGLES');
@@ -37,7 +37,18 @@ test('admin : règles des dossiers personnalisées, publiées, actives, puis ret
   const qualif = active.transitionsJson.find((t: any) => t.fromState === 'CRM_NEW' && t.toState === 'CRM_QUALIFIED');
   expect(qualif.allowedRoles).toEqual(['MANAGER', 'ADMIN', 'SUPER_ADMIN']);
 
+  // Le tableau suit les mêmes règles : la carte déposée sur « Visite planifiée » revient (SF-03 CA-CRM-18).
+  await page.goto('/pro/dossiers?type=CRM_LEAD_BUY');
+  await page.getByRole('group', { name: 'Affichage' }).getByRole('button', { name: 'Kanban' }).click();
+  const tableau = page.getByRole('region', { name: 'Tableau des dossiers' });
+  const colonne = (nom: string) => tableau.getByLabel(`Colonne ${nom}`, { exact: true });
+  await deposer(page, colonne('Nouveau').getByRole('article', { name: lead.leadName }), colonne('Visite planifiée'));
+  await expect(page.getByRole('alert').filter({ hasText: 'Passage non permis : de « Nouveau » vers « Visite planifiée ».' })).toBeVisible();
+  await expect(colonne('Nouveau').getByRole('article', { name: lead.leadName })).toBeVisible();
+  expect((await api.get(`/api/v1/dossiers/${lead.id}`)).statusCode).toBe('CRM_NEW');
+
   // Retour au standard.
+  await page.goto('/pro/workflow-admin');
   await page.getByRole('button', { name: 'Revenir aux règles standard' }).click();
   await page.getByRole('button', { name: 'Oui, revenir au standard' }).click();
   await expect(page.getByText('Les règles standard d’Atlas s’appliquent à ce type de dossier.')).toBeVisible();
