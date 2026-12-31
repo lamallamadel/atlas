@@ -1,3 +1,16 @@
+# Changelog — dossiers-par-type-lot-6-pieces-2026-12-31
+
+- Pièces attendues par type de dossier. Achat : pièce d'identité, accord de principe de la banque, justificatif d'apport. Location : pièce d'identité, contrat de travail, trois derniers bulletins de paie, attestation de salaire. Mandat : titre foncier, plan cadastral (vente), attestation du syndic, pièce d'identité du propriétaire, mandat signé. Un prospect et une demande de démo n'en ont pas.
+- Fiche du dossier : carte « Pièces de l'acquéreur », « Pièces du locataire » ou « Pièces du bien », avec la jauge « Pièces reçues : N sur M », l'état de chaque pièce et sa preuve. Une pièce est reçue par un document rattaché, par la mention « Vue sur place » (nom de l'agent et date, ligne dans l'historique) ou, pour « Mandat signé », par la signature du mandat sur Atlas. Une pièce manquante ne bloque aucune étape.
+- Onglet documents : le dépôt propose la pièce attendue ; chaque document de la liste peut être rattaché ou détaché après coup. Rattacher un document ne le partage pas avec le client.
+- Liste des dossiers : l'aperçu montre « Pièces reçues : N sur M », lu avec le résumé de la page.
+- Règles des dossiers : l'administrateur de l'agence règle les pièces de chaque type (renommer, ajouter, retirer, ordonner) et peut revenir au modèle d'Atlas. Retirer une pièce n'efface ni document ni mention.
+- Serveur : `GET /api/v1/dossiers/{id}/pieces`, `PUT` et `DELETE /api/v1/dossiers/{id}/pieces/{code}/seen`, `pieceCode` au dépôt d'un document, `PATCH /api/v1/documents/{id}/piece`, `pieces` dans `GET /api/v1/dossiers/summaries`, `GET`, `PUT`, `DELETE /api/v1/dossier-piece-rules`.
+- Migration V269 : colonne `document.piece_code`, tables `dossier_piece_seen` et `dossier_piece_rule`. À passer à la main en production (ADR 0007).
+- Corrigé au passage : la barre de progression du design system ne changeait pas de teinte quand son état changeait, et n'avait pas de page Storybook ; la zone de dépôt et la liste des documents avaient un fond blanc en thème sombre.
+- Aide : la page « Dossiers » décrit les pièces attendues, en français et en arabe.
+- SF-03 : EX-CRM-058 à 063 faites, R-CRM-14 à 16 tenues, CA-CRM-22 à 26. Parcours 50. Restent ouverts : la durée de conservation des justificatifs (Q6) et le dépôt par le client (Q7).
+
 # Changelog — dossiers-par-type-suites-lot-5-2026-12-31
 
 - Liste et tableau des dossiers : un mandat conclu hors d'Atlas (papier ou accord verbal) montre son bien et son prix, comme sa fiche. Le bien n'est lu que si l'agence l'a saisi elle-même.
