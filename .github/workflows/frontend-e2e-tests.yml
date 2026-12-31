@@ -152,4 +152,4 @@ jobs:
             backend/backend.log
             brain/brain.log
             frontend/frontend.log
-          retention-days: 7
+          retention-days: 14
