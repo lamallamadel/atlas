@@ -1,3 +1,10 @@
+# Changelog — dossiers-par-type-spec-2026-12-31
+
+- SF-03, nouveau § 4.9 « Expérience par type » : ce que la liste, le tableau et la fiche d'un dossier montrent pour un acquéreur, un locataire, un vendeur ou un bailleur. Onze exigences (EX-CRM-047 à 057) en cinq lots, sans nouvelle donnée à enregistrer ; périmètre décidé le 2026-12-31 (D9).
+- SF-03, § 6.2 : libellés relus sur le référentiel du serveur (« Prospect », « En commercialisation », « Visite effectuée »).
+- Quatre propositions à confirmer (P1 à P4) et deux questions ouvertes pour l'après-lancement (P5, P6), au § 14.
+- Documentation seule : aucun code, aucune migration.
+
 # Changelog — dependances-ecrans-2026-12-30
 
 - Écrans : mises à jour mineures de l'agenda (FullCalendar), des graphiques (Chart.js, D3), des alertes en direct (STOMP) et de zone.js.
