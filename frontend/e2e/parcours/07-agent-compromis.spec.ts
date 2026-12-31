@@ -18,7 +18,7 @@ test('agent : compromis signé, conditions suspensives, brouillon de compromis',
   await expect(etapeEnCours(page)).toContainText('Compromis signé');
 
   // Les conditions suspensives sont posées à la signature (après validation de la transaction).
-  await page.getByRole('tab', { name: 'Compromis et documents' }).click();
+  await page.getByRole('tab', { name: 'Mandat et documents' }).click();
   const conditions = page.getByRole('list', { name: 'Conditions suspensives et étapes jusqu’à l’acte' });
   await expect(conditions.getByRole('listitem')).toHaveCount(7);
   const certificat = 'Certificat de propriété récent (conservation foncière)';

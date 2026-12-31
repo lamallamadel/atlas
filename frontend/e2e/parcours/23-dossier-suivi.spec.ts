@@ -30,7 +30,11 @@ test('agent : projet, bien, visite et note sans quitter le dossier', async ({ pa
   await visite.click();
   await biens.getByRole('button', { name: 'Créer le rendez-vous' }).click();
   await expect(biens.getByText('Visite planifiée')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Prochain rendez-vous' })).toContainText(titre);
+  // La visite devient la prochaine action du dossier, dans une seule carte (SF-03 EX-CRM-056).
+  const action = page.getByRole('region', { name: 'Prochaine action' });
+  await expect(action).toContainText('Rendez-vous');
+  await expect(action).toContainText(titre);
+  await expect(page.getByRole('region', { name: 'Prochain rendez-vous' })).toHaveCount(0);
 
   // 3. Note enregistrée toute seule, relue après rechargement.
   const notes = page.getByRole('region', { name: 'Notes du dossier' });
@@ -72,11 +76,17 @@ test('agent : le titre et le rôle disent le type du dossier, sur la fiche comme
 
   await page.goto(`/pro/dossiers/${mandat.id}`);
   await expect(page.getByRole('heading', { level: 1, name: `Mandat de location ${mandat.leadName}` })).toBeVisible();
-  await expect(page.getByText(`Bailleur · Dossier #${mandat.id}`)).toBeVisible();
+  const sousTitre = (id: number) => page.getByRole('paragraph').filter({ hasText: `Dossier #${id} ·` });
+  await expect(sousTitre(mandat.id)).toContainText('Bailleur');
+  await expect(page.getByRole('tab', { name: 'Mandat et documents' })).toBeVisible();
 
   await page.goto(`/pro/dossiers/${location.id}`);
   await expect(page.getByRole('heading', { level: 1, name: `Location ${location.leadName}` })).toBeVisible();
-  await expect(page.getByText(`Locataire · Dossier #${location.id}`)).toBeVisible();
+  await expect(sousTitre(location.id)).toContainText('Locataire');
+  // L'onglet des documents porte le nom du type ; l'ancien lien l'ouvre toujours (EX-CRM-054, CA-CRM-19).
+  await page.goto(`/pro/dossiers/${location.id}?onglet=documents`);
+  await expect(page.getByRole('tab', { name: 'Bail et documents' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Suivi' }).click();
   await sansViolationAxe(page, 'main');
 
   // La liste écrit le même mot, à côté du repère.
@@ -93,4 +103,61 @@ test('agent : le titre et le rôle disent le type du dossier, sur la fiche comme
   await sansViolationAxe(page, 'main');
 
   expect((await api.get(`/api/v1/dossiers/${mandat.id}`)).caseType).toBe('CRM_MANDATE_RENT');
+});
+
+/**
+ * Fiche par type (SF-03 lot 5) : une seule carte « Prochaine action », le client joignable depuis
+ * l'en-tête, et un prospect précisé en Location sans changer d'étape ni de numéro (EX-CRM-053, 056, 057).
+ */
+test('agent : prochaine action, accès direct au client et prospect précisé en Location', async ({ page, apiPour }) => {
+  const agent = await connecter(page, 'demo-detroit-agent1');
+  const api = apiPour(agent.sub);
+  const prospect = await api.nouveauLead('Parcours Prospect', { caseType: 'CRM_LEAD' });
+  const avant = await api.get(`/api/v1/dossiers/${prospect.id}`);
+  await page.goto(`/pro/dossiers/${prospect.id}`);
+  await expect(page.getByRole('heading', { level: 1, name: `Prospect ${prospect.leadName}` })).toBeVisible();
+
+  // En-tête : appeler et écrire sans chercher le numéro.
+  const joindre = page.getByRole('group', { name: 'Joindre le client' });
+  await expect(joindre.getByRole('link', { name: 'Appeler' })).toHaveAttribute('href', `tel:${avant.leadPhone}`);
+  await expect(joindre.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', `https://wa.me/${avant.leadPhone.replace('+', '')}`);
+
+  // Rien de prévu : la carte le dit, et la tâche créée d'ici devient la prochaine action du dossier.
+  const action = page.getByRole('region', { name: 'Prochaine action' });
+  await expect(action).toContainText('Aucune action prévue');
+  await action.getByRole('button', { name: 'Nouvelle tâche' }).click();
+  const tache = page.getByRole('dialog', { name: 'Nouvelle tâche' });
+  await tache.getByRole('textbox', { name: 'Titre' }).fill('Rappeler pour le budget');
+  await tache.getByRole('button', { name: 'Créer' }).click();
+  await expect(tache).toBeHidden();
+  await expect(action).toContainText('Rappeler pour le budget');
+  await expect(action).not.toContainText('Aucune action prévue');
+  const [resume] = await api.get(`/api/v1/dossiers/summaries?ids=${prospect.id}`);
+  expect(resume.next).toMatchObject({ kind: 'TASK', title: 'Rappeler pour le budget' });
+
+  // Projet à préciser : Location. Rien n'est envoyé avant la confirmation.
+  const choix = page.getByRole('region', { name: 'Projet à préciser' });
+  await choix.getByRole('button', { name: /^Location/ }).click();
+  await expect(choix).toContainText('Le dossier devient un dossier Location, à la même étape.');
+  expect((await api.get(`/api/v1/dossiers/${prospect.id}`)).caseType).toBe('CRM_LEAD');
+  await sansViolationAxe(page, 'main');
+  await choix.getByRole('button', { name: 'Confirmer : Location' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `Location ${prospect.leadName}` })).toBeVisible();
+  await expect(choix).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Bail et documents' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Son projet' })).toBeVisible();
+  const apres = await api.get(`/api/v1/dossiers/${prospect.id}`);
+  expect(apres).toMatchObject({ id: prospect.id, caseType: 'CRM_LEAD_RENT', statusCode: avant.statusCode });
+
+  // La tâche faite quitte la carte.
+  await action.getByRole('button', { name: 'Marquer comme faite' }).click();
+  await expect(action).toContainText('Aucune action prévue');
+  expect((await api.get(`/api/v1/dossiers/summaries?ids=${prospect.id}`))[0].next).toBeNull();
+  await sansViolationAxe(page, 'main');
+
+  // L'historique porte le changement de type.
+  await page.getByRole('tab', { name: 'Activité' }).click();
+  const fil = page.getByRole('region', { name: 'Chronologie' });
+  await expect(fil).toContainText('a précisé le projet : dossier Location (était Prospect)');
+  await expect(fil).not.toContainText('CASE_TYPE_CHANGED');
 });
