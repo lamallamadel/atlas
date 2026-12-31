@@ -6,14 +6,10 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
 import { WorkflowGraphComponent } from './workflow-graph/workflow-graph.component';
 import { TransitionRuleFormComponent } from './transition-rule-form/transition-rule-form.component';
 import { WorkflowPreviewComponent } from './workflow-preview/workflow-preview.component';
+import { dossierTypeOptions } from '../../utils/dossier-types';
 
-export const CASE_TYPES = [
-  { value: 'CRM_LEAD_BUY', label: 'Achat' },
-  { value: 'CRM_LEAD_RENT', label: 'Location' },
-  { value: 'CRM_LEAD', label: 'Prospect' },
-  { value: 'CRM_MANDATE_SALE', label: 'Mandat de vente' },
-  { value: 'CRM_MANDATE_RENT', label: 'Mandat de location' },
-];
+/** Types dont l'agence règle le parcours : libellés du référentiel unique (SF-03 EX-CRM-047). */
+export const CASE_TYPES = dossierTypeOptions(['CRM_LEAD_BUY', 'CRM_LEAD_RENT', 'CRM_LEAD', 'CRM_MANDATE_SALE', 'CRM_MANDATE_RENT']);
 export const MANAGERS = ['MANAGER', 'ADMIN', 'SUPER_ADMIN'];
 /** Champs qu'une règle peut exiger avant un passage (lus par le serveur). */
 export const REQUIRABLE = [

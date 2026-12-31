@@ -90,7 +90,7 @@
                   <label class="dos-check"><input type="checkbox" [attr.aria-label]="'Sélectionner ' + selectionLabel(d)" [checked]="isChecked(d)" (change)="check(d, $any($event.target).checked)" /></label>
                 }
                 <button type="button" class="pro-row" [class.pro-row--on]="wide && current === d" [attr.aria-pressed]="wide ? current === d : null" (click)="choose(d)">
-                  <span class="pro-row__photo dos-ava" aria-hidden="true">{{ initials(d) }}</span>
+                  <ds-type-mark class="dos-mark" [icon]="type(d).icon" [tone]="type(d).tone" />
                   <span class="pro-row__main"><strong>{{ d.leadName || 'Nom à compléter' }}</strong><span class="pro-muted">{{ contact(d) }}</span></span>
                   <span class="pro-row__info pro-muted">{{ d.annonceTitle || source(d) }}</span>
                   <span class="pro-row__status"><ds-badge [status]="badge(d.status)" size="sm" [showDot]="false">{{ statusLabel(d.status) }}</ds-badge></span>
@@ -103,7 +103,11 @@
         @if (wide && current; as d) {
           <ds-card [pad]="true" elevation="xs">
             <section class="dos-preview" aria-label="Aperçu du dossier" aria-live="polite">
-              <div class="dos-preview__head"><h2>{{ d.leadName || 'Nom à compléter' }}</h2><ds-badge [status]="badge(d.status)" size="sm" [showDot]="false">{{ statusLabel(d.status) }}</ds-badge></div>
+              <div class="dos-preview__head">
+                <ds-type-mark [icon]="type(d).icon" [tone]="type(d).tone" />
+                <div class="dos-preview__who"><h2>{{ d.leadName || 'Nom à compléter' }}</h2><p class="pro-muted">{{ kind(d) }}</p></div>
+                <ds-badge [status]="badge(d.status)" size="sm" [showDot]="false">{{ statusLabel(d.status) }}</ds-badge>
+              </div>
               <dl>
                 <div><dt>Téléphone</dt><dd>{{ d.leadPhone || 'Non renseigné' }}</dd></div>
                 <div><dt>Vient de</dt><dd>{{ source(d) }}</dd></div>

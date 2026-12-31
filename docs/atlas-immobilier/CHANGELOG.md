@@ -1,3 +1,11 @@
+# Changelog — dossiers-par-type-lot-1-2026-12-31
+
+- Dossiers : chaque dossier porte le repère de son type (marine pour qui cherche un bien, cuivre pour qui confie un bien) et son libellé dans la liste, l'aperçu, le tableau, la carte mobile et le titre de la fiche. La fiche écrit aussi le rôle : « Acquéreur », « Locataire », « Vendeur », « Bailleur ».
+- Un mandat de location se lit « Mandat de location » et non plus « Location » ; un dossier sans projet précisé se lit « Prospect ».
+- Les étapes portent partout le libellé du référentiel de l'agence : « En commercialisation » et « Visite effectuée » dans le journal d'activité, le tableau et la page d'aide ; « Rendez-vous » dans le filtre de la liste.
+- Design system : nouvelle primitive `ds-type-mark` (trois tons, trois tailles, thème sombre), avec ses stories.
+- Écran seul : aucun changement côté serveur, aucune migration. SF-03 : EX-CRM-047 et 048 faites.
+
 # Changelog — dossiers-par-type-spec-2026-12-31
 
 - SF-03, nouveau § 4.9 « Expérience par type » : ce que la liste, le tableau et la fiche d'un dossier montrent pour un acquéreur, un locataire, un vendeur ou un bailleur. Onze exigences (EX-CRM-047 à 057) en cinq lots, sans nouvelle donnée à enregistrer.

@@ -12,7 +12,8 @@ import {
 import { DsBadgeComponent, DsBadgeStatus } from '../../primitives/ds-badge/ds-badge.component';
 import { DsAvatarComponent } from '../../primitives/ds-avatar/ds-avatar.component';
 import { DsSkeletonComponent } from '../../primitives/ds-skeleton/ds-skeleton.component';
-import { DsIconComponent } from '../../icons/ds-icon.component';
+import { DsIconComponent, DsIconName } from '../../icons/ds-icon.component';
+import { DsTypeMarkComponent, DsTypeMarkTone } from '../../primitives/ds-type-mark/ds-type-mark.component';
 
 export type DsKanbanStatus = string;
 
@@ -20,6 +21,9 @@ export interface DsKanbanCard {
   id: string | number;
   title: string;
   subtitle?: string;
+  /** Repère de type devant le titre (ds-type-mark) ; le type s'écrit aussi dans le sous-titre. */
+  markIcon?: DsIconName;
+  markTone?: DsTypeMarkTone;
   status: DsKanbanStatus;
   badge?: string;
   badgeStatus?: DsBadgeStatus;
@@ -72,7 +76,7 @@ export interface DsKanbanDropEvent {
   imports: [
     CommonModule,
     CdkDropList, CdkDrag, CdkDragHandle, CdkDragPlaceholder,
-    DsBadgeComponent, DsAvatarComponent, DsSkeletonComponent, DsIconComponent,
+    DsBadgeComponent, DsAvatarComponent, DsSkeletonComponent, DsIconComponent, DsTypeMarkComponent,
   ],
   template: `
     <div class="dsk-col" [class]="'dsk-col--' + (column.color || 'neutral')">
@@ -137,7 +141,10 @@ export interface DsKanbanDropEvent {
 
             <!-- Contenu -->
             <div class="dsk-card__body">
-              <div class="dsk-card__title">{{ card.title }}</div>
+              <div class="dsk-card__top">
+                @if (card.markIcon) { <ds-type-mark [icon]="card.markIcon" [tone]="card.markTone ?? 'neutral'" size="xs" /> }
+                <div class="dsk-card__title">{{ card.title }}</div>
+              </div>
               @if (card.subtitle) {
                 <div class="dsk-card__subtitle">{{ card.subtitle }}</div>
               }

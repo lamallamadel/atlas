@@ -41,8 +41,11 @@ import {
   DsSelectComponent,
   DsSelectOption,
   DsInputComponent,
-  DsBadgeStatus
+  DsBadgeStatus,
+  DsTypeMarkComponent
 } from '../../design-system';
+import { dossierType } from '../../utils/dossier-types';
+import { stageLabel } from '../../utils/dossier-stages';
 import { CommonModule } from '@angular/common';
 
 import { WriteActionDirective } from '../../directives/write-action.directive';
@@ -73,6 +76,7 @@ interface AppliedFilter {
       DsSkeletonComponent,
       DsCardComponent, 
       DsIconComponent,
+      DsTypeMarkComponent,
       DsSelectComponent,
       DsInputComponent,
       DossierBulkAssignComponent,
@@ -140,17 +144,13 @@ export class DossiersComponent implements OnInit {
     { value: 'NEW',           label: 'Nouveaux' },
     { value: 'QUALIFYING',    label: 'En qualification' },
     { value: 'QUALIFIED',     label: 'Qualifiés' },
-    { value: 'APPOINTMENT',   label: 'RDV' },
+    { value: 'APPOINTMENT',   label: 'Rendez-vous' },
     { value: 'WON',           label: 'Gagnés' },
     { value: 'LOST',          label: 'Perdus' },
   ];
 
-  private static readonly STATUS_LABELS: Record<string, string> = {
-    NEW: 'Nouveau', QUALIFYING: 'En qualification', QUALIFIED: 'Qualifié',
-    APPOINTMENT: 'RDV', WON: 'Gagné', LOST: 'Perdu',
-  };
-
-  readonly statusLabel = (status: string): string => DossiersComponent.STATUS_LABELS[status] ?? status ?? '';
+  /** Même mot que la carte de statut et le journal d'activité (SF-03 EX-CRM-048). */
+  readonly statusLabel = (status: string): string => (status ? stageLabel(status) : '');
 
   badge(status: string): DsBadgeStatus {
     const map: Record<string, DsBadgeStatus> = { NEW: 'new', QUALIFYING: 'qualification', QUALIFIED: 'info', APPOINTMENT: 'rdv', WON: 'won', LOST: 'lost' };
@@ -165,12 +165,14 @@ export class DossiersComponent implements OnInit {
 
   readonly agent = (d: DossierResponse): string => (d.assignedTo ? d.assignedToName || d.assignedTo : 'À attribuer');
   readonly source = (d: DossierResponse): string => leadSourceLabel(d.leadSource || d.source);
-  readonly contact = (d: DossierResponse): string => [d.leadPhone, `n° ${d.id}`].filter(Boolean).join(' · ');
-
-  initials(d: DossierResponse): string {
-    const words = (d.leadName ?? '').split(/\s+/).filter(w => /^\p{L}/u.test(w));
-    return words.length ? (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase() : '?';
-  }
+  /** Libellé, rôle et repère du type (référentiel unique, SF-03 EX-CRM-047). */
+  readonly type = (d: DossierResponse) => dossierType(d.caseType);
+  readonly contact = (d: DossierResponse): string => [this.type(d).label, d.leadPhone, `n° ${d.id}`].filter(Boolean).join(' · ');
+  /** Sous le nom, dans l'aperçu : le type et le rôle qu'il donne à la personne. */
+  readonly kind = (d: DossierResponse): string => {
+    const t = this.type(d);
+    return [t.label, t.label ? t.role : null, `n° ${d.id}`].filter(Boolean).join(' · ');
+  };
 
   /** `short` : sans l'année quand c'est l'année en cours. */
   day(value: string | null | undefined, short = false): string {

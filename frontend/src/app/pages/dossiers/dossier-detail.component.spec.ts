@@ -556,7 +556,7 @@ describe('DossierDetailComponent', () => {
       component.dossier = { ...mockDossier, leadName: 'Salma Bennani', caseType: 'CRM_LEAD_BUY', status: DossierStatus.QUALIFIED };
       expect([component.titleKind, component.titleName, component.closed]).toEqual(['Achat', 'Salma Bennani', false]);
       component.dossier = { ...mockDossier, leadName: 'Salma Bennani', caseType: 'CRM_MANDATE_SALE', status: DossierStatus.WON };
-      expect([component.titleKind, component.closed]).toEqual(['Mandat', true]);
+      expect([component.titleKind, component.closed]).toEqual(['Mandat de vente', true]);
       component.dossier = { ...mockDossier, status: DossierStatus.LOST };
       expect(component.closed).toBe(true);
     });
@@ -610,6 +610,20 @@ describe('DossierDetailComponent', () => {
       // Copropriétaire lié à l'affaire, absent des personnes ajoutées : ses propres accords, jamais ceux du client.
       component.openPersonAccords({ key: null, contactId: 55, main: false, name: 'Karim Tazi' });
       expect(component.selectedPerson).toEqual(expect.objectContaining({ name: 'Karim Tazi', contactId: 55, main: false }));
+    });
+
+    it('CA-CRM-13 : le titre et le rôle viennent du référentiel de type, jamais d’un morceau du code', () => {
+      const of = (caseType: string | undefined) => {
+        component.dossier = { ...mockDossier, id: 42, caseType, assignedToName: undefined, leadSource: undefined, source: undefined };
+        return [component.titleKind, component.headMeta.split(' · ')[0], component.type.tone];
+      };
+      expect(of('CRM_MANDATE_RENT')).toEqual(['Mandat de location', 'Bailleur', 'copper']);
+      expect(of('CRM_LEAD_RENT')).toEqual(['Location', 'Locataire', 'marine']);
+      expect(of('CRM_MANDATE_SALE')).toEqual(['Mandat de vente', 'Vendeur', 'copper']);
+      expect(of('CRM_LEAD_BUY')).toEqual(['Achat', 'Acquéreur', 'marine']);
+      expect(of('CRM_LEAD')).toEqual(['Prospect', 'Client', 'neutral']);
+      // Type absent : le nom seul, et aucun rôle affirmé.
+      expect(of(undefined)).toEqual(['', 'Dossier #42', 'neutral']);
     });
 
     it('projet et biens seulement pour un client qui cherche', () => {

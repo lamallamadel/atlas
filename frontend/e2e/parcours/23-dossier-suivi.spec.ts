@@ -59,3 +59,38 @@ test('agent : projet, bien, visite et note sans quitter le dossier', async ({ pa
   expect(rendezVous.content).toHaveLength(1);
   expect((await api.get(`/api/v1/dossiers/${lead.id}`)).notes).toBe('Préfère un étage élevé.');
 });
+
+/**
+ * Le type se lit partout où un dossier est cité (SF-03 EX-CRM-047, CA-CRM-13) : un mandat de
+ * location ne s'appelle plus « Location » comme le dossier d'un locataire.
+ */
+test('agent : le titre et le rôle disent le type du dossier, sur la fiche comme dans la liste', async ({ page, apiPour }) => {
+  const agent = await connecter(page, 'demo-detroit-agent1');
+  const api = apiPour(agent.sub);
+  const mandat = await api.nouveauLead('Parcours Bailleur', { caseType: 'CRM_MANDATE_RENT' });
+  const location = await api.nouveauLead('Parcours Locataire', { caseType: 'CRM_LEAD_RENT' });
+
+  await page.goto(`/pro/dossiers/${mandat.id}`);
+  await expect(page.getByRole('heading', { level: 1, name: `Mandat de location ${mandat.leadName}` })).toBeVisible();
+  await expect(page.getByText(`Bailleur · Dossier #${mandat.id}`)).toBeVisible();
+
+  await page.goto(`/pro/dossiers/${location.id}`);
+  await expect(page.getByRole('heading', { level: 1, name: `Location ${location.leadName}` })).toBeVisible();
+  await expect(page.getByText(`Locataire · Dossier #${location.id}`)).toBeVisible();
+  await sansViolationAxe(page, 'main');
+
+  // La liste écrit le même mot, à côté du repère.
+  await page.goto('/pro/dossiers');
+  const liste = page.getByRole('list', { name: 'Liste des dossiers' });
+  const chercher = page.getByRole('searchbox', { name: 'Nom ou téléphone' });
+  await chercher.fill(location.leadName);
+  await expect(liste.getByRole('button', { name: new RegExp(location.leadName) })).toContainText(`Location · `);
+  await chercher.fill(mandat.leadName);
+  const ligne = liste.getByRole('button', { name: new RegExp(mandat.leadName) });
+  await expect(ligne).toContainText('Mandat de location · ');
+  await ligne.click();
+  await expect(page.getByRole('region', { name: 'Aperçu du dossier' })).toContainText(`Mandat de location · Bailleur · n° ${mandat.id}`);
+  await sansViolationAxe(page, 'main');
+
+  expect((await api.get(`/api/v1/dossiers/${mandat.id}`)).caseType).toBe('CRM_MANDATE_RENT');
+});

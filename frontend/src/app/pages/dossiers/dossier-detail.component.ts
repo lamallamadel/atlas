@@ -37,6 +37,7 @@ import { LastCallComponent } from '../../components/calls/last-call.component';
 import { CallLog } from '../../services/calls-api.service';
 import { DossierSearchCriteria } from '../../services/dossier-matching-api.service';
 import { dayLabel, statusLabel as statusName, time, failureText } from '../../utils/activity-view';
+import { DossierType, dossierType } from '../../utils/dossier-types';
 import { initials } from '../../utils/people-view';
 import { agendaMessage } from '../../utils/agenda';
 import { AppointmentFormDialogComponent, AppointmentFormData } from '../../components/appointment-form-dialog.component';
@@ -62,7 +63,8 @@ import {
   DsColumn,
   DsCellDirective,
   DsBadgeStatus,
-  DsFilterChipComponent
+  DsFilterChipComponent,
+  DsTypeMarkComponent
 } from '../../design-system';
 import { QuickActionsComponent } from '../../components/quick-actions.component';
 import { ActivityTimelineComponent, ReceivedMessage } from '../../components/activity-timeline.component';
@@ -102,7 +104,7 @@ export interface DiffChange {
     standalone: true,
     templateUrl: './dossier-detail.component.html',
     styleUrls: ['./dossier-detail.component.css'],
-    imports: [DossierAiComponent, WriteActionDirective, DossierBillingComponent, DossierEmailsComponent,
+    imports: [DossierAiComponent, DsTypeMarkComponent, WriteActionDirective, DossierBillingComponent, DossierEmailsComponent,
         DossierAssigneeCardComponent,
         DossierStatusCardComponent,
         DemoAgencyCardComponent,
@@ -232,8 +234,12 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
 
   /** Un client qui achète ou loue : projet et biens à proposer. Pas un mandat, ni une demande de démo. */
   get seeksProperty(): boolean {
-    const type = this.dossier?.caseType ?? '';
-    return !type.includes('MANDATE') && !type.includes('B2B');
+    return this.type.seeksProperty;
+  }
+
+  /** Libellé, rôle et repère du type du dossier (référentiel unique, SF-03 EX-CRM-047). */
+  get type(): DossierType {
+    return dossierType(this.dossier?.caseType);
   }
 
   get upcomingAppointments(): AppointmentResponse[] {
@@ -267,14 +273,15 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
     const d = this.dossier;
     if (!d) return '';
     const origin = this.sourceLabel(d);
-    return [`Dossier #${d.id}`, d.assignedToName ? `suivi par ${d.assignedToName}` : 'à attribuer', origin ? `vient de ${origin}` : null]
+    // Le rôle affiché décrit le type : rien n'est affirmé pour un type que l'écran ne connaît pas.
+    const role = this.type.label ? this.type.role : null;
+    return [role, `Dossier #${d.id}`, d.assignedToName ? `suivi par ${d.assignedToName}` : 'à attribuer', origin ? `vient de ${origin}` : null]
       .filter(Boolean).join(' · ');
   }
 
   /** En-tête (maquette) : le type de dossier, puis le client en italique cuivre. */
   get titleKind(): string {
-    const type = this.dossier?.caseType ?? '';
-    return type.includes('MANDATE') ? (type.includes('RENT') ? 'Location' : 'Mandat') : type.includes('RENT') ? 'Location' : type.includes('BUY') ? 'Achat' : '';
+    return this.type.label;
   }
 
   get titleName(): string {
@@ -482,12 +489,12 @@ export class DossierDetailComponent implements OnInit, OnDestroy {
   
   get statusOptions(): DsSelectOption[] {
     return [
-      { value: DossierStatus.NEW, label: 'Nouveau' },
-      { value: DossierStatus.QUALIFYING, label: 'Qualification' },
-      { value: DossierStatus.QUALIFIED, label: 'Qualifié' },
-      { value: DossierStatus.APPOINTMENT, label: 'Rendez-vous' },
-      { value: DossierStatus.WON, label: 'Gagné' },
-      { value: DossierStatus.LOST, label: 'Perdu' }
+      { value: DossierStatus.NEW, label: statusName(DossierStatus.NEW) },
+      { value: DossierStatus.QUALIFYING, label: statusName(DossierStatus.QUALIFYING) },
+      { value: DossierStatus.QUALIFIED, label: statusName(DossierStatus.QUALIFIED) },
+      { value: DossierStatus.APPOINTMENT, label: statusName(DossierStatus.APPOINTMENT) },
+      { value: DossierStatus.WON, label: statusName(DossierStatus.WON) },
+      { value: DossierStatus.LOST, label: statusName(DossierStatus.LOST) }
     ];
   }
 

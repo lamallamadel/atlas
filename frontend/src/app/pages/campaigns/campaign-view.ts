@@ -1,5 +1,6 @@
 import { DsBadgeStatus, DsChoice } from '../../design-system';
 import { statusLabel } from '../../utils/activity-view';
+import { dossierTypeLabel } from '../../utils/dossier-types';
 import { Campaign, CampaignChannel, CampaignGoalMetric, CampaignRequest, CampaignSend, CampaignState } from '../../services/people-api.service';
 
 /** Canaux d'une campagne : libellés des canaux d'un dossier (`utils/lead-source.ts`), plus ce qu'une campagne ajoute. */
@@ -44,15 +45,9 @@ export const MANAGERS_ONLY = 'Seuls les managers et l’administrateur gèrent l
 export const NO_LEAD = 'Aucun lead ne vient encore de cette campagne.';
 export const NO_LEAD_HOW = 'Choisissez-la comme campagne d’origine sur la carte d’un dossier : ses chiffres se comptent ici.';
 
-const CASE_TYPES: Record<string, string> = {
-  CRM_LEAD_BUY: 'Achat',
-  CRM_LEAD_RENT: 'Location',
-  CRM_LEAD: 'Prospect',
-};
-
-/** Projet d'un lead : achat ou location. */
+/** Projet d'un lead : le libellé de son type de dossier (référentiel unique, SF-03 EX-CRM-047). */
 export function projectLabel(caseType: string | null): string {
-  return (caseType && CASE_TYPES[caseType]) || '—';
+  return dossierTypeLabel(caseType, '—');
 }
 
 export function plural(n: number, one: string, many: string): string {

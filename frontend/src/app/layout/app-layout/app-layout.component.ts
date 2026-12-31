@@ -10,6 +10,7 @@ import { AgencyThemeService } from '../../services/agency-theme.service';
 import { isAccountantOnly, isManagerOrAdmin, isPlatformOnly } from '../../services/agency-role';
 import { CoopApiService } from '../../services/coop-api.service';
 import { FeatureService } from '../../services/feature.service';
+import { StageLabelsService } from '../../services/stage-labels.service';
 import { NavItem, NavigationService } from '../navigation';
 import { ThemeService } from '../../services/theme.service';
 import { DossierApiService } from '../../services/dossier-api.service';
@@ -98,6 +99,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
   readonly dossiersPending = signal(0);
   private relancesLoadedAt = 0;
   readonly features = inject(FeatureService);
+  private readonly stageLabels = inject(StageLabelsService);
   private readonly featuresReady$ = toObservable(this.features.ready);
   private coopApi = inject(CoopApiService);
   public themeService = inject(ThemeService);
@@ -218,6 +220,8 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     this.features.load();
     // Le comptable n'a que ses couleurs et les modules : dossiers, relances et coop lui sont fermés.
     if (this.accountantOnly) return;
+    // Libellés des étapes tels que l'agence les a écrits : un seul jeu pour tous les écrans.
+    this.stageLabels.load();
     this.subscriptions.add(
       this.dossierApiService.countByCaseType('CRM_LEAD_B2B_DEMO').subscribe({
         next: count => this.hasB2bDemos.set(count > 0),
