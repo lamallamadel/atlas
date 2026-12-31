@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SF-33 Agents IA, maquette</title>
+<meta name="description" content="Maquette cliquable des agents IA d'Atlas Immobilier (SF-33) : écran Agents IA, réglages et essai, plan de suivi, estimation, alertes de diffusion, assistant du portail, console plateforme et notifications. Une barre en haut choisit l'écran, l'état et le rôle. Clair et sombre, français et arabe.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..700;1,400..700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600&family=Noto+Naskh+Arabic:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="agents-ia.css">
+</head>
+<body>
+<!-- Spécification : docs/atlas-immobilier/02_fonctionnel/specs/SF-33_agents_ia.md
+     Plan : docs/atlas-immobilier/05_roadmap/06_plan_sf33_agents_ia.md
+     Une vue s'écrit #écran/état/rôle, par exemple agents-ia.html#dossier/propose/agent.
+     Mesures reprises des composants Angular ds-* ; rien n'est envoyé ni enregistré. -->
+<div id="bar"></div>
+<div id="app"></div>
+<dialog id="dlg" aria-labelledby="dlg-title"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="agents-ia/data.js"></script>
+<script src="agents-ia/core.js"></script>
+<script src="agents-ia/agents.js"></script>
+<script src="agents-ia/suivi.js"></script>
+<script src="agents-ia/annonces.js"></script>
+<script src="agents-ia/portail.js"></script>
+<script src="agents-ia/plateforme.js"></script>
+<script src="agents-ia/main.js"></script>
+</body>
+</html>
