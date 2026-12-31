@@ -39,6 +39,8 @@ function karmaSpy(name: string): KarmaSpyFn {
   return fn;
 }
 
+import { statusLabel as activityStatusLabel } from '../../utils/activity-view';
+
 describe('DossiersComponent', () => {
   let component: DossiersComponent;
   let fixture: ComponentFixture<DossiersComponent>;
@@ -301,9 +303,9 @@ describe('DossiersComponent', () => {
       { id: 2, leadName: '', status: 'NEW', updatedAt: '2024-01-02T10:00:00' },
     ];
     const el = () => fixture.nativeElement as HTMLElement;
-    const start = (wide: boolean) => {
+    const start = (wide: boolean, content: unknown[] = rows) => {
       (breakpointObserver.observe as any).mockImplementation((q: unknown) => of({ matches: wide && q === '(min-width: 1100px)', breakpoints: {} }));
-      dossierApiService.list.and.returnValue(of({ content: rows, last: true, totalPages: 1, totalElements: 2, number: 0 } as any));
+      dossierApiService.list.and.returnValue(of({ content, last: true, totalPages: 1, totalElements: 2, number: 0 } as any));
       fixture.detectChanges();
     };
 
@@ -317,6 +319,34 @@ describe('DossiersComponent', () => {
       lignes[1].click();
       fixture.detectChanges();
       expect(el().querySelector('.dos-preview')!.textContent).toContain('Nom à compléter');
+    });
+
+    it('CA-CRM-13 : chaque ligne et l’aperçu montrent le repère et le libellé du type', () => {
+      start(true, [{ ...rows[0], caseType: 'CRM_MANDATE_RENT' }, { ...rows[1], caseType: 'CRM_LEAD_RENT' }]);
+      const lignes = el().querySelectorAll<HTMLButtonElement>('.pro-row');
+      expect(lignes[0].querySelector('.ds-type-mark--copper')).not.toBeNull();
+      expect(lignes[0].textContent).toContain('Mandat de location · +212600000101 · n° 1');
+      expect(lignes[1].querySelector('.ds-type-mark--marine')).not.toBeNull();
+      expect(lignes[1].textContent).toContain('Location · n° 2');
+      expect(el().querySelector('.dos-preview')!.textContent).toContain('Mandat de location · Bailleur · n° 1');
+      lignes[1].click();
+      fixture.detectChanges();
+      expect(el().querySelector('.dos-preview')!.textContent).toContain('Location · Locataire · n° 2');
+    });
+
+    it('un dossier sans type garde un repère neutre et n’affirme aucun rôle', () => {
+      start(true);
+      const ligne = el().querySelector<HTMLButtonElement>('.pro-row')!;
+      expect(ligne.querySelector('.ds-type-mark--neutral')).not.toBeNull();
+      expect(ligne.textContent).toContain('+212600000101 · n° 1');
+      expect(el().querySelector('.dos-preview__who p')!.textContent!.trim()).toBe('n° 1');
+    });
+
+    it('CA-CRM-14 : la liste et son filtre écrivent l’étape comme le journal d’activité', () => {
+      start(true);
+      expect(el().querySelector('.pro-row ds-badge')!.textContent!.trim()).toBe('Rendez-vous');
+      expect(component.statusFilters.find(f => f.value === 'APPOINTMENT')!.label).toBe('Rendez-vous');
+      expect(component.statusLabel('APPOINTMENT')).toBe(activityStatusLabel('APPOINTMENT'));
     });
 
     it('ouvre le dossier quand la place manque pour l’aperçu', () => {

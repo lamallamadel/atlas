@@ -16,6 +16,7 @@ src/app/design-system/
 │   ├── ds-badge/           # Statuts CRM (new, qual, rdv, won, lost, draft, active, archived)
 │   ├── ds-card/            # Surfaces élevées (flat, xs, sm, md)
 │   ├── ds-avatar/          # Initiales ou photo (xs→xl)
+│   ├── ds-type-mark/       # Repère de type : icône sur tuile teintée (marine, copper, neutral ; xs, md, lg), toujours à côté d'un libellé
 │   ├── ds-filter-chip/     # Chips de filtre actif/inactif
 │   ├── ds-skeleton/        # Loading states (text, heading, rect, circle, card)
 │   ├── ds-empty-state/     # État vide avec CTA optionnel

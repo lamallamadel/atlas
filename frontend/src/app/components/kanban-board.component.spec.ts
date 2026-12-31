@@ -112,6 +112,29 @@ describe('KanbanBoardComponent', () => {
     sub.unsubscribe();
   });
 
+  it('CA-CRM-13 : une carte porte le repère et le libellé de son type', () => {
+    fixture.componentRef.setInput('dossiers', [
+      { id: 1, status: DossierStatus.NEW, orgId: 'test', leadName: 'Hind', leadPhone: '+212600000101', caseType: 'CRM_MANDATE_RENT' } as any,
+      { id: 2, status: DossierStatus.NEW, orgId: 'test', leadName: 'Omar', caseType: 'CRM_LEAD_RENT' } as any,
+      { id: 3, status: DossierStatus.NEW, orgId: 'test', leadName: 'Sans type' } as any]);
+    component.ngOnInit();
+    const cards = component.dsKanbanColumns[0].cards;
+    expect(cards.map(c => [c.markIcon, c.markTone, c.subtitle])).toEqual([
+      ['building', 'copper', 'Mandat de location · +212600000101'],
+      ['search', 'marine', 'Location'],
+      ['folder', 'neutral', undefined],
+    ]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('.dsk-card .ds-type-mark--xs')).toHaveLength(3);
+    expect(el.querySelector('.dsk-card__subtitle')!.textContent).toContain('Mandat de location');
+  });
+
+  it('CA-CRM-14 : les colonnes portent les mêmes libellés d’étape que la liste', () => {
+    component.ngOnInit();
+    expect(component.dsKanbanColumns.map(c => c.label)).toEqual(['Nouveau', 'En qualification', 'Qualifié', 'Rendez-vous', 'Gagné', 'Perdu']);
+  });
+
   it('should apply quick filter', () => {
     fixture.componentRef.setInput('dossiers', [
       {
