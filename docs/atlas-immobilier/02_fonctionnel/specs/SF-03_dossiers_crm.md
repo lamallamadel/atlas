@@ -1,10 +1,10 @@
 # SF-03 Dossiers et CRM : une personne, une affaire, un compte, et un dossier où se fait le travail
 
 > **Type** : AS-IS + TO-BE  
-> **Statut** : Brouillon. Décrit le modèle défini par Adel (ADR 0015) et le code ; ne le redessine pas. Décisions d'Adel du 2026-12-27 au § 14 : elles fixent la cible, l'état dit où en est le code.  
+> **Statut** : Brouillon. Décrit le modèle défini par Adel (ADR 0015) et le code ; ne le redessine pas. Décisions d'Adel du 2026-12-27 au § 14 : elles fixent la cible, l'état dit où en est le code. Expérience par type (§ 4.9) : périmètre décidé le 2026-12-31, quatre propositions à confirmer au § 14.  
 > **Source de vérité** : Oui (objets du CRM et leurs liens, cycle de vie du dossier, conversion, rôles, campagnes, imports de leads et de contacts, droits d'accès, consentement rattaché à la personne, écrans CRM)  
 > **Responsable** : Adel  
-> **Dernière vérification** : 2026-12-28, sur `master` au commit `09620a1` et la branche de l'import guidé (lecture du code, tests E2E H2)  
+> **Dernière vérification** : 2026-12-28, sur `master` au commit `09620a1` et la branche de l'import guidé (lecture du code, tests E2E H2) ; § 4.9 et § 6.2 relus le 2026-12-31 sur `master` au commit `ebb33b1` (lecture du code)  
 > **Dépendances** :  
 - `docs/adr/0015-modele-client-compte-opportunite.md` (modèle de données, décisions d'Adel du 2026-12-26 et du 2026-12-27)
 - `docs/adr/0004-modele-unique-statut-dossier.md` (statut du dossier : `case_type` et `status_code`), `docs/adr/0005-proprietaire-organisation-personnelle-et-mandat.md` (objets partagés entre organisations), `docs/adr/0007-flyway-en-production.md` (migrations à la main)
@@ -21,6 +21,8 @@ Les règles d'Adel du 2026-12-26 sont la base. Quatre écarts, inscrits dans l'A
 
 État avec l'import guidé (décision D7, codé le 2026-12-28), cible comprise : sur 46 exigences, **45 faites, 0 partielle, 1 manquante**. Il ne reste que l'import des contacts Google et Outlook (EX-CRM-029), spécifié dans SF-18.
 
+Expérience par type (cible, décision D9 du 2026-12-31) : la liste, le tableau et la fiche doivent montrer ce qui compte pour un acquéreur, un locataire, un vendeur ou un bailleur, sans changer la structure commune. Onze exigences s'ajoutent (EX-CRM-047 à 057, § 4.9), sans nouvelle donnée à enregistrer : **4 partielles, 7 manquantes**. Total : sur 57 exigences, 45 faites, 4 partielles, 8 manquantes.
+
 ## 2. Acteurs
 
 | Acteur | Rôle technique | Ce qu'il fait ici |
@@ -33,9 +35,9 @@ Les règles d'Adel du 2026-12-26 sont la base. Quatre écarts, inscrits dans l'A
 
 ## 3. Périmètre
 
-**Inclus :** les objets lead, contact, société, campagne, opportunité, client, compte, bien et dossier, et leurs liens ; les types et statuts de dossier, le workflow, la conversion ; les rôles d'une personne dans une affaire ; le mandat vu comme opportunité ; les campagnes ; l'import CSV de leads, l'import de contacts seuls et l'import guidé qui doit les remplacer ; l'isolation entre agences, « mes dossiers », les contacts confidentiels ; le consentement rattaché à la personne ; les écrans Dossiers, Contacts, Clients et comptes, Campagnes, Relances.
+**Inclus :** les objets lead, contact, société, campagne, opportunité, client, compte, bien et dossier, et leurs liens ; les types et statuts de dossier, le workflow, la conversion ; les rôles d'une personne dans une affaire ; le mandat vu comme opportunité ; les campagnes ; l'import CSV de leads, l'import de contacts seuls et l'import guidé qui doit les remplacer ; l'isolation entre agences, « mes dossiers », les contacts confidentiels ; le consentement rattaché à la personne ; les écrans Dossiers, Contacts, Clients et comptes, Campagnes, Relances ; ce que la liste, le tableau et la fiche d'un dossier montrent selon son type (§ 4.9).
 
-**Exclu :** le pipeline des démos B2B en détail (SF-04) ; la bourse aux mandats et la signature (SF-06, SF-07) ; les honoraires et la comptabilité (SF-25) ; l'import Google Contacts et Outlook (SF-18) ; les doublons, la simulation d'import, la fusion et la corbeille (SF-31) ; la gestion locative au-delà du contrat de gestion (V1.5, hors ADR 0015) ; les fonctions IA du dossier (SF-10).
+**Exclu :** le pipeline des démos B2B en détail (SF-04) ; la bourse aux mandats et la signature (SF-06, SF-07) ; les honoraires et la comptabilité (SF-25) ; l'import Google Contacts et Outlook (SF-18) ; les doublons, la simulation d'import, la fusion et la corbeille (SF-31) ; la gestion locative au-delà du contrat de gestion (V1.5, hors ADR 0015) ; les fonctions IA du dossier (SF-10) ; les pièces attendues par type, le financement de l'acquéreur, la solvabilité du locataire, l'estimation du bien et un workflow propre au mandat de location (après le lancement, § 4.9).
 
 ## 4. Exigences et parcours
 
@@ -134,6 +136,54 @@ Adel juge l'import actuel trop pauvre pour le nombre d'objets (contacts, leads, 
 |---|---|---|---|
 | EX-CRM-038 | Les écrans du § 9 doivent permettre à l'agent de suivre ses dossiers (liste et colonnes par étape), de travailler un dossier, de voir ses leads, opportunités, contacts, clients et sociétés, et ses campagnes. | Fait | `frontend/src/app/app.routes.ts`, `pages/dossiers/`, `pages/contacts/`, `pages/clients/`, `pages/campaigns/`, parcours `01`, `23`, `37`, `39` |
 
+### 4.9 Expérience par type (cible, décision D9 du 2026-12-31)
+
+Tous les dossiers gardent la même structure : en-tête, ligne des étapes, onglets. Ce qui change selon le type, c'est ce que l'écran met en avant. Le type se lit par un repère (une tuile avec une icône, marine pour qui cherche un bien, cuivre pour qui en confie un) toujours accompagné de son libellé. Aucune couleur n'est ajoutée au design system : les couleurs restent réservées aux états.
+
+| Type | Libellé | Rôle affiché | Famille | Chiffre clé | Cartes propres au type (onglet Suivi) | Colonne de droite | Nom de l'onglet documents |
+|---|---|---|---|---|---|---|---|
+| `CRM_LEAD_BUY` | Achat | Acquéreur | Cherche un bien | Budget maximum | Son projet | Biens de l'agence qui correspondent à son projet | Compromis et documents |
+| `CRM_LEAD_RENT` | Location | Locataire | Cherche un bien | Loyer maximum, par mois | Son projet | Biens à louer qui correspondent à son projet | Bail et documents |
+| `CRM_MANDATE_SALE` | Mandat de vente | Vendeur | Confie un bien | Prix affiché | Bien confié, Mandat, Diffusion | Acquéreurs de l'agence pour ce bien | Mandat et documents |
+| `CRM_MANDATE_RENT` | Mandat de location | Bailleur | Confie un bien | Loyer demandé, par mois | Bien confié, Mandat, Diffusion | Locataires de l'agence pour ce bien | Mandat et documents |
+| `CRM_LEAD` | Prospect | Client | Neutre | Aucun | Projet à préciser | Rien tant que le projet n'est pas précisé | Compromis et documents |
+| `CRM_LEAD_B2B_DEMO` | Démo B2B | Agence | Neutre | Aucun | Sa demande | Aucune | Documents |
+
+Les demandes de démo gardent leur écran (`/pro/b2b-demo`, SF-04) et n'entrent pas dans le filtre par type de la liste. Le rôle affiché décrit le type du dossier ; les rôles des personnes d'une affaire (EX-CRM-007) ne changent pas.
+
+Les exigences sont livrées en cinq lots, dans cet ordre. Chaque lot se livre seul.
+
+| Lot | Contenu | Exigences | Serveur | Migration |
+|---|---|---|---|---|
+| 1 | Référentiel de type et repère visuel ; un seul jeu de libellés d'étapes | EX-CRM-047, 048 | Aucun changement | Aucune |
+| 2 | Liste : filtre par type, compteurs, étapes du type | EX-CRM-049, 050 | Paramètre `statusCode`, compteurs par type, étapes ordonnées du type | Aucune, sauf un index si la mesure le demande |
+| 3 | Liste et aperçu : colonnes selon le type | EX-CRM-051 | Résumé par lot de dossiers | Aucune |
+| 4 | Tableau par type | EX-CRM-052 | Aucun changement au-delà du lot 2 | Aucune |
+| 5 | Fiche : en-tête, onglet documents, cartes du mandat, prochaine action, projet à préciser | EX-CRM-053 à 057 | Changement de type d'un prospect | Aucune |
+
+| ID | Exigence | État | Preuve |
+|---|---|---|---|
+| EX-CRM-047 | Chaque type de dossier doit avoir, à un seul endroit de l'écran, son libellé, le rôle affiché, sa famille (cherche un bien, confie un bien, neutre), son repère et le nom de son onglet documents (tableau ci-dessus). Le repère et le libellé doivent s'afficher partout où un dossier est cité : lignes de la liste, cartes du tableau, aperçu, titre de la fiche. | Partiel. Le titre de la fiche écrit « Achat », « Location » ou « Mandat » en cherchant un morceau du code du type : rien pour un prospect, « Location » pour un mandat de location comme pour un locataire. La liste et le tableau ne montrent pas le type. Trois écrans ont chacun leur liste de libellés. | `dossier-detail.component.ts` (`titleKind`, `seeksProperty`), `workflow-rules.component.ts`, `campaign-view.ts`, `listing-import-dialog.component.ts` |
+| EX-CRM-048 | Le libellé d'une étape doit être celui du référentiel de l'agence (`CASE_STATUS`), lu sur le serveur. La carte de statut, le journal d'activité, les filtres et le tableau doivent écrire le même mot pour la même étape. | Partiel. La carte de statut lit le référentiel. Le journal d'activité et la fenêtre de création lisent une liste écrite dans l'écran, qui dit « En vente » et « Visite faite » là où le référentiel dit « En commercialisation » et « Visite effectuée ». La liste a la sienne aussi : « RDV » là où le journal dit « Rendez-vous ». | `DossierService.transitions` (`DossierStatusCodeValidationService.label`), `utils/activity-view.ts`, `dossiers.component.ts` (`STATUS_LABELS`) |
+| EX-CRM-049 | La liste doit se filtrer par type (Achat, Location, Mandat de vente, Mandat de location, Prospect) et afficher le nombre de dossiers de chaque type, calculé par le serveur en une seule requête, sur les dossiers que l'utilisateur a le droit de voir. | Manquant. `GET /api/v1/dossiers` accepte déjà `caseType`, mais l'écran ne le propose pas et aucun compteur par type n'existe. | `DossierController`, `dossier-api.service.ts` (`countByCaseType` : une requête par type) |
+| EX-CRM-050 | Quand un type est choisi, le filtre d'étape doit proposer les étapes de ce type, dans l'ordre du workflow publié par l'agence, sinon du modèle système (EX-CRM-014), et filtrer sur l'étape exacte. Sans type choisi, il garde les six états communs. | Manquant. La liste filtre sur `status`, les six états communs : pour un mandat, les six étapes de « Visite planifiée » à « Compromis signé » y sont confondues. | `DossierStatusCodes.toStatus`, `DossierWorkflowCatalog` |
+| EX-CRM-051 | Chaque ligne de la liste et l'aperçu doivent montrer ce qui compte pour le type : la recherche (acquéreur, locataire) ou le bien confié (mandat), le chiffre clé et la prochaine échéance. Ces données doivent être lues par lot pour la page affichée, sans alourdir la réponse de la liste. | Manquant. La réponse de la liste ne porte ni les critères, ni le prix du mandat, ni la prochaine échéance. | `DossierResponse`, `/api/v1/dossiers/{id}/search-criteria`, `MandateView` |
+| EX-CRM-052 | Quand un type est choisi, les colonnes du tableau doivent être les étapes du workflow de ce type. Déposer une carte doit suivre les mêmes règles que la fiche : passages permis, formulaire de vente, raison de perte, accord d'un manager (EX-CRM-017 à 019). Sans type choisi, le tableau garde les colonnes communes. | Partiel. Le tableau a les colonnes communes, chargées une à une ; une carte posée dans Gagné ou Perdu ouvre le dossier pour conclure. Aucune colonne par étape du type. | `pages/dossiers/dossiers.component.ts`, parcours `46-kanban-colonne-pleine` |
+| EX-CRM-053 | L'en-tête de la fiche doit montrer le repère du type, le rôle affiché, le chiffre clé et un accès direct Appeler, WhatsApp et E-mail. | Partiel. Les actions rapides existent sur la fiche (`app-quick-actions`), ailleurs que dans l'en-tête. Ni repère, ni rôle, ni chiffre clé. | `dossier-detail.component.html` |
+| EX-CRM-054 | L'onglet documents doit porter le nom du type (tableau ci-dessus). Son identifiant technique ne doit pas changer : les liens existants continuent de l'ouvrir. | Manquant. L'onglet s'appelle « Compromis et documents » pour tous les types. | `dossier-detail.component.ts` (`dossierTabs`) |
+| EX-CRM-055 | La fiche d'un mandat doit montrer le bien confié, le mandat (type, durée, échéance, honoraires, titre foncier), sa diffusion (annonces, visites, offres) et les clients de l'agence pour ce bien, lus sur le mandat lié, son suivi et l'appariement par annonce. Un mandat sans annonce doit le dire au lieu de laisser la carte vide. | Manquant. La colonne de droite n'existe que pour un dossier qui cherche un bien. Les données existent déjà côté serveur. | `MandateView`, `MandateFollowUp`, `AnnonceBuyerMatchController` (`/api/v1/annonces/{annonceId}/buyer-matches`) |
+| EX-CRM-056 | La fiche doit avoir une seule carte « Prochaine action » : la prochaine échéance planifiée (rendez-vous ou tâche) d'abord, les suggestions ensuite, avec « C'est fait » et « Pas pertinent ». Elle remplace les cartes « Prochain rendez-vous » et « À faire maintenant » (proposition P3). | Manquant. Les deux cartes existent, séparées. | `app-dossier-next-actions`, `dossier-detail.component.html` |
+| EX-CRM-057 | Un dossier Prospect doit pouvoir être précisé en Achat ou en Location depuis la fiche, sans changer d'étape (les trois types partagent le même workflow), avec une ligne dans l'historique. Tout autre changement de type doit être refusé : pour un bien confié, l'agent crée un dossier de mandat (proposition P4). | Manquant. Aucun service ne change le type d'un dossier existant. Un prospect déjà qualifié a reçu une opportunité d'achat par défaut : le préciser en Location doit aussi corriger son opportunité, donc le compte ouvert à la conclusion (EX-CRM-022). | `DossierService`, `DealConversionService.kind` |
+
+Après le lancement, hors du périmètre décidé (D9). Ces sujets demandent de nouvelles données ou changent une règle ; ils ne sont pas numérotés tant qu'ils ne sont pas décidés.
+
+| Sujet | Ce qui manque aujourd'hui | Ce qu'il faut trancher avant |
+|---|---|---|
+| Pièces attendues par type | Les documents ont cinq catégories libres ; aucune liste de pièces attendues | Liste par type, modifiable ou non par l'agence |
+| Financement de l'acquéreur, solvabilité du locataire | Aucune donnée de ce genre dans le serveur | Qui les voit (question P5) ; avis du juriste : ce sont des données personnelles financières, à exclure par défaut des exports, de l'API publique, des webhooks, de MCP, de l'assistant et de l'espace client |
+| Prix et conditions du mandat (estimation, net vendeur) | Le calcul du net vendeur existe pour la bourse aux mandats | Une seule estimation de référence |
+| Workflow propre au mandat de location | Le mandat de location suit les étapes du mandat de vente, jusqu'à « Compromis signé » | Question P6 ; reprise des mandats de location en cours |
+
 ### UC-CRM1 — Une demande arrive et devient une affaire
 
 - **Déclencheur :** une demande du portail, de l'API publique, d'un import, ou saisie par l'agent.
@@ -155,6 +205,13 @@ Adel juge l'import actuel trop pauvre pour le nombre d'objets (contacts, leads, 
 - **Scénario nominal :** 1. Il choisit ce qu'il importe : contacts seuls, contacts avec leur société, et s'il faut créer un dossier par ligne. 2. Il dépose le fichier (le modèle est proposé, tout fichier est accepté) ; Atlas reconnaît les colonnes, il les corrige. 3. L'aperçu montre les erreurs à corriger sur place et les doublons (même téléphone ou même e-mail) ; pour chaque doublon, il décide. 4. Il laisse le consentement « à recueillir » ou le déclare pour tout le fichier, avec son origine. 5. Il importe ; les lignes restées en erreur reviennent dans un fichier d'erreurs. 6. Pendant 14 jours, il peut annuler tout l'import en un clic.
 - **Exigences :** EX-CRM-027 à 029, 039 à 046.
 
+### UC-CRM4 — L'agent retrouve ses dossiers par type
+
+- **Déclencheur :** l'agent ouvre Dossiers et choisit un type.
+- **Scénario nominal :** 1. La liste montre le nombre de dossiers de chaque type. 2. Il choisit « Mandat de vente » : le filtre d'étape et les colonnes du tableau deviennent ceux du mandat, dans l'ordre du workflow de son agence. 3. Chaque ligne montre le bien confié, le prix affiché et la prochaine échéance. 4. Il ouvre un dossier : l'en-tête dit « Mandat de vente », « Vendeur » et le prix affiché ; la fiche montre le bien, le mandat, sa diffusion et les acquéreurs de l'agence pour ce bien.
+- **Variantes et erreurs :** sans type choisi, la liste et le tableau gardent les six états communs. Dossier Prospect : la carte « Projet à préciser » propose Achat ou Location ; tout autre type est refusé. Mandat sans annonce : la carte des clients pour ce bien le dit.
+- **Exigences :** EX-CRM-047 à 057.
+
 ## 5. Règles métier
 
 | ID | Règle | Où elle est appliquée |
@@ -169,6 +226,9 @@ Adel juge l'import actuel trop pauvre pour le nombre d'objets (contacts, leads, 
 | R-CRM-08 | Le bien n'appartient à aucune agence ; une agence ne le lit que par son mandat ou parce qu'elle l'a saisi. | `EntrustedPropertyService`, ADR 0005 |
 | R-CRM-09 | « Supprimer » un dossier l'archive ; c'est refusé s'il porte une demande d'honoraires, un mandat, un parrainage, une réservation de lot (`DOSSIER_HAS_PROOFS`) ou un rendez-vous à venir (`DOSSIER_HAS_APPOINTMENTS`). | `security/DossierArchive`, V237 |
 | R-CRM-10 | Les chiffres d'une campagne se comptent sur les dossiers visibles, jamais stockés ; l'envoi de messages exige un consentement MARKETING confirmé, un modèle approuvé, une fois par jour, 500 contacts au plus ; chaque envoi laisse une ligne d'historique (`campaign_send`, V268). L'état d'une campagne (en cours, à venir, terminée) se lit de ses dates. Le budget, l'objectif chiffré et le coût par lead ne sont envoyés qu'aux managers et à l'administrateur. Le nombre de campagnes en cours ou à venir est borné par le niveau (SF-08). | `CampaignService`, `CampaignMessageService` |
+| R-CRM-11 | Cible. Les étapes qu'un écran propose (filtre, colonnes du tableau) viennent toujours du serveur : workflow publié par l'agence, sinon modèle système. Aucune liste d'étapes n'est figée dans l'écran. | À faire (EX-CRM-050, 052) |
+| R-CRM-12 | Cible, proposition P4. Le type d'un dossier ne change que de Prospect vers Achat ou Location. Un mandat est toujours un nouveau dossier : il change de workflow et de nature d'opportunité (ADR 0015). | À faire (EX-CRM-057) |
+| R-CRM-13 | Cible. L'expérience par type ajoute et ne retire rien : la carte de l'affaire, les accords (loi 09-08), les chances de conclure, l'alerte de doublon, l'agent et le dernier appel restent sur la fiche de tous les types. | À faire (EX-CRM-053 à 056) |
 
 ## 6. Modèle de données
 
@@ -207,13 +267,15 @@ erDiagram
 
 | Type | Libellé | États (ordre du workflow système) |
 |---|---|---|
-| `CRM_LEAD` | Générique | Nouveau, En qualification, Qualifié, Visite planifiée, Gagné, Perdu |
+| `CRM_LEAD` | Prospect | Nouveau, En qualification, Qualifié, Visite planifiée, Gagné, Perdu |
 | `CRM_LEAD_BUY` | Achat | Comme `CRM_LEAD` |
 | `CRM_LEAD_RENT` | Location | Comme `CRM_LEAD` |
-| `CRM_MANDATE_SALE`, `CRM_MANDATE_RENT` | Mandat de vente, de location | Mandat à signer, Mandat signé, En vente, Visite planifiée, Visite faite, Offre reçue, Négociation, Compromis signé, Gagné, Perdu |
+| `CRM_MANDATE_SALE`, `CRM_MANDATE_RENT` | Mandat de vente, de location | Mandat à signer, Mandat signé, En commercialisation, Visite planifiée, Visite effectuée, Offre reçue, Négociation, Compromis signé, Gagné, Perdu |
 | `CRM_LEAD_B2B_DEMO` | Démo B2B | Nouvelle demande, Qualifiée, Démo planifiée, Démo réalisée, Gagnée, Perdue (retours en arrière réservés aux managers) |
 
 Une agence peut publier son propre workflow pour un type (`workflow_definition`) ; il remplace alors le modèle système.
+
+Les libellés ci-dessus sont ceux du référentiel que le serveur crée pour chaque agence (`ReferentialSeedingService`), relus le 2026-12-31. Ce tableau disait « Générique », « En vente » et « Visite faite » : le premier mot n'est écrit dans aucun écran, les deux autres ne viennent que d'une liste écrite dans l'écran (`utils/activity-view.ts`) et de la page d'aide (EX-CRM-048, propositions P1 et P2). Le référentiel nomme encore les types « Prospect Achat » et « Prospect Location » ; les écrans écrivent « Achat » et « Location ».
 
 ### 6.3 Cycle de vie du compte
 
@@ -269,12 +331,22 @@ Le client n'a pas d'état enregistré : il est actif s'il a au moins un compte n
 | `GET` | `/api/v1/leads/import/history[/{id}]` | ADMIN, PRO | Historique des imports |
 | `GET`, `POST` | `/api/v1/imports`, `/api/v1/imports/{id}/cancel` | ADMIN, MANAGER | Imports des 14 derniers jours ; 409 après 14 jours ou déjà annulé, 404 hors agence |
 
+Cible de l'expérience par type (§ 4.9). Rien n'est codé ; les noms des routes sont à confirmer au début de chaque lot.
+
+| Lot | Besoin | Proposition | Rôle |
+|---|---|---|---|
+| 2 | Filtrer sur l'étape exacte | Paramètre `statusCode` sur `GET /api/v1/dossiers`, à côté de `status` qui reste | ADMIN, PRO |
+| 2 | Nombre de dossiers par type, et par étape du type choisi | `GET /api/v1/dossiers/facets`, avec les mêmes filtres et les mêmes droits que la liste | ADMIN, PRO |
+| 2 | Étapes ordonnées d'un type, avec leur libellé | Réponse enrichie de `allowed-status-codes?caseType=`, qui ne rend aujourd'hui que des codes | ADMIN, PRO |
+| 3 | Recherche ou bien confié, chiffre clé, prochaine échéance pour une page de dossiers | `GET /api/v1/dossiers/summaries?ids=` ; `DossierResponse` ne change pas | ADMIN, PRO |
+| 5 | Préciser un prospect en Achat ou Location | Opération dédiée sur le dossier ; 400 pour tout autre type | ADMIN, PRO |
+
 ## 9. Écrans
 
 | Route Angular | Écran | Ce qu'on y fait |
 |---|---|---|
-| `/pro/dossiers` | Dossiers | Liste et colonnes par étape, chaque colonne chargée à part ; une carte posée dans Gagné ou Perdu ouvre le dossier pour conclure ; bouton « Archivés » (admin) |
-| `/pro/dossiers/:id` | Fiche dossier | En-tête (nom, appel, ligne des étapes, boutons de passage) et cinq onglets : Suivi, Rendez-vous, Compromis, Client, Activité ; carte de l'affaire (personne, campagne, comptes) |
+| `/pro/dossiers` | Dossiers | Liste et colonnes par étape, chaque colonne chargée à part ; une carte posée dans Gagné ou Perdu ouvre le dossier pour conclure ; bouton « Archivés » (admin). Cible (§ 4.9) : filtre par type avec compteurs, étapes et colonnes du type choisi, lignes et aperçu selon le type |
+| `/pro/dossiers/:id` | Fiche dossier | En-tête (nom, appel, ligne des étapes, boutons de passage) et cinq onglets : Suivi, Rendez-vous, Compromis, Client, Activité ; carte de l'affaire (personne, campagne, comptes). Cible (§ 4.9) : repère du type, rôle et chiffre clé dans l'en-tête, onglet documents au nom du type, cartes du mandat, une seule carte « Prochaine action » |
 | `/pro/contacts` | Contacts | Onglets Leads, Opportunités, Contacts, Clients, Sociétés ; bouton « Importer » |
 | `/pro/contacts/:id` | Fiche contact | Coordonnées, société, dossiers, clients et comptes, rôles passés, consentements |
 | `/pro/societes/:id` | Fiche société | Raison sociale, ICE, RC, contacts |
@@ -315,6 +387,15 @@ Données personnelles : nom, téléphone, e-mail, adresse du contact ; ICE et RC
 | CA-CRM-10 | EX-CRM-041 | Étant donné un fichier dont une ligne a le téléphone d'un contact existant, quand l'aperçu s'affiche, alors la ligne est marquée comme doublon et l'agent choisit quoi en faire. | `GuidedImportBackendE2ETest.ca041_*`, `listing-import-dialog.component.spec.ts` |
 | CA-CRM-11 | EX-CRM-045 | Étant donné un import fait il y a moins de 14 jours, quand le responsable l'annule, alors ce qu'il a créé est archivé (en attendant la corbeille) ; après 14 jours, l'annulation est refusée. | `GuidedImportBackendE2ETest.ca11_*`, `recent-imports-dialog.component.spec.ts` |
 | CA-CRM-12 | EX-CRM-046 | Étant donné un agent sans rôle de manager, quand il ouvre l'import, alors il est refusé (403). | `GuidedImportBackendE2ETest.ca12_*` |
+| CA-CRM-13 | EX-CRM-047 | Étant donné un mandat de location, quand l'agent ouvre sa fiche, alors le titre dit « Mandat de location » et le rôle « Bailleur » ; un dossier de location dit « Location » et « Locataire ». | À écrire (Vitest, parcours `23-dossier-suivi`) |
+| CA-CRM-14 | EX-CRM-048 | Étant donné un dossier de mandat à l'étape `CRM_LISTED`, alors la carte de statut, le journal d'activité et le filtre écrivent le même libellé, celui du référentiel de l'agence. | À écrire (Vitest) |
+| CA-CRM-15 | EX-CRM-049 | Étant donné « mes dossiers » activé, quand un agent ouvre la liste, alors les compteurs par type ne comptent que ses dossiers, et leur somme est le total de la liste. | À écrire (E2E serveur) |
+| CA-CRM-16 | EX-CRM-050 | Étant donné deux mandats, l'un à « Offre reçue », l'autre à « Négociation », quand l'agent filtre sur « Offre reçue », alors seul le premier s'affiche. Étant donné une agence qui a publié son workflow pour le type, alors le filtre propose ses étapes, dans son ordre. | À écrire (E2E serveur, parcours) |
+| CA-CRM-17 | EX-CRM-051 | Étant donné une page de dix dossiers, quand elle s'affiche, alors le résumé est lu en une requête, et un agent ne reçoit rien pour un dossier qu'il n'a pas le droit de voir. | À écrire (E2E serveur) |
+| CA-CRM-18 | EX-CRM-052 | Étant donné le tableau des mandats de vente, quand l'agent dépose une carte sur une étape que le workflow ne permet pas, alors le passage est refusé et la carte revient ; sur un passage soumis à accord, la demande attend un manager. | À écrire (parcours) |
+| CA-CRM-19 | EX-CRM-054 | Étant donné un lien vers l'onglet documents d'un dossier de location, alors il ouvre l'onglet « Bail et documents ». | À écrire (Vitest) |
+| CA-CRM-20 | EX-CRM-055 | Étant donné un mandat sans annonce, alors la carte des clients pour ce bien dit qu'il faut d'abord publier l'annonce. | À écrire (Vitest, parcours `06-proprietaire-mandat`) |
+| CA-CRM-21 | EX-CRM-057 | Étant donné un dossier Prospect qualifié, quand l'agent le précise en Achat, alors il garde son étape et son numéro et l'historique porte le changement. Quand il le précise en Location, alors son opportunité, créée comme un achat par défaut, devient une location. Étant donné une demande vers un mandat, alors elle est refusée. | À écrire (E2E serveur) |
 
 ## 13. Indicateurs
 
@@ -325,7 +406,7 @@ Données personnelles : nom, téléphone, e-mail, adresse du contact ; ICE et RC
 
 ## 14. Décisions et questions ouvertes
 
-Adel a tranché les huit questions de la première version le 2026-12-27. Les exigences concernées décrivent désormais la cible ; leur état dit où en est le code. L'import guidé, codé le 2026-12-28, a posé trois questions (Q1 à Q3), tranchées par Adel le même jour. Aucune question ouverte.
+Adel a tranché les huit questions de la première version le 2026-12-27. Les exigences concernées décrivent désormais la cible ; leur état dit où en est le code. L'import guidé, codé le 2026-12-28, a posé trois questions (Q1 à Q3), tranchées par Adel le même jour. L'expérience par type (§ 4.9) a posé sept questions le 2026-12-31 : Adel a décidé le périmètre (D9) ; quatre propositions attendent sa confirmation (P1 à P4) et deux questions restent ouvertes pour l'après-lancement (P5, P6).
 
 | ID | Question | Décision | Date | Par |
 |---|---|---|---|---|
@@ -343,5 +424,15 @@ Adel a tranché les huit questions de la première version le 2026-12-27. Les ex
 | Q1 | Qui annule un import ? D7 dit le responsable ; SF-31 EX-QDD-006 disait l'administrateur seul. | Le responsable et l'administrateur (`MANAGER`, `ADMIN`), comme pour lancer l'import ; SF-31 est aligné | 2026-12-28 | Adel |
 | Q2 | Sans corbeille (SF-31, lot 2), que devient ce qu'un import annulé a créé ? | Archivé dès maintenant (contacts, dossiers), ce qui se défait ; une société créée que plus rien n'utilise est effacée. L'annulation passera à la corbeille avec le lot 2 de SF-31 | 2026-12-28 | Adel |
 | Q3 | Que crée le bouton « Importer » de la page Dossiers, à côté de « Importer des leads » ? | Des dossiers d'un type choisi : acquéreur, locataire, mandat de vente ou de location ; « Importer des leads » garde le type par défaut | 2026-12-28 | Adel |
+
+| ID | Question | Décision ou proposition | État | Date | Par |
+|---|---|---|---|---|---|
+| D9 | Jusqu'où aller avant le lancement pour l'expérience par type ? | Les lots 1 à 5 du § 4.9 (EX-CRM-047 à 057), sans nouvelle donnée à enregistrer. Les pièces attendues, le financement, la solvabilité, l'estimation et le workflow du mandat de location viennent après le lancement | Décidé | 2026-12-31 | Adel |
+| P1 | Libellé du type `CRM_LEAD` : « Générique » ou « Prospect » ? | « Prospect ». C'est déjà le mot du référentiel créé par le serveur, de la page Règles des dossiers et des Campagnes ; « Générique » n'était écrit que dans cette spec (§ 6.2, corrigé) | Proposé, à confirmer | — | — |
+| P2 | Libellés des étapes du mandat : « En vente » et « Visite faite », ou « En commercialisation » et « Visite effectuée » ? | Ceux du référentiel de l'agence, que la carte de statut affiche déjà : « En commercialisation » (juste aussi pour un mandat de location) et « Visite effectuée ». Le journal d'activité et la page d'aide s'alignent au lot 1 | Proposé, à confirmer | — | — |
+| P3 | Une seule carte « Prochaine action » à la place de « Prochain rendez-vous » et « À faire maintenant » ? | Oui (EX-CRM-056) | Proposé, à confirmer avant le lot 5 | — | — |
+| P4 | Changement de type limité à Prospect vers Achat ou Location ? | Oui ; un bien confié reste un nouveau dossier de mandat (EX-CRM-057, R-CRM-12) | Proposé, à confirmer avant le lot 5 | — | — |
+| P5 | Qui voit le financement d'un acquéreur et la solvabilité d'un locataire ? | Piste : l'agent du dossier et les managers, après avis du juriste | Ouvert, après le lancement | — | — |
+| P6 | Le mandat de location doit-il avoir son propre workflow (candidature, accord du bailleur, bail signé) ? | Piste : sur demande des agences pilotes, avec une reprise des mandats en cours répétée sur une copie de la production | Ouvert, après le lancement | — | — |
 
 Note de migration, relevée le 2026-12-27 : V236 et V237 ajoutent des clés étrangères sur des lignes existantes sans retirer d'abord les orphelines, et V236 supprime des lignes de `contact_opportunity` sans retour possible. Les clés de D1 auront le même risque. Une répétition sur une copie de la préproduction est conseillée avant de passer ces migrations à la main (ADR 0007).
