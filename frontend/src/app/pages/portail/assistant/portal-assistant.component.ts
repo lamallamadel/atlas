@@ -6,9 +6,9 @@ import { DsIconComponent } from '../../../design-system/icons/ds-icon.component'
 import { TranslatePipe } from '../../../i18n/t.pipe';
 import { PortalI18nService } from '../../../i18n/portal-i18n.service';
 import { Listing, PortailService } from '../../../services/portail.service';
-import { PortalAssistantService } from '../../../services/portal-assistant.service';
+import { AssistantStep, PortalAssistantService } from '../../../services/portal-assistant.service';
 import { PUBLIC_CONTACT_CONSENT_TEXT, publicLeadErrorMessage } from '../../../services/vitrine.service';
-import { FactTopic, budgetPresets, factAnswer, transcriptOf } from './assistant-answers';
+import { FactTopic, TOPIC_CODE, budgetPresets, factAnswer, stepsOf } from './assistant-answers';
 import { budgetOf, cityOf, noPreference, roomsOf, topicsOf, transactionOf, wantsContact, wantsSearch, wantsVisit } from './assistant-understanding';
 
 type Step = 'menu' | 'tx' | 'city' | 'budget' | 'rooms' | 'results' | 'contact' | 'sent' | 'wait';
@@ -34,7 +34,9 @@ const TOPICS: { topic: FactTopic; label: string }[] = [
  * conversation sur la recherche et les fiches : recherche guidée par choix, réponses tirées des
  * champs de la fiche, réservation de visite par le panneau existant, puis passage de main à
  * l'annonceur avec l'accord « être recontacté ». La conversation reste dans la page : le serveur
- * n'en reçoit rien avant ce passage de main. Coupé tant que le serveur ne l'ouvre pas.
+ * n'en reçoit rien avant ce passage de main. Il reçoit alors les questions choisies et les textes
+ * saisis sur l'annonce transmise, jamais les phrases de l'assistant : il les réécrit d'après la
+ * fiche publiée (SF-33, EX-AGT-037 et EX-AGT-038). Coupé tant que le serveur ne l'ouvre pas.
  *
  * Les choix proposés sont dans la conversation, sous le dernier message ; la zone de saisie reste
  * libre à tout moment. Un texte tapé est lu par mots connus (`assistant-understanding`).
@@ -58,7 +60,11 @@ export class PortalAssistantComponent {
   private readonly thread = viewChild<ElementRef<HTMLElement>>('thread');
 
   /** Annonce ouverte ; absente sur la recherche. */
-  @Input() set listing(value: Listing | null) { this.listingSig.set(value); }
+  @Input() set listing(value: Listing | null) {
+    // Autre annonce : ses questions sont de nouveau proposées.
+    if (value?.id !== this.listingSig()?.id) this.asked.set([]);
+    this.listingSig.set(value);
+  }
   /** L'annonceur ouvre des créneaux en ligne : la visite passe par le panneau de la fiche. */
   @Input() canBookOnline = false;
   @Output() visitRequested = new EventEmitter<void>();
@@ -81,6 +87,8 @@ export class PortalAssistantComponent {
 
   question = '';
   form = { name: '', phone: '', email: '', consent: false };
+  /** Ce que le visiteur a demandé ou écrit sur une annonce, pour le passage de main. */
+  private readonly said: AssistantStep[] = [];
   private criteria: { tx: 'vente' | 'location' | ''; city: string; budgetMax: number | null; rooms: number } = { tx: '', city: '', budgetMax: null, rooms: 0 };
 
   /** L'annonce ouverte est-elle de celles dont l'assistant peut parler ? */
@@ -170,15 +178,27 @@ export class PortalAssistantComponent {
     this.focusComposer();
   }
 
+  /** Garde une étape sur l'annonce ouverte ; rien hors d'une annonce dont l'assistant peut parler. */
+  private note(step: Omit<AssistantStep, 'annonceId'>): void {
+    const l = this.listingSig();
+    if (l && this.inScope()) this.said.push({ ...step, annonceId: Number(l.id) });
+  }
+
+  private noteText(text: string): void {
+    this.note({ kind: 'TEXT', text });
+  }
+
   ask(topic: FactTopic, label: string): void {
     if (!this.listingSig()) return;
     this.hear(this.i18n.t(label));
     this.answer(topic);
   }
 
-  private answer(topic: FactTopic): void {
+  /** `typed` : question comprise dans un texte saisi, déjà gardé mot pour mot. */
+  private answer(topic: FactTopic, typed = false): void {
     const l = this.listingSig();
     if (!l) return;
+    this.note({ kind: 'QUESTION', topic: TOPIC_CODE[topic], typed });
     this.asked.update(a => [...a, topic]);
     this.say(factAnswer(topic, l, this.i18n, (p, tx) => this.portail.formatPrice(p, tx)));
   }
@@ -193,8 +213,11 @@ export class PortalAssistantComponent {
     }
   }
 
-  visit(said = this.i18n.t('Réserver une visite')): void {
-    this.hear(said);
+  /** `typed` : la demande de visite a été écrite ; sinon le choix a été cliqué. */
+  visit(typed = ''): void {
+    this.hear(typed || this.i18n.t('Réserver une visite'));
+    if (typed) this.noteText(typed);
+    else this.note({ kind: 'QUESTION', topic: 'VISIT' });
     if (this.canBookOnline) {
       this.say(this.i18n.t('J’ouvre la réservation en ligne : choisissez un créneau libre.'));
       this.visitRequested.emit();
@@ -205,8 +228,9 @@ export class PortalAssistantComponent {
     }
   }
 
-  startContact(said = this.i18n.t('Être recontacté(e)')): void {
-    this.hear(said);
+  startContact(typed = ''): void {
+    this.hear(typed || this.i18n.t('Être recontacté(e)'));
+    if (typed) this.noteText(typed);
     this.say(this.i18n.t('Avec votre accord, je transmets votre demande et cette conversation à {annonceur}.', { annonceur: this.publisher() }));
     this.error.set('');
     this.step.set('contact');
@@ -231,6 +255,7 @@ export class PortalAssistantComponent {
       case 'rooms': return this.typedRooms(q);
       case 'contact':
         this.hear(q);
+        this.noteText(q);
         return this.say(this.i18n.t('C’est noté : votre message partira avec votre demande.'));
     }
     const tx = transactionOf(q);
@@ -242,8 +267,9 @@ export class PortalAssistantComponent {
       const topics = topicsOf(q);
       if (topics.length) {
         this.hear(q);
+        this.noteText(q);
         this.step.set('menu');
-        return topics.forEach(topic => this.answer(topic));
+        return topics.forEach(topic => this.answer(topic, true));
       }
     }
     if (search) {
@@ -253,6 +279,8 @@ export class PortalAssistantComponent {
       return this.askTx();
     }
     this.hear(q);
+    // Question sans réponse sur la fiche : elle part avec la demande, pour l'annonceur.
+    this.noteText(q);
     this.say(this.inScope()
       ? this.i18n.t('Je réponds seulement avec ce qui est écrit sur la fiche. Je peux transmettre votre question à {annonceur} si vous laissez vos coordonnées.', { annonceur: this.publisher() })
       : this.i18n.t('Je réponds seulement avec ce qui est écrit sur les annonces. Ouvrez une annonce pour transmettre votre question à son annonceur.'));
@@ -426,7 +454,7 @@ export class PortalAssistantComponent {
         budgetMax: this.criteria.budgetMax,
         rooms: this.criteria.rooms || null,
       } : null,
-      transcript: transcriptOf(this.messages()),
+      steps: stepsOf(this.said, Number(l.id)),
     }).subscribe({
       next: () => {
         this.sending.set(false);
