@@ -121,6 +121,15 @@ describe('PortalAssistantComponent', () => {
     expect(el.querySelector<HTMLTextAreaElement>('#pa-question')).not.toBeNull();
   });
 
+  it('starts a search from a listing page, even when the sentence names rooms', async () => {
+    const fixture = create(ATLAS);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    await type(fixture, 'Je cherche un appartement de 3 pièces');
+    expect(text(el)).toContain('Vous cherchez à acheter ou à louer ?');
+    expect(text(el)).not.toContain('110 m²');
+  });
+
   it('searches from typed words, without asking again for a city already given', async () => {
     const fixture = create(ATLAS, null);
     openPanel(fixture);
@@ -183,6 +192,11 @@ describe('PortalAssistantComponent', () => {
     fixture.detectChanges();
     expect(send().disabled).toBe(false);
     send().click();
+
+    // Tapé pendant l'envoi : ce texte ne partirait pas, il reste dans la saisie.
+    await type(fixture, 'Et le soir ?');
+    expect(text(el)).not.toContain('votre message partira');
+    expect(el.querySelector<HTMLTextAreaElement>('#pa-question')!.value).toBe('Et le soir ?');
 
     const req = httpMock.expectOne('/api/v1/portal/assistant/handoff');
     expect(req.request.body).toEqual(expect.objectContaining({

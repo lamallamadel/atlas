@@ -221,7 +221,8 @@ export class PortalAssistantComponent {
   /** Texte libre : une réponse à la question en cours, sinon une question ou une demande. */
   send(): void {
     const q = this.question.trim().slice(0, 600);
-    if (!q) return;
+    // Demande en cours d'envoi : la conversation est déjà partie, le texte attend dans la saisie.
+    if (!q || this.sending()) return;
     this.question = '';
     switch (this.step()) {
       case 'tx': return this.typedTx(q);
@@ -233,7 +234,9 @@ export class PortalAssistantComponent {
         return this.say(this.i18n.t('C’est noté : votre message partira avec votre demande.'));
     }
     const tx = transactionOf(q);
-    if (this.inScope()) {
+    // « Je cherche un 3 pièces » n'est pas une question sur l'annonce ouverte.
+    const search = wantsSearch(q) || (!!tx && !this.inScope());
+    if (this.inScope() && !search) {
       if (wantsVisit(q)) return this.visit(q);
       if (wantsContact(q)) return this.startContact(q);
       const topics = topicsOf(q);
@@ -243,7 +246,7 @@ export class PortalAssistantComponent {
         return topics.forEach(topic => this.answer(topic));
       }
     }
-    if (wantsSearch(q) || (tx && !this.inScope())) {
+    if (search) {
       this.resetCriteria();
       if (tx) return this.pickTx(tx, q, q);
       this.hear(q);

@@ -147,7 +147,7 @@
         <label class="pa-sr" for="pa-question">{{ 'Votre message' | t }}</label>
         <textarea #composer id="pa-question" name="question" rows="1" maxlength="600" [placeholder]="'Écrivez votre message…' | t"
           [(ngModel)]="question" (keydown.enter)="onEnter($event)"></textarea>
-        <button type="submit" class="pa-send" [disabled]="!question.trim()" [attr.aria-label]="'Envoyer' | t">
+        <button type="submit" class="pa-send" [disabled]="!question.trim() || sending()" [attr.aria-label]="'Envoyer' | t">
           <ds-icon name="send" [size]="20" aria-hidden="true"></ds-icon>
         </button>
       </form>
