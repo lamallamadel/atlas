@@ -9,10 +9,12 @@ import { firstValueFrom } from 'rxjs';
 import {
   DossierResponse,
   DossierStatus,
+  DossierSummary,
   DossierApiService,
   DossierTransitionOption,
   DossierTransitions,
 } from '../services/dossier-api.service';
+import { summaryAmount, summaryAmountNote, summaryMissingSubject, summaryNextLine, summaryPlace, summarySubject } from '../utils/dossier-summary';
 import { moveNeedsReason, transitionErrorMessage } from './dossier-status-card.component';
 import {
   KanbanColumnComponent,
@@ -80,6 +82,11 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
   readonly stages = input<KanbanStage[] | null>(null);
   /** Nombre réel de dossiers par colonne ; absent : ce qui est affiché. */
   readonly totals = input<Record<string, number> | null>(null);
+  /**
+   * Résumé par type des dossiers affichés (SF-03 EX-CRM-051) : recherche ou bien confié, chiffre clé,
+   * prochaine action. Un dossier sans résumé garde sa carte commune (type, téléphone, annonce).
+   */
+  readonly summaries = input<ReadonlyMap<number, DossierSummary> | null>(null);
   readonly loadingMore = input<string | null>(null);
   readonly loadMore = output<string>();
   readonly quickFilter = input('');
@@ -109,7 +116,7 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
     if (changes['dossiers'] && !changes['dossiers'].firstChange) {
       this.distributeDosiersToColumns();
     }
-    if (changes['quickFilter'] || (changes['totals'] && !changes['totals'].firstChange)) {
+    if (changes['quickFilter'] || (changes['totals'] && !changes['totals'].firstChange) || (changes['summaries'] && !changes['summaries'].firstChange)) {
       this.applyQuickFilter();
     }
   }
@@ -207,24 +214,44 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
     // Le repère dit la famille, le mot dit le type : jamais la couleur seule (SF-03 EX-CRM-047).
     // Dans un tableau par type, le type est déjà dit par la puce choisie : il ne se répète pas.
     const type = dossierType(d.caseType);
-    const subtitleParts = [this.byType ? '' : type.label, d.leadPhone, d.annonceTitle].filter(Boolean) as string[];
+    const typeLabel = this.byType ? '' : type.label;
     const tags: string[] = [];
     if (d.score !== null && d.score !== undefined) tags.push(`Score ${d.score}`);
     const src = dossierOriginLabel(d);
     if (src) tags.push(src);
-    const updated = d.updatedAt ? new Date(d.updatedAt) : null;
-    return {
+    const card: DsKanbanCard = {
       id: d.id,
       title: d.leadName?.trim() || `Dossier #${d.id}`,
-      subtitle: subtitleParts.length ? subtitleParts.join(' · ') : undefined,
       markIcon: type.icon,
       markTone: type.tone,
       status: this.columnOf(d),
       badge: `#${d.id}`,
       badgeStatus: this.dossierBadgeStatus(d.status),
-      dueDate: updated ? updated.toLocaleDateString('fr-FR') : undefined,
       tags: tags.length ? tags : undefined,
       meta: { dossierId: String(d.id) },
+    };
+
+    const summary = this.summaries()?.get(d.id);
+    if (!summary) {
+      // Résumé pas lu (ou refusé) : la carte commune, avec la date de dernière modification.
+      const parts = [typeLabel, d.leadPhone, d.annonceTitle].filter(Boolean) as string[];
+      const updated = d.updatedAt ? new Date(d.updatedAt) : null;
+      return { ...card, subtitle: parts.length ? parts.join(' · ') : undefined, dueDate: updated ? updated.toLocaleDateString('fr-FR') : undefined };
+    }
+
+    // Les mêmes mots que la ligne de la liste (SF-03 EX-CRM-051) : recherche ou bien, chiffre clé, prochaine action.
+    const subject = summarySubject(summary) || d.annonceTitle || summaryMissingSubject(type);
+    const amount = summaryAmount(summary);
+    const closed = d.status === DossierStatus.WON || d.status === DossierStatus.LOST;
+    return {
+      ...card,
+      subtitle: [typeLabel, subject].filter(Boolean).join(' · '),
+      detail: summaryPlace(summary) || undefined,
+      figure: amount || undefined,
+      figureLabel: amount ? type.keyFigure?.label ?? 'Montant' : undefined,
+      figureNote: (amount && summaryAmountNote(type, !this.byType)) || undefined,
+      dueDate: summaryNextLine(summary.next, closed),
+      dueDateUrgent: !!summary.next?.late,
     };
   }
 

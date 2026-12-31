@@ -124,6 +124,126 @@ describe('KanbanBoardComponent', () => {
     expect(el.querySelector('.dsk-card__subtitle')!.textContent).toContain('Mandat de location');
   });
 
+  describe('EX-CRM-051 : la carte dit la recherche ou le bien, le chiffre clé et la prochaine action', () => {
+    const search = { kind: 'SEARCH', title: null, categories: ['APARTMENT'], surface: 90, rooms: 3, bedrooms: null, cities: ['Tanger'], districts: ['Malabata', 'Iberia'] };
+    const property = { kind: 'PROPERTY', title: 'Studio meublé', categories: ['STUDIO'], surface: 38, rooms: 1, bedrooms: 1, cities: ['Tanger'], districts: ['Centre'] };
+    const DOSSIERS = [
+      { id: 1, status: DossierStatus.NEW, orgId: 'test', leadName: 'Nadia', leadPhone: '+212600000101', caseType: 'CRM_LEAD_BUY', updatedAt: '2024-01-02T10:00:00' },
+      { id: 2, status: DossierStatus.NEW, orgId: 'test', leadName: 'Karim', caseType: 'CRM_MANDATE_RENT', annonceTitle: 'Studio meublé' },
+      { id: 3, status: DossierStatus.NEW, orgId: 'test', leadName: 'Prospect', caseType: 'CRM_LEAD' },
+      { id: 4, status: DossierStatus.WON, orgId: 'test', leadName: 'Samira', caseType: 'CRM_MANDATE_SALE' },
+      { id: 5, status: DossierStatus.NEW, orgId: 'test', leadName: 'Hors résumé', leadPhone: '+212600000105', caseType: 'CRM_LEAD_RENT', updatedAt: '2024-01-02T10:00:00' },
+    ] as any[];
+    const SUMMARIES = new Map<number, any>([
+      [1, { id: 1, caseType: 'CRM_LEAD_BUY', subject: search, amount: { value: 2400000, currency: null, kind: 'BUDGET_MAX' },
+        next: { kind: 'TASK', id: 7, title: 'Rappeler le client', place: null, at: '2020-03-04T00:00:00', late: true } }],
+      [2, { id: 2, caseType: 'CRM_MANDATE_RENT', subject: property, amount: { value: 6500, currency: 'MAD', kind: 'ASKED_RENT' },
+        next: { kind: 'APPOINTMENT', id: 9, title: null, place: 'Agence Malabata', at: '2099-05-06T14:30:00', late: false } }],
+      [3, { id: 3, caseType: 'CRM_LEAD', subject: null, amount: null, next: null }],
+      [4, { id: 4, caseType: 'CRM_MANDATE_SALE', subject: null, amount: null, next: null }],
+    ]);
+    const cardOf = (id: number) => component.dsKanbanColumns.flatMap(c => c.cards).find(c => c.id === id)!;
+    const spaces = (v: string | undefined) => v?.replace(/\s/g, ' ');
+    const show = (summaries: Map<number, any> | null = SUMMARIES) => {
+      fixture.componentRef.setInput('dossiers', DOSSIERS);
+      fixture.componentRef.setInput('summaries', summaries);
+      fixture.detectChanges();
+    };
+
+    it('un acquéreur : sa recherche, ses secteurs, son budget et sa tâche en retard', () => {
+      show();
+      const card = cardOf(1);
+      expect(card.subtitle).toBe('Achat · Appartement · 3 pièces min. · 90 m² min.');
+      expect(card.detail).toBe('Malabata, Iberia · Tanger');
+      expect(spaces(card.figure)).toBe('2 400 000 MAD');
+      expect(card.figureLabel).toBe('Budget maximum');
+      expect(card.figureNote).toBe('Budget');
+      expect(card.dueDate).toBe('Rappeler le client · En retard · 4 mars 2020');
+      expect(card.dueDateUrgent).toBe(true);
+    });
+
+    it('un bailleur : le bien confié, son quartier, le loyer demandé par mois et le rendez-vous', () => {
+      show();
+      const card = cardOf(2);
+      expect(card.subtitle).toBe('Mandat de location · Studio meublé');
+      expect(card.detail).toBe('Centre · Tanger');
+      expect(spaces(card.figure)).toBe('6 500 MAD');
+      expect(card.figureLabel).toBe('Loyer demandé');
+      expect(card.figureNote).toBe('Loyer demandé, par mois');
+      expect(card.dueDate).toBe('Rendez-vous · Agence Malabata · 6 mai 2099 à 14:30');
+      expect(card.dueDateUrgent).toBe(false);
+    });
+
+    it('sans recherche ni chiffre : ce qui manque est dit, et rien n’est inventé', () => {
+      show();
+      const prospect = cardOf(3);
+      expect(prospect.subtitle).toBe('Prospect · Recherche à préciser');
+      expect(prospect.detail).toBeUndefined();
+      expect(prospect.figure).toBeUndefined();
+      expect(prospect.figureLabel).toBeUndefined();
+      expect(prospect.dueDate).toBe('Aucune action prévue');
+      const won = cardOf(4);
+      expect(won.subtitle).toBe('Mandat de vente · Bien à préciser');
+      expect(won.dueDate).toBe('Dossier clôturé');
+      expect(won.dueDateUrgent).toBe(false);
+    });
+
+    it('un dossier sans résumé garde sa carte commune : type, téléphone et date de modification', () => {
+      show();
+      const card = cardOf(5);
+      expect(card.subtitle).toBe('Location · +212600000105');
+      expect(card.figure).toBeUndefined();
+      expect(card.dueDate).toBe(new Date('2024-01-02T10:00:00').toLocaleDateString('fr-FR'));
+      expect(card.dueDateUrgent).toBeUndefined();
+    });
+
+    it('si le résumé ne répond pas, toutes les cartes restent communes', () => {
+      show(new Map());
+      expect(cardOf(1).subtitle).toBe('Achat · +212600000101');
+      expect(cardOf(2).subtitle).toBe('Mandat de location · Studio meublé');
+      expect(component.dsKanbanColumns.flatMap(c => c.cards).some(c => c.figure)).toBe(false);
+    });
+
+    it('dans un tableau par type, la carte ne répète ni le type ni ce que mesure le montant', () => {
+      fixture.componentRef.setInput('stages', [{ statusCode: 'CRM_NEW', label: 'Nouveau', stage: 'OPEN' }]);
+      fixture.componentRef.setInput('dossiers', [{ ...DOSSIERS[0], statusCode: 'CRM_NEW' }]);
+      fixture.componentRef.setInput('summaries', SUMMARIES);
+      fixture.detectChanges();
+      const card = cardOf(1);
+      expect(card.subtitle).toBe('Appartement · 3 pièces min. · 90 m² min.');
+      expect(card.figureNote).toBeUndefined();
+      expect(card.figureLabel).toBe('Budget maximum');
+    });
+
+    it('les résumés arrivés après les dossiers complètent les cartes déjà affichées', () => {
+      show(null);
+      expect(cardOf(1).figure).toBeUndefined();
+      fixture.componentRef.setInput('summaries', SUMMARIES);
+      fixture.detectChanges();
+      expect(spaces(cardOf(1).figure)).toBe('2 400 000 MAD');
+    });
+
+    it('à l’écran : le chiffre est nommé pour un lecteur d’écran, le retard s’écrit et se marque', () => {
+      show();
+      const el = fixture.nativeElement as HTMLElement;
+      const text = (e: Element | null) => e!.textContent!.replace(/\s+/g, ' ').trim();
+      const card = el.querySelector('[role="article"][aria-label="Nadia"]')!;
+      expect(text(card.querySelector('.dsk-card__subtitle'))).toBe('Achat · Appartement · 3 pièces min. · 90 m² min.');
+      expect(text(card.querySelector('.dsk-card__detail'))).toBe('Malabata, Iberia · Tanger');
+      expect(text(card.querySelector('.dsk-card__figure'))).toBe('Budget maximum : 2 400 000 MAD Budget');
+      expect(text(card.querySelector('.dsk-card__figure .sr-only'))).toBe('Budget maximum :');
+      const due = card.querySelector('.dsk-card__due')!;
+      expect(text(due)).toBe('Rappeler le client · En retard · 4 mars 2020');
+      expect(due.classList.contains('dsk-card__due--urgent')).toBe(true);
+      expect(due.querySelector('ds-icon')!.getAttribute('aria-hidden')).toBe('true');
+
+      const prospect = el.querySelector('[role="article"][aria-label="Prospect"]')!;
+      expect(prospect.querySelector('.dsk-card__figure')).toBeNull();
+      expect(prospect.querySelector('.dsk-card__detail')).toBeNull();
+      expect(prospect.querySelector('.dsk-card__due')!.classList.contains('dsk-card__due--urgent')).toBe(false);
+    });
+  });
+
   it('CA-CRM-14 : les colonnes portent les mêmes libellés d’étape que la liste', () => {
     component.ngOnInit();
     expect(component.dsKanbanColumns.map(c => c.label)).toEqual(['Nouveau', 'En qualification', 'Qualifié', 'Rendez-vous', 'Gagné', 'Perdu']);

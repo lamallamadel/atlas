@@ -1,3 +1,13 @@
+# Changelog — dossiers-cartes-du-tableau-2026-12-31
+
+- Tableau des dossiers : chaque carte dit ce que dit la ligne de la liste. Pour un acquéreur ou un locataire, sa recherche et ses secteurs ; pour un vendeur ou un bailleur, le bien confié et son quartier ; le chiffre clé du type (budget maximum, loyer maximum, prix affiché, loyer demandé) ; la prochaine action, en rouge et « En retard » quand son échéance est passée, sinon « Aucune action prévue » ou « Dossier clôturé ».
+- Tous types mêlés, la carte dit son type et ce que mesure le montant (« Budget », « Loyer demandé, par mois ») ; avec un type choisi, elle ne les répète pas. Un lecteur d'écran entend le nom du chiffre avant le montant.
+- La prochaine action remplace la date de dernière modification, qui se lisait comme une échéance. Le téléphone et l'annonce laissent la place à la recherche ou au bien ; ils restent sur la carte d'un dossier dont le résumé n'a pas pu être lu.
+- Le tableau lit le résumé de ses cartes en même temps qu'elles (une demande par centaine de cartes), et le relit après un dépôt et après « Voir plus ».
+- Design system (`ds-kanban-column`) : la carte accepte une précision sous le sous-titre, un chiffre mis en avant avec son nom et sa note, et une échéance en toutes lettres ; le sous-titre tient sur deux lignes. Histoire Storybook « DetailedCards ».
+- Aucun changement côté serveur, aucune migration.
+- SF-03 : EX-CRM-051 et EX-CRM-052 complétées (la carte du tableau n'est plus dans ce qui reste). Parcours 48.
+
 # Changelog — dossiers-par-type-lot-4-2026-12-31
 
 - Tableau des dossiers : avec un type choisi, une colonne par étape de ce type, dans l'ordre du workflow de l'agence et avec ses libellés (dix colonnes pour un mandat de vente). Sans type, les six colonnes communes restent. Une ligne au-dessus du tableau dit ce que sont les colonnes.

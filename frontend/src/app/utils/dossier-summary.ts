@@ -1,10 +1,11 @@
 import type { DossierSummary, DossierSummaryNext } from '../services/dossier-api.service';
+import type { DossierType } from './dossier-types';
 import { formatAnnoncePrice } from './annonce-format';
 import { categoryLabel } from './annonce-referentials';
 
 /**
- * Mise en mots du résumé par type d'un dossier (SF-03 EX-CRM-051), pour la liste, son aperçu et la
- * carte sur téléphone : un seul endroit dit comment une recherche, un bien, un montant et une
+ * Mise en mots du résumé par type d'un dossier (SF-03 EX-CRM-051), pour la liste, son aperçu, la
+ * carte du tableau et la carte sur téléphone : un seul endroit dit comment une recherche, un bien, un montant et une
  * prochaine action s'écrivent.
  */
 
@@ -94,4 +95,27 @@ export function summaryNextWhen(next: DossierSummaryNext | null | undefined, now
   if (!next) return '';
   const when = summaryWhen(next, now) || 'Sans échéance';
   return next.late ? `En retard · ${when}` : when;
+}
+
+/** Ce qui manque encore, quand ni recherche ni bien ne sont connus. */
+export function summaryMissingSubject(type: DossierType): string {
+  return type.family === 'mandate' ? 'Bien à préciser' : 'Recherche à préciser';
+}
+
+/**
+ * À côté du montant : ce qu'il mesure quand l'écran mêle les types (« Budget »), et « par mois »
+ * pour un loyer. Avec un seul type à l'écran, l'en-tête ou la puce choisie le disent déjà.
+ */
+export function summaryAmountNote(type: DossierType, mixed: boolean): string {
+  const figure = type.keyFigure;
+  return [mixed ? figure?.short : '', figure?.perMonth ? 'par mois' : ''].filter(Boolean).join(', ');
+}
+
+/**
+ * La prochaine action en une ligne : « Rappeler le client · Demain à 09:00 ». Sans rien de prévu :
+ * « Aucune action prévue », ou « Dossier clôturé » pour un dossier gagné ou perdu.
+ */
+export function summaryNextLine(next: DossierSummaryNext | null | undefined, closed: boolean, now = new Date()): string {
+  if (next) return `${summaryNextTitle(next)} · ${summaryNextWhen(next, now)}`;
+  return closed ? 'Dossier clôturé' : 'Aucune action prévue';
 }
