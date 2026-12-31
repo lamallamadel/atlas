@@ -95,4 +95,26 @@ test('propriétaire : demande de mandat, proposition, acceptation, mandat', asyn
   expect(offres[0]).toMatchObject({ amount: 1380000, status: 'OFFER_PENDING' });
   await sansViolationAxe(agencePage, 'main');
   await sansViolationAxe(page, 'main');
+
+  // La fiche du dossier de mandat montre le bien confié, le mandat et sa diffusion (SF-03 EX-CRM-055).
+  await agencePage.goto(`/pro/dossiers/${cote.dossierId}`);
+  await expect(agencePage.getByRole('heading', { level: 1, name: /^Mandat de vente / })).toBeVisible();
+  await expect(agencePage.getByRole('tab', { name: 'Mandat et documents' })).toBeVisible();
+  const confie = agencePage.getByRole('region', { name: 'Bien confié' });
+  await expect(confie).toContainText(titre);
+  await expect(confie).toContainText('95 m² · 4 pièces');
+  await expect(confie).toContainText('12 rue des Oliviers');
+  const fait = agencePage.getByRole('region', { name: 'Mandat', exact: true });
+  await expect(fait).toContainText('Mandat exclusif');
+  await expect(fait).toContainText('3 mois');
+  await expect(fait).toContainText('2,5 %');
+  await expect(fait).toContainText('Actif');
+  const diffusion = agencePage.getByRole('region', { name: 'Diffusion' });
+  await expect(diffusion).toContainText('Aucune annonce pour ce bien');
+  await expect(diffusion.getByRole('definition')).toHaveText(['0', '1']);
+  // Sans annonce en ligne, la carte des clients dit quoi faire au lieu de rester vide (CA-CRM-20).
+  await expect(agencePage.getByRole('region', { name: 'Acquéreurs pour ce bien' })).toContainText('Publiez d’abord l’annonce');
+  const feuille = await agence.get(`/api/v1/dossiers/${cote.dossierId}/mandate-sheet`);
+  expect(feuille).toMatchObject({ offers: 1, matchAnnonceId: null, mandate: { origin: 'ATLAS', mandateType: 'EXCLUSIVE' } });
+  await sansViolationAxe(agencePage, 'main');
 });
