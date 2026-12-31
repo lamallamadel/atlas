@@ -297,6 +297,25 @@ public class DealConversionService {
         }
     }
 
+    /**
+     * Type du dossier précisé (SF-03 EX-CRM-057) : l'affaire déjà ouverte prend la nature du
+     * nouveau type, donc le compte ouvert à la conclusion (EX-CRM-022). Rejouable.
+     */
+    @Transactional
+    public void caseTypeChanged(Dossier dossier) {
+        if (dossier.getOpportunityId() == null) {
+            return;
+        }
+        opportunities
+                .findById(dossier.getOpportunityId())
+                .filter(o -> o.getKind() != kind(dossier))
+                .ifPresent(
+                        o -> {
+                            o.setKind(kind(dossier));
+                            opportunities.save(o);
+                        });
+    }
+
     /** Partie prenante choisie parmi les contacts de l'agence. */
     @Transactional(readOnly = true)
     public void takeContact(PartiePrenanteEntity party, Long contactId) {

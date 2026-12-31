@@ -23,5 +23,7 @@ public enum ActivityType {
     /** Rendez-vous déplacé par le membre dans son Google Agenda ou son Outlook (SF-16). */
     APPOINTMENT_MOVED_IN_CALENDAR,
     /** Événement supprimé dans l'agenda du membre : rendez-vous « À confirmer » (SF-16). */
-    APPOINTMENT_REMOVED_IN_CALENDAR
+    APPOINTMENT_REMOVED_IN_CALENDAR,
+    /** Projet d'un prospect précisé en Achat ou en Location (SF-03 EX-CRM-057). */
+    CASE_TYPE_CHANGED
 }
