@@ -32,6 +32,7 @@ Cette roadmap remplace celle par sprints de janvier 2026, dont les sprints A à 
 - qualité des données, SF-31 lots 2 et 3 : corbeille de 14 jours et fusion de dossiers d'avril à mai 2027, annulation d'un import en mai, domaines de messagerie personnelle avec HubSpot (CH-020) ; le lot 1 est fait avant le lancement, en janvier ;
 - passeport du bien, de mi-juin à mi-juillet 2027, montré 14 jours aux seules agences puis public pour toutes (CH-019, SF-30) ;
 - Atlas Meeting, réunions d'équipe, absences et visio (SF-32, ADR 0016) : dates à décider (proposé, CH-021) ;
+- agents IA (SF-33) : suite de l'assistant du portail, écran Agents IA, diffusion, estimation, suivi des leads, volet plateforme, puis IA sur le portail ; neuf lots, 46 à 71 jours, plan dans `06_plan_sf33_agents_ia.md` ; dates à décider (proposé, CH-022) ;
 - module comptable des agences, de fin juillet à fin octobre 2027 avec un pilote fin octobre (CH-019) : factures d'honoraires émises par le logiciel de l'agence (Odoo, puis Hisab en fin d'année), règlements saisis dans Atlas (CH-017, SF-25) ;
 - intégrations des utilisateurs, vague C, de juillet à septembre 2027 (CH-018) : HubSpot, Google Sheets, Slack, Teams, Notion, applications Zapier et Make (CH-016, SF-20 à SF-24) ;
 - statistique d'acquéreurs entre agences (refusée au lancement, à proposer en option avec l'accord des agences).

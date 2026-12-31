@@ -161,6 +161,7 @@ Les règles numérotées propres à un domaine sont dans sa spec ; elles ne sont
 | Socle des intégrations | R-INT-01 à 10 | `specs/SF-15_socle_integrations.md` |
 | Agenda Google et Outlook | R-AGD-01 à 05 | `specs/SF-16_agenda.md` |
 | Atlas Meeting (lots 1 à 6 faits, module coupé par défaut) | R-MTG-01 à 12 | `specs/SF-32_atlas_meeting.md` |
+| Agents IA (assistant du portail sans IA fait, éteint par défaut ; le reste à faire) | R-AGT-01 à 28 | `specs/SF-33_agents_ia.md` |
 | E-mail Gmail et Outlook | R-MEL-01 à 07 | `specs/SF-17_email_gmail_outlook.md` |
 | Import des contacts | R-CTC-01 à 04 | `specs/SF-18_import_contacts.md` |
 | Fichiers Drive et OneDrive | R-FIC-01 à 03 | `specs/SF-19_fichiers_drive_onedrive.md` |

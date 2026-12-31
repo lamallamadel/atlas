@@ -1,3 +1,12 @@
+# Changelog — agents-ia-sf33-lot-0-documents-2026-12-31
+
+- SF-33 Agents IA entre dans le dépôt : assistant du portail, suivi des leads, estimation du bien, diffusion des annonces, écran Agents IA et volet plateforme. 84 exigences (EX-AGT), 28 règles (R-AGT), 65 critères d'acceptation (CA-AGT), 20 décisions (D-AGT). Statut : brouillon ; seul l'assistant du portail sans IA existe (lot A0), éteint par défaut.
+- Six corrections tirées de la lecture du code : aucune migration au lot 1 (les réglages des agents IA vont dans `organization_settings.settings`) ; aucun numéro de migration réservé ; le test du menu est `layout/navigation.spec.ts` ; la route du PDF attend une décision (T-AGT-01) ; aucune preuve d'humain n'existe encore (T-AGT-02) ; du lot 2 au lot 6, le portail commun se règle par des propriétés du serveur (T-AGT-03).
+- Plan d'implémentation : `05_roadmap/06_plan_sf33_agents_ia.md`, neuf lots, 21 demandes de fusion, 46 à 71 jours, avec la correspondance entre chaque vue de la maquette et le code à écrire.
+- Maquette cliquable : `frontend/design-system-source/agents-ia.html` (9 écrans, 59 états, 11 rôles, clair et sombre, français et arabe), avec son entrée dans l'index et le menu des maquettes. Elle n'envoie et n'enregistre rien.
+- Reports : ligne SF-33 dans `specs/README.md`, R-AGT-01 à 28 dans `02_regles_metier.md`, § 11 quinquies de la nomenclature, entrée « Après le lancement » des jalons, ligne 31 du carnet, CH-022 au registre (proposé, dates à décider).
+- Aucun code d'application, aucune migration. Le passage de main écrit par le serveur (EX-AGT-037 et 038) reste à faire dans la seconde demande de fusion du lot 0.
+
 # Changelog — dossiers-par-type-lot-5-2026-12-31
 
 - Fiche du dossier, en-tête : le rôle du client dans une pastille, le chiffre clé du type à droite du titre (budget, loyer, prix affiché, loyer demandé) et trois liens directs, « Appeler », « WhatsApp » et « E-mail ». Une origine inconnue n'est plus écrite.
