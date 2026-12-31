@@ -7,6 +7,7 @@ import { DsToastService, DsDialogService } from '../../design-system';
 
 import { DossierDetailComponent } from './dossier-detail.component';
 import { CallsApiService } from '../../services/calls-api.service';
+import { DossierListStateService } from '../../services/dossier-list-state.service';
 import { RecentNavigationService } from '../../services/recent-navigation.service';
 import { CollaborationService } from '../../services/collaboration.service';
 import {
@@ -372,7 +373,18 @@ describe('DossierDetailComponent', () => {
 
   it('should navigate back to dossiers list', () => {
     component.goBack();
-    expect(router.navigate).toHaveBeenCalledWith(['/dossiers']);
+    expect(router.navigate).toHaveBeenCalledWith(['/pro/dossiers'], { queryParams: {} });
+  });
+
+  it('revient à la liste avec le type et l’étape qu’on y avait choisis (SF-03 EX-CRM-049)', () => {
+    TestBed.inject(DossierListStateService).remember({ type: 'CRM_MANDATE_SALE', etape: 'CRM_OFFER_RECEIVED' });
+    const filtered = TestBed.createComponent(DossierDetailComponent).componentInstance;
+    expect(filtered.listQuery).toEqual({ type: 'CRM_MANDATE_SALE', etape: 'CRM_OFFER_RECEIVED' });
+
+    filtered.goBack();
+    expect(router.navigate).toHaveBeenLastCalledWith(['/pro/dossiers'], {
+      queryParams: { type: 'CRM_MANDATE_SALE', etape: 'CRM_OFFER_RECEIVED' },
+    });
   });
 
   it('should render tabs in the template', () => {

@@ -13,6 +13,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { of, Subject, throwError } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
+import { DossierListStateService } from '../../services/dossier-list-state.service';
 import { vi } from 'vitest';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { LOCALE_ID } from '@angular/core';
@@ -517,6 +518,62 @@ describe('DossiersComponent', () => {
       expect(component.statusFilters.map(f => f.value)).toEqual(['', 'NEW', 'QUALIFYING', 'QUALIFIED', 'APPOINTMENT', 'WON', 'LOST']);
       component.onStatusFilterChange('APPOINTMENT');
       expect(lastList()).toEqual(expect.objectContaining({ caseType: SALE, status: 'APPOINTMENT', statusCode: undefined }));
+    });
+
+    it('quand les étapes du type arrivent, un état commun encore actif est retiré et la liste rechargée', () => {
+      // Les compteurs échouent : avec un type, on choisit un état commun.
+      (dossierApiService.facets as any).mockReturnValue(throwError(() => new Error('500')));
+      fixture.detectChanges();
+      component.setType(SALE);
+      component.onStatusFilterChange('APPOINTMENT');
+      component.currentPage = 3;
+      expect(component.activeStage).toBe('APPOINTMENT');
+
+      // Les compteurs répondent de nouveau : les puces deviennent les étapes du type.
+      (dossierApiService.facets as any).mockImplementation(() => of(sale));
+      component.setAssigneeScope('me');
+
+      expect(component.stagesOfType).toBe(true);
+      expect(component.selectedStatus).toBe('');
+      expect(component.activeStage).toBe('');
+      // La liste n'est plus restreinte par un état que plus aucune puce ne montre.
+      expect(lastList()).toEqual(expect.objectContaining({ caseType: SALE, status: undefined, statusCode: undefined, page: 0 }));
+      expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { type: SALE, etape: null, status: null } }));
+    });
+
+    it('un type et un état commun dans l’adresse : l’état est retiré dès que les étapes du type sont connues', () => {
+      TestBed.inject(ActivatedRoute).queryParams = of({ type: SALE, status: 'APPOINTMENT' }) as any;
+      fixture.detectChanges();
+      expect(component.selectedStatus).toBe('');
+      expect(lastList()).toEqual(expect.objectContaining({ caseType: SALE, status: undefined }));
+      expect(TestBed.inject(DossierListStateService).query).toEqual({ type: SALE });
+    });
+
+    it('une étape choisie que le serveur ne liste pas garde sa puce, active', () => {
+      TestBed.inject(ActivatedRoute).queryParams = of({ type: SALE, etape: 'CRM_COMPROMIS' }) as any;
+      fixture.detectChanges();
+      expect(component.statusFilters.at(-1)).toEqual(expect.objectContaining({ value: 'CRM_COMPROMIS', count: 0 }));
+      expect(component.activeStage).toBe('CRM_COMPROMIS');
+      expect(lastList()).toEqual(expect.objectContaining({ caseType: SALE, statusCode: 'CRM_COMPROMIS' }));
+    });
+
+    it('retient le type et l’étape pour le lien « Dossiers » de la fiche', () => {
+      const state = TestBed.inject(DossierListStateService);
+      fixture.detectChanges();
+      expect(state.query).toEqual({});
+
+      component.setType(SALE);
+      component.onStatusFilterChange('CRM_OFFER_RECEIVED');
+      expect(state.query).toEqual({ type: SALE, etape: 'CRM_OFFER_RECEIVED' });
+
+      component.clearFilters();
+      expect(state.query).toEqual({});
+    });
+
+    it('retient les filtres lus dans l’adresse', () => {
+      TestBed.inject(ActivatedRoute).queryParams = of({ type: SALE, etape: 'CRM_NEGOTIATION' }) as any;
+      fixture.detectChanges();
+      expect(TestBed.inject(DossierListStateService).query).toEqual({ type: SALE, etape: 'CRM_NEGOTIATION' });
     });
   });
 });

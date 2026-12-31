@@ -5,6 +5,7 @@ import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { DossierApiService, DossierFacets, DossierResponse, DossierStatus, Page } from '../../services/dossier-api.service';
+import { DossierListStateService } from '../../services/dossier-list-state.service';
 import { AnnonceApiService, AnnonceResponse } from '../../services/annonce-api.service';
 import { FilterPresetService } from '../../services/filter-preset.service';
 import { UserPreferencesService } from '../../services/user-preferences.service';
@@ -97,6 +98,7 @@ export class DossiersComponent implements OnInit {
   private dossierFilterApi = inject(DossierFilterApiService);
   private toastService = inject(DsToastService);
   private destroyRef = inject(DestroyRef);
+  private listState = inject(DossierListStateService);
 
   /** Chaque rechargement annule la requête précédente : seule la dernière réponse s'affiche. */
   private reload$ = new Subject<void>();
@@ -201,15 +203,30 @@ export class DossiersComponent implements OnInit {
     if (!ofType && this.selectedStage) {
       ofType = true;
       chips = [{ value: this.selectedStage, label: stageLabel(this.selectedStage) }];
+    } else if (ofType && this.selectedStage && !chips.some(c => c.value === this.selectedStage)) {
+      // Étape choisie que le serveur ne liste pas (aucun dossier, hors du parcours) : elle garde sa puce.
+      chips = [...chips, { value: this.selectedStage, label: stageLabel(this.selectedStage), count: 0 }];
     }
     this.stagesOfType = ofType;
     this.statusFilters = [{ value: '', label: 'Tous' }, ...chips];
+    // Les puces deviennent les étapes du type : un état commun encore actif n'aurait plus de puce
+    // et filtrerait la liste sans se montrer. Il est retiré, et la liste rechargée sans lui.
+    if (ofType && this.selectedStatus) {
+      this.selectedStatus = '';
+      this.syncUrl();
+      this.currentPage = 0;
+      if (this.viewMode === 'list') {
+        this.loading = true;
+        this.reload$.next();
+      }
+    }
   }
 
   /** Le type et l'étape restent dans l'adresse : on les retrouve au retour d'un dossier. */
   private syncUrl(): void {
     const queryParams = { type: this.selectedType || null, etape: this.selectedStage || null, status: this.selectedStatus || null };
     this.urlState = DossiersComponent.urlKey({ ...queryParams, source: this.route.snapshot?.queryParams?.['source'] });
+    this.listState.remember(queryParams);
     this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
@@ -362,6 +379,8 @@ export class DossiersComponent implements OnInit {
       this.selectedStatus = !this.selectedStage && params['status'] ? params['status'] as DossierStatus : '';
       // Une étape lue dans l'adresse filtre déjà sur l'étape exacte, avant le retour des compteurs.
       this.stagesOfType = !!this.selectedStage;
+      // Le lien « Dossiers » de la fiche ramène à la liste telle qu'elle est ici.
+      this.listState.remember({ type: this.selectedType, etape: this.selectedStage, status: this.selectedStatus });
       if (params['source']) {
         this.sourceFilter = leadSourceLabel(params['source']);
         this.linkedSource = { label: this.sourceFilter, value: params['source'] };

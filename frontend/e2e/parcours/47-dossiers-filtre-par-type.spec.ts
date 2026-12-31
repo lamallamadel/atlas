@@ -61,8 +61,20 @@ test('liste des dossiers : filtre par type, compteurs et étapes du type', async
   // 4. Au retour d'un dossier, le type et l'étape sont toujours choisis.
   await page.getByRole('link', { name: 'Ouvrir le dossier' }).click();
   await expect(page).toHaveURL(new RegExp(`/pro/dossiers/${offre.id}$`));
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(offre.leadName);
+  // Pendant le changement de page, le titre de la liste peut encore être là : on vise celui de la fiche.
+  const titreFiche = page.getByRole('heading', { level: 1 }).filter({ hasText: offre.leadName });
+  await expect(titreFiche).toBeVisible();
   await page.goBack();
+  await expect(types.getByRole('button', { name: 'Mandat de vente Vendeurs 2', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(etapes.getByRole('button', { name: 'Offre reçue 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(liste.getByRole('listitem')).toHaveCount(1);
+
+  // Même chose par le lien « Dossiers » de la fiche, et non par le bouton Précédent du navigateur.
+  await page.getByRole('link', { name: 'Ouvrir le dossier' }).click();
+  await expect(titreFiche).toBeVisible();
+  await page.getByRole('main').getByRole('link', { name: 'Dossiers', exact: true }).click();
+  await expect(page).toHaveURL(/\/pro\/dossiers\?.*type=CRM_MANDATE_SALE/);
+  await expect(page).toHaveURL(/etape=CRM_OFFER_RECEIVED/);
   await expect(types.getByRole('button', { name: 'Mandat de vente Vendeurs 2', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(etapes.getByRole('button', { name: 'Offre reçue 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(liste.getByRole('listitem')).toHaveCount(1);
