@@ -21,7 +21,24 @@ export interface AssistantCriteria {
   rooms?: number | null;
 }
 
-export interface AssistantLine { from: 'VISITOR' | 'ASSISTANT'; text: string; }
+/** Questions qu'un choix de la fenêtre pose sur une annonce. */
+export type AssistantTopic = 'PRICE' | 'SURFACE' | 'DISTRICT' | 'FEATURES' | 'OTHER' | 'ADDRESS' | 'NEGOTIATION' | 'VISIT';
+
+/**
+ * Une étape de la conversation sur une annonce. Le navigateur n'envoie aucune phrase de
+ * l'assistant : le serveur réécrit ses réponses d'après la fiche publiée. Seul `text`, saisi par
+ * le visiteur, est repris tel quel et marqué comme tel dans le dossier.
+ */
+export interface AssistantStep {
+  kind: 'QUESTION' | 'TEXT';
+  annonceId: number;
+  /** QUESTION : le sujet choisi. */
+  topic?: AssistantTopic;
+  /** QUESTION : comprise dans un texte saisi (déjà envoyé en TEXT) plutôt que cliquée. */
+  typed?: boolean;
+  /** TEXT : les mots du visiteur, 600 caractères au plus. */
+  text?: string;
+}
 
 /** Corps de `POST /api/v1/portal/assistant/handoff`. */
 export interface AssistantHandoff {
@@ -32,7 +49,7 @@ export interface AssistantHandoff {
   consent: boolean;
   language: string;
   criteria: AssistantCriteria | null;
-  transcript: AssistantLine[];
+  steps: AssistantStep[];
 }
 
 const OFF: PortalAssistantConfig = { enabled: false, mode: null, ai: false, agencyKey: null, agencyName: null };

@@ -1,4 +1,5 @@
 import { Listing } from '../../../services/portail.service';
+import { AssistantStep, AssistantTopic } from '../../../services/portal-assistant.service';
 import { featureLabel } from '../../../utils/annonce-referentials';
 
 /** Ce dont l'assistant a besoin pour parler : traduction et nombres du portail. */
@@ -68,10 +69,24 @@ export function budgetPresets(tx: 'vente' | 'location'): number[] {
   return tx === 'vente' ? [800000, 1500000, 3000000] : [5000, 10000, 20000];
 }
 
-/** La conversation garde au plus 40 lignes de 600 caractères (limites du serveur). */
-export function transcriptOf(messages: { from: 'VISITOR' | 'ASSISTANT'; text: string }[]): { from: 'VISITOR' | 'ASSISTANT'; text: string }[] {
-  return messages
-    .filter(m => m.text.trim())
+/** Sujet envoyé au serveur pour chaque question sur une annonce. */
+export const TOPIC_CODE: Record<FactTopic, AssistantTopic> = {
+  prix: 'PRICE',
+  surface: 'SURFACE',
+  quartier: 'DISTRICT',
+  equipements: 'FEATURES',
+  autres: 'OTHER',
+  adresse: 'ADDRESS',
+  negociation: 'NEGOTIATION',
+};
+
+/**
+ * Étapes transmises avec la demande : celles de l'annonce choisie seulement, les 40 dernières,
+ * 600 caractères par texte saisi (limites du serveur).
+ */
+export function stepsOf(steps: AssistantStep[], annonceId: number): AssistantStep[] {
+  return steps
+    .filter(s => s.annonceId === annonceId && (s.kind === 'QUESTION' || !!s.text?.trim()))
     .slice(-40)
-    .map(m => ({ from: m.from, text: m.text.trim().slice(0, 600) }));
+    .map(s => (s.kind === 'TEXT' ? { ...s, text: s.text!.trim().slice(0, 600) } : s));
 }
