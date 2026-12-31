@@ -124,9 +124,17 @@ public class ReverseMatchingService {
             return true;
         }
 
+        // Un dossier d'achat ne cherche pas une location, ni l'inverse.
         List<Dossier> buyers =
-                dossierRepository.findByOrgIdAndSearchCriteriaIsNotNullAndStatusNotIn(
-                        annonce.getOrgId(), CLOSED);
+                dossierRepository
+                        .findByOrgIdAndSearchCriteriaIsNotNullAndStatusNotIn(
+                                annonce.getOrgId(), CLOSED)
+                        .stream()
+                        .filter(
+                                d ->
+                                        DossierMatchingService.seeks(
+                                                d.getCaseType(), annonce.getType()))
+                        .toList();
         List<Map<String, Object>> acheteurs = new ArrayList<>();
         for (Dossier d : buyers) {
             DossierSearchCriteria c =
