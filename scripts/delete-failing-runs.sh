@@ -14,6 +14,7 @@ set -euo pipefail
 #   -s, --status STATUS          Comma-separated conclusions to delete
 #                                (default: success,failure,cancelled,timed_out,action_required,startup_failure)
 #   -a, --min-age-minutes MINS   Only delete runs older than this many minutes (default: 60)
+#   -k, --keep-nightly-days DAYS Keep failed scheduled (nightly) runs this many days (default: 14)
 #   -l, --limit  N               Maximum runs to fetch per conclusion (default: 100)
 #   -n, --dry-run                Print what would be deleted without actually deleting
 #   -h, --help                   Show this help message
@@ -59,6 +60,7 @@ STATUSES="success,failure,cancelled,timed_out,action_required,startup_failure"
 DRY_RUN=false
 LIMIT=100
 MIN_AGE_MINUTES=60
+KEEP_NIGHTLY_DAYS=14
 
 # ---------------------------------------------------------------------------
 # Argument parsing
@@ -75,6 +77,7 @@ while [[ $# -gt 0 ]]; do
         -w|--workflow)          WORKFLOW="$2";         shift 2 ;;
         -s|--status)            STATUSES="$2";         shift 2 ;;
         -a|--min-age-minutes)   MIN_AGE_MINUTES="$2";  shift 2 ;;
+        -k|--keep-nightly-days) KEEP_NIGHTLY_DAYS="$2"; shift 2 ;;
         -l|--limit)             LIMIT="$2";            shift 2 ;;
         -n|--dry-run)           DRY_RUN=true;          shift   ;;
         -h|--help)              usage ;;
@@ -125,6 +128,7 @@ log_info "Repository    : $REPO_SLUG"
 [[ -n "$WORKFLOW" ]] && log_info "Workflow      : $WORKFLOW"
 log_info "Conclusions   : $STATUSES"
 log_info "Min age (mins): $MIN_AGE_MINUTES"
+log_info "Nightly failures kept (days): $KEEP_NIGHTLY_DAYS"
 [[ "$DRY_RUN" == true ]] && log_warn "DRY RUN – no runs will be deleted."
 
 # ---------------------------------------------------------------------------
@@ -146,12 +150,14 @@ for CONCLUSION in "${CONCLUSION_LIST[@]}"; do
 
     # gh run list does not support --conclusion; pipe JSON output through jq.
     # Use --arg to safely pass the conclusion value (avoids jq injection).
-    # The filter performs three steps:
+    # The filter performs four steps:
     #   1. Select runs matching the desired conclusion
     #   2. Select only runs older than MIN_AGE_MINUTES (age filter)
-    #   3. Format as tab-separated: id, workflowName, title, createdAt
+    #   3. Keep a failed nightly run for KEEP_NIGHTLY_DAYS: nobody watches it live, and its
+    #      traces are the only way to explain a failure that does not come back
+    #   4. Format as tab-separated: id, workflowName, title, createdAt
     # Use null coalescing (//"") so @tsv never receives a raw null value.
-    JQ_FILTER='[.[] | select(.conclusion == $c) | select((.createdAt | fromdateiso8601) < (now - ($min_age | tonumber) * 60)) | [(.databaseId|tostring), (.workflowName//""), (.displayTitle//""), (.createdAt//"")]] | .[] | @tsv'
+    JQ_FILTER='[.[] | select(.conclusion == $c) | select((.createdAt | fromdateiso8601) < (now - ($min_age | tonumber) * 60)) | select((.event == "schedule" and (.conclusion == "failure" or .conclusion == "timed_out") and (.createdAt | fromdateiso8601) > (now - ($keep_nightly | tonumber) * 86400)) | not) | [(.databaseId|tostring), (.workflowName//""), (.displayTitle//""), (.createdAt//"")]] | .[] | @tsv'
 
     # Capture raw gh output first so we can validate it before passing to jq.
     # gh may return null, an error object, or empty output on API/auth failures.
@@ -163,14 +169,14 @@ for CONCLUSION in "${CONCLUSION_LIST[@]}"; do
             --repo "$REPO_SLUG" \
             --workflow "$WORKFLOW" \
             --status completed \
-            --json "databaseId,displayTitle,workflowName,createdAt,conclusion" \
+            --json "databaseId,displayTitle,workflowName,createdAt,conclusion,event" \
             --limit "$LIMIT" \
             2>/dev/null || true)
     else
         GH_RAW=$(gh run list \
             --repo "$REPO_SLUG" \
             --status completed \
-            --json "databaseId,displayTitle,workflowName,createdAt,conclusion" \
+            --json "databaseId,displayTitle,workflowName,createdAt,conclusion,event" \
             --limit "$LIMIT" \
             2>/dev/null || true)
     fi
@@ -183,7 +189,7 @@ for CONCLUSION in "${CONCLUSION_LIST[@]}"; do
         continue
     fi
 
-    RUN_LINES=$(echo "$GH_RAW" | jq -r --arg c "$CONCLUSION" --arg min_age "$MIN_AGE_MINUTES" "$JQ_FILTER" || true)
+    RUN_LINES=$(echo "$GH_RAW" | jq -r --arg c "$CONCLUSION" --arg min_age "$MIN_AGE_MINUTES" --arg keep_nightly "$KEEP_NIGHTLY_DAYS" "$JQ_FILTER" || true)
 
     if [[ -z "$RUN_LINES" ]]; then
         log_info "  No runs found with conclusion='$CONCLUSION'."
