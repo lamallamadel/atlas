@@ -1,3 +1,10 @@
+# Changelog — dossiers-par-type-suites-lot-5-2026-12-31
+
+- Liste et tableau des dossiers : un mandat conclu hors d'Atlas (papier ou accord verbal) montre son bien et son prix, comme sa fiche. Le bien n'est lu que si l'agence l'a saisi elle-même.
+- Rapprochement : le type du dossier compte, dans les deux sens. Une annonce de location ne propose plus un dossier d'achat dont les critères ne disent pas « vente » ou « location », et un dossier de location ne reçoit plus de biens à vendre. Un prospect reste ouvert aux deux. Les rapprochements déjà proposés au client ou suivis d'une visite gardent leur historique.
+- Prospect précisé en Location : les personnes inscrites comme acquéreurs du dossier en deviennent les locataires ; l'ancien rôle reste dans l'historique. Un locataire inscrit sur un dossier précisé en Achat le reste (locataire en place).
+- Aide : la page « Dossiers » dit que le troisième onglet porte le nom du type (« Bail et documents », « Mandat et documents »), en français et en arabe.
+- SF-03 : les trois « Reste » des EX-CRM-055 et EX-CRM-057 sont levés. Aucune migration, aucun écran modifié.
 # Changelog — agents-ia-sf33-lot-0-documents-2026-12-31
 
 - SF-33 Agents IA entre dans le dépôt : assistant du portail, suivi des leads, estimation du bien, diffusion des annonces, écran Agents IA et volet plateforme. 84 exigences (EX-AGT), 28 règles (R-AGT), 65 critères d'acceptation (CA-AGT), 20 décisions (D-AGT). Statut : brouillon ; seul l'assistant du portail sans IA existe (lot A0), éteint par défaut.
