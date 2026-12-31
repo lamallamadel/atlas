@@ -100,22 +100,56 @@
           @if (canBulkAssign) {
             <label class="dos-all"><input type="checkbox" [checked]="allChecked" [indeterminate]="selection.length > 0 && !allChecked" (change)="checkAll($any($event.target).checked)" />Tout sélectionner sur cette page</label>
           }
-          <ul class="pro-rows" aria-label="Liste des dossiers">
-            @for (d of dossiers; track d.id) {
-              <li class="dos-line" [class.dos-line--on]="wide && current === d">
-                @if (canBulkAssign) {
-                  <label class="dos-check"><input type="checkbox" [attr.aria-label]="'Sélectionner ' + selectionLabel(d)" [checked]="isChecked(d)" (change)="check(d, $any($event.target).checked)" /></label>
-                }
-                <button type="button" class="pro-row" [class.pro-row--on]="wide && current === d" [attr.aria-pressed]="wide ? current === d : null" (click)="choose(d)">
-                  <ds-type-mark class="dos-mark" [icon]="type(d).icon" [tone]="type(d).tone" />
-                  <span class="pro-row__main"><strong>{{ d.leadName || 'Nom à compléter' }}</strong><span class="pro-muted">{{ contact(d) }}</span></span>
-                  <span class="pro-row__info pro-muted">{{ d.annonceTitle || source(d) }}</span>
-                  <span class="pro-row__status"><ds-badge [status]="badge(d.status)" size="sm" [showDot]="false">{{ statusLabel(d.status) }}</ds-badge></span>
-                  <span class="pro-row__work"><strong>{{ agent(d) }}</strong><span class="pro-muted">Modifié le {{ day(d.updatedAt, true) }}</span></span>
-                </button>
-              </li>
-            }
-          </ul>
+          <div class="dos-list" [class.dos-list--checks]="canBulkAssign">
+            <div class="dos-cols" aria-hidden="true">
+              <span></span>
+              @for (c of columns; track $index) { <span>{{ c }}</span> }
+            </div>
+            <ul class="pro-rows" aria-label="Liste des dossiers">
+              @for (d of dossiers; track d.id) {
+                <li class="dos-line" [class.dos-line--on]="wide && current === d">
+                  @if (canBulkAssign) {
+                    <label class="dos-check"><input type="checkbox" [attr.aria-label]="'Sélectionner ' + selectionLabel(d)" [checked]="isChecked(d)" (change)="check(d, $any($event.target).checked)" /></label>
+                  }
+                  <button type="button" class="pro-row" [class.pro-row--on]="wide && current === d" [attr.aria-pressed]="wide ? current === d : null" (click)="choose(d)">
+                    <ds-type-mark class="dos-mark" [icon]="type(d).icon" [tone]="type(d).tone" />
+                    <span class="pro-row__main"><strong>{{ d.leadName || 'Nom à compléter' }}</strong>&ngsp;<span class="pro-muted">{{ rowKind(d) }}</span></span>
+                    @if (summary(d)) {
+                      <span class="dos-cell dos-cell--subject">
+                        @if (subject(d)) { <span>{{ subject(d) }}</span> } @else { <span class="pro-muted">{{ subjectMissing(d) }}</span> }
+                        @if (place(d)) { &ngsp;<span class="pro-muted">{{ place(d) }}</span> }
+                      </span>
+                      <span class="dos-cell dos-cell--amount">
+                        @if (amount(d)) {
+                          <span class="sr-only">{{ figure(d) }} :&ngsp;</span><strong>{{ amount(d) }}</strong>
+                          @if (amountNote(d)) { &ngsp;<span class="pro-muted" aria-hidden="true">{{ amountNote(d) }}</span> }
+                          @if (type(d).keyFigure?.perMonth) { <span class="sr-only">&ngsp;par mois</span> }
+                        } @else {
+                          <span class="pro-muted dos-dash" aria-hidden="true">—</span>
+                        }
+                      </span>
+                    } @else {
+                      <span class="dos-cell dos-cell--subject pro-muted">{{ d.annonceTitle || source(d) }}</span>
+                      <span class="dos-cell dos-cell--amount"></span>
+                    }
+                    <span class="pro-row__status"><ds-badge [status]="badge(d.status)" size="sm" [showDot]="false">{{ stage(d) }}</ds-badge></span>
+                    @if (summary(d)) {
+                      <span class="dos-cell dos-cell--next">
+                        @if (nextTitle(d)) {
+                          <span [class.dos-late]="late(d)">{{ nextTitle(d) }}</span>&ngsp;
+                          <span class="pro-muted">{{ nextWhen(d) }} · {{ agent(d) }}</span>
+                        } @else {
+                          <span class="pro-muted">{{ closed(d) ? 'Dossier clôturé' : 'Aucune action prévue' }} · {{ agent(d) }}</span>
+                        }
+                      </span>
+                    } @else {
+                      <span class="pro-row__work"><strong>{{ agent(d) }}</strong><span class="pro-muted">Modifié le {{ day(d.updatedAt, true) }}</span></span>
+                    }
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
         </ds-card>
         @if (wide && current; as d) {
           <ds-card [pad]="true" elevation="xs">
@@ -123,16 +157,36 @@
               <div class="dos-preview__head">
                 <ds-type-mark [icon]="type(d).icon" [tone]="type(d).tone" />
                 <div class="dos-preview__who"><h2>{{ d.leadName || 'Nom à compléter' }}</h2><p class="pro-muted">{{ kind(d) }}</p></div>
-                <ds-badge [status]="badge(d.status)" size="sm" [showDot]="false">{{ statusLabel(d.status) }}</ds-badge>
+                <ds-badge [status]="badge(d.status)" size="sm" [showDot]="false">{{ stage(d) }}</ds-badge>
               </div>
+              @if (amount(d)) {
+                <p class="dos-figure"><span class="dos-eyebrow">{{ figureLabel(d) }}</span>&ngsp;<strong>{{ amount(d) }}</strong></p>
+              }
               <dl>
+                @if (summary(d)) {
+                  <div><dt>{{ type(d).subject }}</dt><dd>
+                    @if (subject(d)) { {{ subject(d) }} } @else { <span class="pro-muted">{{ subjectMissing(d) }}</span> }
+                    @if (propertyFacts(d)) { &ngsp;<span class="pro-muted dos-preview__more">{{ propertyFacts(d) }}</span> }
+                  </dd></div>
+                  @if (place(d)) { <div><dt>{{ placeLabel(d) }}</dt><dd>{{ place(d) }}</dd></div> }
+                }
                 <div><dt>Téléphone</dt><dd>{{ d.leadPhone || 'Non renseigné' }}</dd></div>
                 <div><dt>Vient de</dt><dd>{{ source(d) }}</dd></div>
                 <div><dt>Agent</dt><dd>{{ agent(d) }}</dd></div>
-                @if (d.annonceTitle) { <div><dt>Annonce</dt><dd>{{ d.annonceTitle }}</dd></div> }
+                @if (d.annonceTitle && d.annonceTitle !== subject(d)) { <div><dt>Annonce</dt><dd>{{ d.annonceTitle }}</dd></div> }
                 <div><dt>Créé le</dt><dd>{{ day(d.createdAt) }}</dd></div>
                 <div><dt>Mis à jour le</dt><dd>{{ day(d.updatedAt) }}</dd></div>
               </dl>
+              @if (summary(d)) {
+                <div class="dos-next" [class.dos-next--late]="late(d)">
+                  <h3 class="dos-eyebrow">Prochaine action</h3>
+                  @if (nextTitle(d)) {
+                    <strong>{{ nextTitle(d) }}</strong>&ngsp;<span class="pro-muted">{{ nextWhen(d) }}</span>
+                  } @else {
+                    <span class="pro-muted">{{ closed(d) ? 'Dossier clôturé' : 'Aucune action prévue' }}</span>
+                  }
+                </div>
+              }
               @if (d.notes) { <div><h3>Notes</h3><p class="dos-preview__notes">{{ d.notes }}</p></div> }
               <div class="dos-preview__actions">
                 <a class="dos-open" [routerLink]="['/pro/dossiers', d.id]">Ouvrir le dossier</a>
@@ -175,6 +229,7 @@
       @for (d of dossiers; track d.id) {
         <app-mobile-dossier-card
           [dossier]="d"
+          [summary]="summary(d)"
           (action)="onMobileAction($event)">
         </app-mobile-dossier-card>
       }

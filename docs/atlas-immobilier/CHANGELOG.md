@@ -1,3 +1,11 @@
+# Changelog — dossiers-par-type-lot-3-2026-12-31
+
+- Liste des dossiers : chaque ligne dit la recherche d'un acquéreur ou d'un locataire, ou le bien confié par un vendeur ou un bailleur, le montant qui compte pour ce type (budget maximum, loyer maximum, prix affiché, loyer demandé) et la prochaine action, « En retard » quand son échéance est passée. L'étape affichée est l'étape exacte, dans les mots de l'agence.
+- Avec un type choisi, les en-têtes des colonnes parlent de ce type ; tous types mêlés, chaque montant dit ce qu'il mesure. La liste se range en colonnes, en quatre colonnes ou en trois lignes par dossier selon la place que lui laisse l'aperçu.
+- Aperçu : le chiffre clé du type en tête, la recherche ou le bien, puis un encadré « Prochaine action ». Sur téléphone, la carte dit la même chose en toutes lettres.
+- Serveur : `GET /api/v1/dossiers/summaries?ids=` rend le résumé d'une page de dossiers (cent au plus) en un nombre constant de requêtes, pour les seuls dossiers que l'utilisateur a le droit de voir. La réponse de la liste ne change pas. Aucune migration.
+- SF-03 : EX-CRM-051 faite. Parcours 48.
+
 # Changelog — dossiers-par-type-lot-2-2026-12-31
 
 - Liste des dossiers : une puce par type (Achat, Location, Mandat de vente, Mandat de location, Prospect) avec le nombre de dossiers, et « Tous les types ». Le tableau suit le type choisi.

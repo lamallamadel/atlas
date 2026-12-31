@@ -58,6 +58,7 @@ describe('DossiersComponent', () => {
     const dossierApiServiceSpy = {
       list: karmaSpy('DossierApiService.list'),
       facets: vi.fn().mockReturnValue(of({ total: 0, types: [], statuses: [], stages: [] })),
+      summaries: vi.fn().mockReturnValue(of([])),
       getById: karmaSpy('DossierApiService.getById'),
       create: karmaSpy('DossierApiService.create'),
       patchStatus: karmaSpy('DossierApiService.patchStatus')};
@@ -327,7 +328,8 @@ describe('DossiersComponent', () => {
       start(true, [{ ...rows[0], caseType: 'CRM_MANDATE_RENT' }, { ...rows[1], caseType: 'CRM_LEAD_RENT' }]);
       const lignes = el().querySelectorAll<HTMLButtonElement>('.pro-row');
       expect(lignes[0].querySelector('.ds-type-mark--copper')).not.toBeNull();
-      expect(lignes[0].textContent).toContain('Mandat de location · +212600000101 · n° 1');
+      // À côté de l'aperçu, qui montre le téléphone, la ligne garde le type et le numéro.
+      expect(lignes[0].textContent).toContain('Mandat de location · n° 1');
       expect(lignes[1].querySelector('.ds-type-mark--marine')).not.toBeNull();
       expect(lignes[1].textContent).toContain('Location · n° 2');
       expect(el().querySelector('.dos-preview')!.textContent).toContain('Mandat de location · Bailleur · n° 1');
@@ -340,7 +342,7 @@ describe('DossiersComponent', () => {
       start(true);
       const ligne = el().querySelector<HTMLButtonElement>('.pro-row')!;
       expect(ligne.querySelector('.ds-type-mark--neutral')).not.toBeNull();
-      expect(ligne.textContent).toContain('+212600000101 · n° 1');
+      expect(ligne.querySelector('.pro-row__main .pro-muted')!.textContent!.trim()).toBe('n° 1');
       expect(el().querySelector('.dos-preview__who p')!.textContent!.trim()).toBe('n° 1');
     });
 
@@ -368,6 +370,172 @@ describe('DossiersComponent', () => {
       expect(component.selectedIds()).toEqual([1, 2]);
       component.check(component.dossiers[0], false);
       expect(component.selectedIds()).toEqual([2]);
+    });
+  });
+
+  describe('colonnes et aperçu par type (SF-03 EX-CRM-051)', () => {
+    const BUY = 'CRM_LEAD_BUY';
+    const RENT = 'CRM_MANDATE_RENT';
+    const rows = [
+      { id: 1, leadName: 'Nadia Idrissi', leadPhone: '+212600000101', status: 'QUALIFIED', statusCode: 'CRM_VISIT_PLANNED', caseType: BUY, assignedTo: 'u', assignedToName: 'Yassine', leadSource: 'PORTAIL', updatedAt: '2024-01-02T10:00:00' },
+      { id: 2, leadName: 'Karim Bennis', status: 'APPOINTMENT', statusCode: 'CRM_LISTED', caseType: RENT, annonceTitle: 'Studio meublé', updatedAt: '2024-01-02T10:00:00' },
+      { id: 3, leadName: 'Prospect', status: 'WON', statusCode: 'CRM_CLOSED_WON', caseType: 'CRM_LEAD', updatedAt: '2024-01-02T10:00:00' },
+    ];
+    const summaries = [
+      { id: 1, caseType: BUY,
+        subject: { kind: 'SEARCH', title: null, categories: ['APARTMENT'], surface: 90, rooms: 3, bedrooms: null, cities: ['Tanger'], districts: ['Malabata', 'Iberia'] },
+        amount: { value: 2400000, currency: null, kind: 'BUDGET_MAX' },
+        next: { kind: 'TASK', id: 7, title: 'Rappeler le client', place: null, at: '2020-03-04T00:00:00', late: true } },
+      { id: 2, caseType: RENT,
+        subject: { kind: 'PROPERTY', title: 'Studio meublé', categories: ['STUDIO'], surface: 38, rooms: 1, bedrooms: 1, cities: ['Tanger'], districts: ['Centre'] },
+        amount: { value: 6500, currency: 'MAD', kind: 'ASKED_RENT' },
+        next: { kind: 'APPOINTMENT', id: 9, title: null, place: 'Agence Malabata', at: '2099-05-06T14:30:00', late: false } },
+      { id: 3, caseType: 'CRM_LEAD', subject: null, amount: null, next: null },
+    ];
+    const el = () => fixture.nativeElement as HTMLElement;
+    const text = (e: Element | null) => e!.textContent!.replace(/\s+/g, ' ').trim();
+    const lines = () => Array.from(el().querySelectorAll<HTMLButtonElement>('.pro-row'));
+    const heads = () => Array.from(el().querySelectorAll('.dos-cols span')).slice(1).map(text);
+    const start = (answer: unknown = of(summaries), wide = true) => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      (breakpointObserver.observe as any).mockImplementation((q: unknown) => of({ matches: wide && q === '(min-width: 1100px)', breakpoints: {} }));
+      dossierApiService.list.and.returnValue(of({ content: rows, last: true, totalPages: 1, totalElements: 3, number: 0 } as any));
+      (dossierApiService.summaries as any).mockReturnValue(answer);
+      fixture.detectChanges();
+    };
+
+    it('lit les résumés de la page en une seule requête', () => {
+      start();
+      expect(dossierApiService.summaries).toHaveBeenCalledTimes(1);
+      expect(dossierApiService.summaries).toHaveBeenCalledWith([1, 2, 3]);
+    });
+
+    it('ne demande aucun résumé pour une page vide', () => {
+      dossierApiService.list.and.returnValue(of({ content: [], last: true, totalPages: 0, totalElements: 0, number: 0 } as any));
+      fixture.detectChanges();
+      expect(dossierApiService.summaries).not.toHaveBeenCalled();
+    });
+
+    it('sans type choisi, les colonnes valent pour tous les types et chaque montant dit ce qu’il mesure', () => {
+      start();
+      expect(heads()).toEqual(['Client', 'Recherche ou bien', 'Montant', 'Étape', 'Prochaine action']);
+      expect(el().querySelector('.dos-cols')!.getAttribute('aria-hidden')).toBe('true');
+
+      const [buyer, landlord, prospect] = lines();
+      expect(text(buyer.querySelector('.pro-row__main'))).toBe('Nadia Idrissi Achat · n° 1');
+      expect(text(buyer.querySelector('.dos-cell--subject'))).toBe('Appartement · 3 pièces min. · 90 m² min. Malabata, Iberia · Tanger');
+      expect(text(buyer.querySelector('.dos-cell--amount'))).toMatch(/^Budget maximum : 2\s400\s000 MAD Budget$/);
+
+      expect(text(landlord.querySelector('.dos-cell--subject'))).toBe('Studio meublé Centre · Tanger');
+      expect(text(landlord.querySelector('.dos-cell--amount'))).toMatch(/^Loyer demandé : 6\s500 MAD Loyer demandé, par mois par mois$/);
+      // Le rappel « par mois » lu à l'écran n'est pas répété au lecteur d'écran.
+      expect(landlord.querySelector('.dos-cell--amount .pro-muted')!.getAttribute('aria-hidden')).toBe('true');
+
+      // Un prospect n'a ni recherche arrêtée ni chiffre clé.
+      expect(text(prospect.querySelector('.dos-cell--subject'))).toBe('Recherche à préciser');
+      expect(text(prospect.querySelector('.dos-cell--amount'))).toBe('—');
+    });
+
+    it('la ligne montre l’étape exacte du dossier, la teinte restant celle de l’état commun', () => {
+      start();
+      expect(lines().map(l => text(l.querySelector('ds-badge')))).toEqual(['Visite planifiée', 'En commercialisation', 'Gagné']);
+      expect(text(el().querySelector('.dos-preview ds-badge'))).toBe('Visite planifiée');
+      expect(component.badge('QUALIFIED')).toBe('info');
+    });
+
+    it('la prochaine action dit quoi, quand et qui ; le retard se voit', () => {
+      start();
+      const [buyer, landlord, prospect] = lines().map(l => l.querySelector('.dos-cell--next')!);
+      expect(text(buyer)).toBe('Rappeler le client En retard · 4 mars 2020 · Yassine');
+      expect(buyer.querySelector('.dos-late')).not.toBeNull();
+      expect(text(landlord)).toBe('Rendez-vous · Agence Malabata 6 mai 2099 à 14:30 · À attribuer');
+      expect(landlord.querySelector('.dos-late')).toBeNull();
+      // Dossier gagné : plus rien n'est attendu.
+      expect(text(prospect)).toBe('Dossier clôturé · À attribuer');
+    });
+
+    it('avec un type choisi, les en-têtes parlent du type et la ligne ne répète plus son libellé', () => {
+      start();
+      component.setType(BUY);
+      fixture.detectChanges();
+      expect(heads()).toEqual(['Acquéreur', 'Recherche', 'Budget', 'Étape', 'Prochaine action']);
+      expect(text(lines()[0].querySelector('.pro-row__main'))).toBe('Nadia Idrissi n° 1');
+      expect(text(lines()[0].querySelector('.dos-cell--amount'))).toMatch(/^Budget maximum : 2\s400\s000 MAD$/);
+
+      component.setType(RENT);
+      fixture.detectChanges();
+      expect(heads()).toEqual(['Bailleur', 'Bien confié', 'Loyer demandé', 'Étape', 'Prochaine action']);
+      expect(text(lines()[1].querySelector('.dos-cell--amount'))).toMatch(/^Loyer demandé : 6\s500 MAD par mois par mois$/);
+
+      // Un prospect n'a pas de chiffre clé : la colonne garde un intitulé neutre.
+      component.setType('CRM_LEAD');
+      fixture.detectChanges();
+      expect(heads()[2]).toBe('Montant');
+    });
+
+    it('l’aperçu met en avant le chiffre clé, la recherche ou le bien, et la prochaine action', () => {
+      start();
+      const preview = () => el().querySelector('.dos-preview')!;
+      expect(text(preview().querySelector('.dos-figure'))).toMatch(/^Budget maximum 2\s400\s000 MAD$/);
+      const facts = () => Array.from(preview().querySelectorAll('dl > div'))
+        .map(f => `${text(f.querySelector('dt'))} ${text(f.querySelector('dd'))}`);
+      expect(facts().slice(0, 3)).toEqual([
+        'Recherche Appartement · 3 pièces min. · 90 m² min.', 'Secteurs Malabata, Iberia · Tanger', 'Téléphone +212600000101',
+      ]);
+      const next = () => Array.from(preview().querySelector('.dos-next')!.children).map(text);
+      expect(next()).toEqual(['Prochaine action', 'Rappeler le client', 'En retard · 4 mars 2020']);
+      expect(preview().querySelector('.dos-next--late')).not.toBeNull();
+
+      lines()[1].click();
+      fixture.detectChanges();
+      expect(text(preview().querySelector('.dos-figure'))).toMatch(/^Loyer demandé par mois 6\s500 MAD$/);
+      expect(facts().slice(0, 2)).toEqual(['Bien confié Studio meublé Studio · 38 m² · 1 pièce', 'Quartier Centre · Tanger']);
+      // Le bien confié est déjà nommé : l'annonce n'est pas répétée.
+      expect(facts().some(f => f.startsWith('Annonce'))).toBe(false);
+      expect(preview().querySelector('.dos-next--late')).toBeNull();
+
+      lines()[2].click();
+      fixture.detectChanges();
+      expect(preview().querySelector('.dos-figure')).toBeNull();
+      expect(next()).toEqual(['Prochaine action', 'Dossier clôturé']);
+    });
+
+    it('si les résumés échouent, les lignes restent celles d’avant et l’aperçu ne promet rien', () => {
+      start(throwError(() => new Error('500')));
+      const [buyer, landlord] = lines();
+      expect(text(buyer.querySelector('.dos-cell--subject'))).toBe('Portail Atlas');
+      expect(text(landlord.querySelector('.dos-cell--subject'))).toBe('Studio meublé');
+      expect(buyer.querySelector('.dos-cell--next')).toBeNull();
+      expect(text(buyer.querySelector('.pro-row__work'))).toContain('Yassine');
+      expect(text(buyer.querySelector('ds-badge'))).toBe('Visite planifiée');
+      expect(el().querySelector('.dos-preview .dos-next')).toBeNull();
+      expect(el().querySelector('.dos-preview .dos-figure')).toBeNull();
+      expect(component.error).toBeNull();
+    });
+
+    it('un dossier sans résumé (hors de la portée de l’agent) garde sa ligne commune', () => {
+      start(of(summaries.slice(0, 1)));
+      expect(lines()[0].querySelector('.dos-cell--next')).not.toBeNull();
+      expect(lines()[1].querySelector('.dos-cell--next')).toBeNull();
+      expect(text(lines()[1].querySelector('.dos-cell--subject'))).toBe('Studio meublé');
+    });
+
+    it('sans la place pour l’aperçu, la ligne garde le téléphone', () => {
+      start(of(summaries), false);
+      expect(text(lines()[0].querySelector('.pro-row__main'))).toBe('Nadia Idrissi Achat · +212600000101 · n° 1');
+    });
+
+    it('en changeant de page, seule la dernière demande de résumés compte', () => {
+      const first = new Subject<unknown>();
+      start(first);
+      (dossierApiService.summaries as any).mockReturnValue(of([summaries[2]]));
+      dossierApiService.list.and.returnValue(of({ content: [rows[2]], last: true, totalPages: 1, totalElements: 1, number: 0 } as any));
+      component.loadDossiers();
+      first.next(summaries);
+      fixture.detectChanges();
+      expect(lines()).toHaveLength(1);
+      expect(component.summary(component.dossiers[0])!.id).toBe(3);
+      expect(first.observed).toBe(false);
     });
   });
 

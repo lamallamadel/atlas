@@ -226,6 +226,49 @@ export interface DossierFacets {
   stages: { statusCode: string; label: string; stage: string | null; count: number }[];
 }
 
+/**
+ * Ce qui compte pour un dossier selon son type (SF-03 EX-CRM-051) : la recherche ou le bien confié,
+ * le chiffre clé et la prochaine échéance. Lu pour la page affichée, en plus de la liste.
+ */
+export interface DossierSummary {
+  id: number;
+  caseType: string;
+  subject: DossierSummarySubject | null;
+  amount: DossierSummaryAmount | null;
+  next: DossierSummaryNext | null;
+}
+
+export interface DossierSummarySubject {
+  /** `SEARCH` : ce que cherche un acquéreur ou un locataire. `PROPERTY` : le bien d'un vendeur ou d'un bailleur. */
+  kind: 'SEARCH' | 'PROPERTY';
+  title: string | null;
+  categories: string[];
+  /** Minimums souhaités pour une recherche, valeurs du bien sinon. */
+  surface: number | null;
+  rooms: number | null;
+  bedrooms: number | null;
+  cities: string[];
+  districts: string[];
+}
+
+export interface DossierSummaryAmount {
+  value: number;
+  currency: string | null;
+  kind: 'BUDGET_MAX' | 'RENT_MAX' | 'LISTED_PRICE' | 'ASKED_RENT';
+}
+
+export interface DossierSummaryNext {
+  kind: 'APPOINTMENT' | 'TASK';
+  id: number;
+  /** Intitulé de la tâche ; absent pour un rendez-vous. */
+  title: string | null;
+  /** Lieu du rendez-vous ; absent pour une tâche. */
+  place: string | null;
+  /** Absente pour une tâche sans échéance. */
+  at: string | null;
+  late: boolean;
+}
+
 export interface DossierBulkAssignRequest {
   ids: number[];
   status: DossierStatus;
@@ -310,6 +353,17 @@ export class DossierApiService {
   patchStatus(id: number, status: DossierStatus): Observable<DossierResponse | StatusChangeRequestView> {
     const request: DossierStatusPatchRequest = { status };
     return this.http.patch<DossierResponse | StatusChangeRequestView>(`${this.apiUrl}/${id}/status`, request);
+  }
+
+  /**
+   * Résumés par type des dossiers d'une page. Sans notification : les lignes gardent leur contenu
+   * commun si la requête échoue. Un dossier hors de la portée de l'utilisateur n'a pas d'entrée.
+   */
+  summaries(ids: readonly number[]): Observable<DossierSummary[]> {
+    return this.http.get<DossierSummary[]>(`${this.apiUrl}/summaries`, {
+      params: new HttpParams().set('ids', ids.join(',')),
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
+    });
   }
 
   /**

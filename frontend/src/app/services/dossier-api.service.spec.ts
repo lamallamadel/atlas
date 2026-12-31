@@ -1,3 +1,4 @@
+import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DossierApiService, DossierStatus, DossierCreateRequest } from './dossier-api.service';
@@ -186,5 +187,17 @@ describe('DossierApiService', () => {
     expect(req.request.params.get('annonceId')).toBe('7');
     req.flush(facets);
     expect(received).toEqual(facets);
+  });
+
+  it('les résumés d’une page partent en une requête, sans notification d’échec (SF-03 EX-CRM-051)', () => {
+    const summaries = [{ id: 4, caseType: 'CRM_LEAD_BUY', subject: null, amount: null, next: null }];
+    let received: unknown;
+    service.summaries([4, 9, 12]).subscribe(s => (received = s));
+    const req = httpMock.expectOne(r => r.url === '/api/v1/dossiers/summaries');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('ids')).toBe('4,9,12');
+    expect(req.request.context.get(SILENT_HTTP_ERRORS)).toBe(true);
+    req.flush(summaries);
+    expect(received).toEqual(summaries);
   });
 });

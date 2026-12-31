@@ -5,11 +5,52 @@
 .dos-all { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 16px; border-bottom: 1px solid var(--ds-divider); font-size: 13px; color: var(--ds-text-muted); cursor: pointer; }
 .dos-check input, .dos-all input { width: 18px; height: 18px; min-width: 0 !important; min-height: 0 !important; accent-color: var(--ds-marine); }
 /* Repère du type à la place de la photo des annonces : la première colonne se resserre sur lui. */
-.dos-line .pro-row { grid-template-columns: 36px minmax(0, 1fr); }
-.dos-mark { grid-row: span 4; align-self: start; }
-@container pro-rows (min-width: 640px) {
-  .dos-line .pro-row { grid-template-columns: 36px minmax(0, 3fr) minmax(0, 1.3fr) 92px minmax(0, 1.7fr); }
-  .dos-mark { grid-row: auto; align-self: center; }
+/* Liste étroite (aperçu ouvert à 1280 px, tablette) : trois lignes par dossier. Le client et son
+   étape, la recherche ou le bien et son montant, puis la prochaine action sur toute la largeur. */
+.dos-line .pro-row { grid-template-columns: 36px minmax(0, 1fr) auto; }
+.dos-mark { grid-column: 1; grid-row: 1 / span 3; align-self: start; }
+.dos-cell { min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.dos-line .pro-row__main { grid-column: 2; grid-row: 1; }
+.dos-line .pro-row__status { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; }
+.dos-cell--subject { grid-column: 2; grid-row: 2; }
+.dos-cell--amount {
+  grid-column: 3; grid-row: 2; align-items: flex-end; text-align: end;
+  strong { color: var(--ds-marine); font-variant-numeric: tabular-nums; white-space: nowrap; }
+}
+.dos-dash { display: none; }
+.dos-cell--next, .dos-line .pro-row__work { grid-column: 2 / -1; grid-row: 3; }
+.dos-cell--next { flex-direction: row; flex-wrap: wrap; gap: 0 8px; }
+.dos-late { color: var(--ds-error-text); font-weight: 600; }
+/* Sur la ligne choisie, le fond marine ne laisse pas assez de contraste au rouge : le retard reste dit en toutes lettres. */
+.pro-row--on .dos-cell--amount strong, .pro-row--on .dos-late { color: var(--ds-text); }
+
+/* Colonnes par type (SF-03 EX-CRM-051) : l'en-tête et les lignes partagent la même grille. */
+.dos-list { container: dos-list / inline-size; }
+.dos-cols {
+  display: none; gap: 6px 14px; padding: 10px 16px; border-bottom: 1px solid var(--ds-divider);
+  font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ds-text-muted);
+  span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* La case à cocher de chaque ligne décale la grille d'autant. */
+.dos-list--checks .dos-cols { padding-inline-start: 50px; }
+/* Largeur moyenne (aperçu ouvert vers 1440 px) : quatre colonnes, la prochaine action dessous sur toute la largeur. */
+@container dos-list (min-width: 700px) {
+  .dos-cols, .dos-line .pro-row { grid-template-columns: 36px minmax(0, 2.2fr) minmax(0, 2.6fr) minmax(0, 1.5fr) minmax(0, 1.5fr); }
+  .dos-cols { display: grid; span:nth-child(6) { display: none; } }
+  .dos-mark { grid-row: 1 / span 2; }
+  .dos-cell--subject { grid-column: 3; grid-row: 1; }
+  .dos-cell--amount { grid-column: 4; grid-row: 1; align-items: flex-start; text-align: start; }
+  .dos-dash { display: inline; }
+  .dos-line .pro-row__status { grid-column: 5; grid-row: 1; justify-self: start; align-self: center; }
+  .dos-cell--next, .dos-line .pro-row__work { grid-row: 2; }
+}
+/* Grande largeur : une colonne par information. */
+@container dos-list (min-width: 940px) {
+  .dos-cols, .dos-line .pro-row { grid-template-columns: 36px minmax(0, 2.2fr) minmax(0, 2.4fr) minmax(0, 1.4fr) minmax(0, 1.5fr) minmax(0, 2fr); }
+  .dos-cols span:nth-child(6) { display: block; }
+  .dos-mark { grid-row: 1; align-self: center; }
+  .dos-cell--next, .dos-line .pro-row__work { grid-column: 6; grid-row: 1; }
+  .dos-cell--next { flex-direction: column; flex-wrap: nowrap; gap: 2px; }
 }
 
 .dos-preview { display: flex; flex-direction: column; gap: 16px; font-size: 14px; color: var(--ds-text); }
@@ -21,6 +62,18 @@
 .dos-preview dl div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; }
 .dos-preview dt { color: var(--ds-text-muted); }
 .dos-preview dd { margin: 0; overflow-wrap: anywhere; }
+.dos-preview__more { display: block; }
+.dos-eyebrow { margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ds-text-muted); }
+.dos-preview h3.dos-eyebrow { margin: 0; font-size: 11.5px; color: var(--ds-text-muted); }
+.dos-figure {
+  margin: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--ds-radius-md); background: var(--ds-surface-offset);
+  strong { font-size: 20px; line-height: 1.25; color: var(--ds-marine); font-variant-numeric: tabular-nums; }
+}
+.dos-next {
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md);
+  strong { overflow-wrap: anywhere; }
+}
+.dos-next--late { border-color: var(--ds-error); background: var(--ds-error-hl); strong { color: var(--ds-error-text); } }
 .dos-preview__notes { margin: 0; line-height: 1.5; white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; }
 .dos-preview__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .dos-open {

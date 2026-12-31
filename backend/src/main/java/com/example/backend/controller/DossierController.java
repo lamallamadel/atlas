@@ -61,6 +61,9 @@ public class DossierController {
     @org.springframework.beans.factory.annotation.Autowired
     private com.example.backend.service.DossierFacetService dossierFacetService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.example.backend.service.DossierSummaryService dossierSummaryService;
+
     public DossierController(
             DossierService dossierService,
             com.example.backend.service.DossierMatchingService dossierMatchingService,
@@ -286,6 +289,21 @@ public class DossierController {
         return ResponseEntity.ok(
                 dossierFacetService.facets(
                         leadPhone, annonceId, leadSource, q, assignee, caseType));
+    }
+
+    @GetMapping("/summaries")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(
+            summary = "Résumé par type des dossiers d'une page",
+            description =
+                    "Pour chaque dossier demandé que l'utilisateur a le droit de voir : la"
+                            + " recherche ou le bien confié, le chiffre clé du type et la"
+                            + " prochaine échéance (SF-03 EX-CRM-051). Un dossier hors de sa"
+                            + " portée n'a pas d'entrée. 400 sans identifiant ou au-delà de"
+                            + " 100.")
+    public ResponseEntity<java.util.List<com.example.backend.dto.DossierSummaryResponse>> summaries(
+            @RequestParam java.util.List<Long> ids) {
+        return ResponseEntity.ok(dossierSummaryService.summaries(ids));
     }
 
     /** Corps de {@code POST /{id}/assign} : agent cible, ou {@code null} pour « à attribuer ». */
