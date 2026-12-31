@@ -166,4 +166,25 @@ describe('DossierApiService', () => {
     expect(req.request.body).toEqual({ status: DossierStatus.QUALIFIED });
     req.flush(mockResponse);
   });
+
+  it('la liste envoie le type et l’étape exacte (SF-03 EX-CRM-050)', () => {
+    service.list({ caseType: 'CRM_MANDATE_SALE', statusCode: 'CRM_OFFER_RECEIVED' }).subscribe();
+    const req = httpMock.expectOne(r => r.url === '/api/v1/dossiers');
+    expect(req.request.params.get('caseType')).toBe('CRM_MANDATE_SALE');
+    expect(req.request.params.get('statusCode')).toBe('CRM_OFFER_RECEIVED');
+    expect(req.request.params.has('status')).toBe(false);
+    req.flush({ content: [] });
+  });
+
+  it('les compteurs partent en une requête, avec les critères renseignés seulement (SF-03 EX-CRM-049)', () => {
+    const facets = { total: 3, types: [{ caseType: 'CRM_LEAD_BUY', count: 3 }], statuses: [], stages: [] };
+    let received: unknown;
+    service.facets({ q: 'salma', assignee: 'me', annonceId: 7, caseType: undefined, leadSource: '' }).subscribe(f => (received = f));
+    const req = httpMock.expectOne(r => r.url === '/api/v1/dossiers/facets');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.keys().sort()).toEqual(['annonceId', 'assignee', 'q']);
+    expect(req.request.params.get('annonceId')).toBe('7');
+    req.flush(facets);
+    expect(received).toEqual(facets);
+  });
 });

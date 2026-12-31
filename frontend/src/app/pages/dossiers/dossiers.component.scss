@@ -29,3 +29,23 @@
   &:hover { background: var(--ds-marine-hover); color: var(--ds-text-inverse); }
   &:focus-visible { outline: 2px solid var(--ds-primary); outline-offset: 2px; }
 }
+
+/* Filtre par type (SF-03 EX-CRM-049) : une puce par type, avec son repère et son compteur. */
+.dos-types { display: flex; flex-wrap: wrap; gap: 8px; }
+.dos-type {
+  display: inline-flex; align-items: center; gap: 10px; flex: none; min-height: 48px; padding: 6px 14px 6px 8px;
+  border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md); background: var(--ds-surface);
+  color: var(--ds-text); font: inherit; font-size: 13px; text-align: start; cursor: pointer;
+  &:hover { background: var(--ds-surface-offset); border-color: var(--ds-border); }
+  &:focus-visible { outline: 2px solid var(--ds-primary); outline-offset: 2px; }
+  &[aria-pressed='true'] { background: var(--ds-marine-hl); border-color: var(--ds-marine); box-shadow: inset 0 0 0 1px var(--ds-marine); }
+}
+.dos-type--all { padding-inline-start: 14px; font-weight: 600; }
+.dos-type__l { display: grid; font-weight: 600; line-height: 1.25; small { font-size: 11.5px; font-weight: 400; color: var(--ds-text-muted); } }
+.dos-type__n { font-size: 12px; font-weight: 700; color: var(--ds-text-muted); font-variant-numeric: tabular-nums; }
+:host-context([data-theme='dark']) .dos-type[aria-pressed='true'],
+:host-context(.dark-theme) .dos-type[aria-pressed='true'] { border-color: var(--ds-marine-light); box-shadow: inset 0 0 0 1px var(--ds-marine-light); }
+/* Sur téléphone, les types tiennent sur une ligne qui défile. */
+@media (max-width: 720px) {
+  .dos-types { flex-wrap: nowrap; overflow-x: auto; padding: 2px; margin: -2px; scrollbar-width: thin; }
+}

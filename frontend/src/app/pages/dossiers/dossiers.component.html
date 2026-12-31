@@ -20,9 +20,22 @@
     </ng-container>
   </ds-page-header>
 
+  <div class="dos-types" role="group" aria-label="Type de dossier">
+    <button type="button" class="dos-type dos-type--all" [attr.aria-pressed]="!selectedType" (click)="setType('')">
+      Tous les types@if (facets) {&ngsp;<span class="dos-type__n">{{ facets.total }}</span>}
+    </button>
+    @for (t of listedTypes; track t.code) {
+      <button type="button" class="dos-type" [attr.aria-pressed]="selectedType === t.code" (click)="setType(t.code)">
+        <ds-type-mark [icon]="t.icon" [tone]="t.tone" size="xs" />
+        <span class="dos-type__l">{{ t.label }}&ngsp;<small>{{ t.plural }}</small></span>
+        @if (facets) {&ngsp;<span class="dos-type__n">{{ typeCount(t.code) }}</span>}
+      </button>
+    }
+  </div>
+
   <div class="pro-bar">
     @if (viewMode === 'list') {
-      <ds-filter-bar label="des dossiers" [filters]="statusFilters" [activeFilter]="selectedStatus" [searchValue]="searchText"
+      <ds-filter-bar label="des dossiers" [filters]="statusFilters" [activeFilter]="activeStage" [searchValue]="searchText"
         searchPlaceholder="Nom ou téléphone" (filterChange)="onStatusFilterChange($event)" (searchChange)="onSearchChange($event)"></ds-filter-bar>
     } @else {
       <ds-filter-bar label="du kanban" searchPlaceholder="Nom ou téléphone" [searchValue]="searchText" (searchChange)="onSearchChange($event)"></ds-filter-bar>
@@ -68,7 +81,11 @@
       <ds-skeleton variant="rect" width="100%" height="420px" [animate]="true"></ds-skeleton>
     } @else if (!dossiers.length) {
       @if (narrowed) {
-        <ds-empty-state icon="search" title="Aucun dossier ne correspond" description="Changez la recherche ou les filtres."></ds-empty-state>
+        @if (emptyType) {
+          <ds-empty-state icon="folder" [title]="'Aucun dossier de type ' + emptyType" description="Choisissez un autre type, ou créez un dossier de ce type."></ds-empty-state>
+        } @else {
+          <ds-empty-state icon="search" title="Aucun dossier ne correspond" description="Changez la recherche ou les filtres."></ds-empty-state>
+        }
         <div class="pro-center"><ds-button variant="ghost" size="md" (dsClick)="clearFilters()">Voir tous les dossiers</ds-button></div>
       } @else {
         <ds-empty-state icon="folder" title="Aucun dossier" description="Créez votre premier dossier ou importez vos contacts."></ds-empty-state>

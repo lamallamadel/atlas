@@ -1,3 +1,11 @@
+# Changelog — dossiers-par-type-lot-2-2026-12-31
+
+- Liste des dossiers : une puce par type (Achat, Location, Mandat de vente, Mandat de location, Prospect) avec le nombre de dossiers, et « Tous les types ». Le tableau suit le type choisi.
+- Avec un type choisi, le filtre d'étape propose les étapes de ce type, dans l'ordre du workflow publié par l'agence (sinon du modèle système), avec leur nombre de dossiers. « Offre reçue » ne montre plus les mandats en négociation, que « Rendez-vous » confondait. Sans type, les six états communs restent, avec leur nombre.
+- Le type et l'étape restent dans l'adresse : on les retrouve au retour d'un dossier.
+- Serveur : `GET /api/v1/dossiers/facets` compte par type et par étape en une requête, sur les dossiers que l'utilisateur a le droit de voir ; `GET /api/v1/dossiers` accepte `statusCode` (étape exacte). Aucune migration.
+- SF-03 : EX-CRM-049 et 050 faites. Parcours 47.
+
 # Changelog — dossiers-par-type-lot-1-2026-12-31
 
 - Dossiers : chaque dossier porte le repère de son type (marine pour qui cherche un bien, cuivre pour qui confie un bien) et son libellé dans la liste, l'aperçu, le tableau, la carte mobile et le titre de la fiche. La fiche écrit aussi le rôle : « Acquéreur », « Locataire », « Vendeur », « Bailleur ».

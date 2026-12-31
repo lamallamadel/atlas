@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DOSSIER_TYPES, dossierType, dossierTypeLabel, dossierTypeOptions } from './dossier-types';
+import { DOSSIER_TYPES, LISTED_DOSSIER_TYPES, dossierType, dossierTypeLabel, dossierTypeOptions } from './dossier-types';
 
 describe('dossier-types (SF-03 EX-CRM-047)', () => {
   it('CA-CRM-13 : un mandat de location dit « Mandat de location » et « Bailleur », une location « Location » et « Locataire »', () => {
@@ -35,6 +35,13 @@ describe('dossier-types (SF-03 EX-CRM-047)', () => {
     expect(dossierTypeOptions(['CRM_MANDATE_SALE', 'CRM_LEAD_BUY'])).toEqual([
       { value: 'CRM_MANDATE_SALE', label: 'Mandat de vente' },
       { value: 'CRM_LEAD_BUY', label: 'Achat' },
+    ]);
+  });
+
+  it('EX-CRM-049 : le filtre de la liste propose les cinq types d’une agence, avec le rôle au pluriel, sans les démos', () => {
+    expect(LISTED_DOSSIER_TYPES.map(t => [t.code, t.plural])).toEqual([
+      ['CRM_LEAD_BUY', 'Acquéreurs'], ['CRM_LEAD_RENT', 'Locataires'], ['CRM_MANDATE_SALE', 'Vendeurs'],
+      ['CRM_MANDATE_RENT', 'Bailleurs'], ['CRM_LEAD', 'Prospects'],
     ]);
   });
 });

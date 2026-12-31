@@ -16,6 +16,8 @@ export interface DossierType {
   label: string;
   /** Rôle affiché de la personne du dossier. Les rôles des personnes liées ne changent pas. */
   role: string;
+  /** Le rôle au pluriel, sous le libellé dans le filtre de la liste : « Acquéreurs ». */
+  plural: string;
   family: DossierFamily;
   icon: DsIconName;
   /** Teinte du repère : marine pour qui cherche un bien, cuivre pour qui en confie un. */
@@ -28,22 +30,25 @@ export interface DossierType {
 
 const TONE: Record<DossierFamily, DsTypeMarkTone> = { lead: 'marine', mandate: 'copper', neutral: 'neutral' };
 
-const type = (code: string, label: string, role: string, family: DossierFamily, icon: DsIconName, documentsTab: string,
+const type = (code: string, label: string, role: string, plural: string, family: DossierFamily, icon: DsIconName, documentsTab: string,
   seeksProperty = family !== 'mandate'): DossierType =>
-  ({ code, label, role, family, icon, tone: TONE[family], documentsTab, seeksProperty });
+  ({ code, label, role, plural, family, icon, tone: TONE[family], documentsTab, seeksProperty });
 
 /** Dans l'ordre où les écrans les proposent. */
 export const DOSSIER_TYPES: readonly DossierType[] = [
-  type('CRM_LEAD_BUY', 'Achat', 'Acquéreur', 'lead', 'search', 'Compromis et documents'),
-  type('CRM_LEAD_RENT', 'Location', 'Locataire', 'lead', 'search', 'Bail et documents'),
-  type('CRM_MANDATE_SALE', 'Mandat de vente', 'Vendeur', 'mandate', 'building', 'Mandat et documents'),
-  type('CRM_MANDATE_RENT', 'Mandat de location', 'Bailleur', 'mandate', 'building', 'Mandat et documents'),
-  type('CRM_LEAD', 'Prospect', 'Client', 'neutral', 'user', 'Compromis et documents'),
-  type('CRM_LEAD_B2B_DEMO', 'Démo B2B', 'Agence', 'neutral', 'monitor', 'Documents', false),
+  type('CRM_LEAD_BUY', 'Achat', 'Acquéreur', 'Acquéreurs', 'lead', 'search', 'Compromis et documents'),
+  type('CRM_LEAD_RENT', 'Location', 'Locataire', 'Locataires', 'lead', 'search', 'Bail et documents'),
+  type('CRM_MANDATE_SALE', 'Mandat de vente', 'Vendeur', 'Vendeurs', 'mandate', 'building', 'Mandat et documents'),
+  type('CRM_MANDATE_RENT', 'Mandat de location', 'Bailleur', 'Bailleurs', 'mandate', 'building', 'Mandat et documents'),
+  type('CRM_LEAD', 'Prospect', 'Client', 'Prospects', 'neutral', 'user', 'Compromis et documents'),
+  type('CRM_LEAD_B2B_DEMO', 'Démo B2B', 'Agence', 'Agences', 'neutral', 'monitor', 'Documents', false),
 ];
 
+/** Types que la liste propose en filtre : ceux d'une agence. Les demandes de démo ont leur propre écran. */
+export const LISTED_DOSSIER_TYPES: readonly DossierType[] = DOSSIER_TYPES.filter(t => t.code !== 'CRM_LEAD_B2B_DEMO');
+
 /** Type absent ou inconnu de l'écran : rien d'affirmé, la fiche garde ses onglets d'aujourd'hui. */
-const UNKNOWN: DossierType = type('', '', 'Client', 'neutral', 'folder', 'Compromis et documents');
+const UNKNOWN: DossierType = type('', '', 'Client', 'Clients', 'neutral', 'folder', 'Compromis et documents');
 
 const BY_CODE = new Map(DOSSIER_TYPES.map(t => [t.code, t]));
 

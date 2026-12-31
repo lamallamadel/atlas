@@ -200,10 +200,30 @@ export interface DossierListParams {
   assignee?: string;
   /** Type de dossier, ex. CRM_LEAD_B2B_DEMO. */
   caseType?: string;
+  /** Étape exacte du workflow, ex. CRM_OFFER_RECEIVED (SF-03 EX-CRM-050). */
+  statusCode?: string;
   annonceId?: number;
   page?: number;
   size?: number;
   sort?: string;
+}
+
+/** Critères de la liste dont dépendent ses compteurs : tout sauf l'étape et la page. */
+export type DossierFacetParams = Pick<DossierListParams, 'leadPhone' | 'leadSource' | 'q' | 'assignee' | 'annonceId' | 'caseType'>;
+
+/**
+ * Compteurs de la liste (SF-03 EX-CRM-049 et 050), calculés par le serveur en une requête sur les
+ * dossiers que l'utilisateur a le droit de voir.
+ */
+export interface DossierFacets {
+  /** Tous types confondus : le total de la liste sans filtre de type ni d'étape. */
+  total: number;
+  /** Types qui ont au moins un dossier. */
+  types: { caseType: string; count: number }[];
+  /** Les six états communs, comptés dans le type choisi. */
+  statuses: { status: DossierStatus; count: number }[];
+  /** Étapes du type choisi, dans l'ordre du workflow de l'agence ; vide sans type. */
+  stages: { statusCode: string; label: string; stage: string | null; count: number }[];
 }
 
 export interface DossierBulkAssignRequest {
@@ -255,6 +275,9 @@ export class DossierApiService {
     if (params.caseType) {
       httpParams = httpParams.set('caseType', params.caseType);
     }
+    if (params.statusCode) {
+      httpParams = httpParams.set('statusCode', params.statusCode);
+    }
     if (params.q !== undefined && params.q !== '') {
       httpParams = httpParams.set('q', params.q);
     }
@@ -287,6 +310,21 @@ export class DossierApiService {
   patchStatus(id: number, status: DossierStatus): Observable<DossierResponse | StatusChangeRequestView> {
     const request: DossierStatusPatchRequest = { status };
     return this.http.patch<DossierResponse | StatusChangeRequestView>(`${this.apiUrl}/${id}/status`, request);
+  }
+
+  /**
+   * Compteurs par type et par étape pour les critères de la liste. Sans notification : la liste
+   * s'affiche sans ses compteurs si la requête échoue.
+   */
+  facets(params: DossierFacetParams = {}): Observable<DossierFacets> {
+    let httpParams = new HttpParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== null && value !== '') httpParams = httpParams.set(key, String(value));
+    }
+    return this.http.get<DossierFacets>(`${this.apiUrl}/facets`, {
+      params: httpParams,
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true),
+    });
   }
 
   /**
