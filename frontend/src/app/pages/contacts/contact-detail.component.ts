@@ -19,6 +19,8 @@ import { CUSTOMER_ROLE, contactName, contactRole, statusBadge } from '../../util
 type AffairRow = ContactSheet['dossiers'][number] & { listed: boolean; roles: ContactSheet['roles'] };
 
 /** Fiche d'un contact : coordonnées, dossiers, et comptes quand il est client. */
+import { dossierTypeLabel } from '../../utils/dossier-types';
+
 @Component({
   selector: 'app-contact-detail',
   standalone: true,
@@ -211,10 +213,9 @@ export class ContactDetailComponent {
     return rows;
   }
 
-  /** Achat, Location ou Mandat, d'après le type du dossier ; rien s'il est inconnu. */
+  /** Libellé du type du dossier (référentiel unique, SF-03 EX-CRM-047) ; rien s'il est inconnu. */
   kind(type: string | null): string {
-    const t = type ?? '';
-    return t.includes('MANDATE') ? (t.includes('RENT') ? 'Location' : 'Mandat') : t.includes('RENT') ? 'Location' : t.includes('BUY') ? 'Achat' : '';
+    return dossierTypeLabel(type);
   }
 
   since(createdAt: string | null): string | null {

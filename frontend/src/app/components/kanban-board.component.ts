@@ -1,6 +1,8 @@
 import { Component, OnInit, OnChanges, SimpleChanges, input, output, inject } from '@angular/core';
 import { isApprovalRequest } from '../services/status-approval-api.service';
 import { dossierOriginLabel } from '../utils/lead-source';
+import { dossierType } from '../utils/dossier-types';
+import { stageLabel } from '../utils/dossier-stages';
 import { CommonModule } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { DossierResponse, DossierStatus, DossierApiService } from '../services/dossier-api.service';
@@ -16,7 +18,6 @@ import {
 
 interface KanbanColumn {
   id: DossierStatus;
-  title: string;
   dossiers: DossierResponse[];
   allowedTransitions: DossierStatus[];
 }
@@ -73,12 +74,12 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
 
   private initializeColumns(): void {
     this.columns = [
-      { id: DossierStatus.NEW, title: 'Nouveau', dossiers: [], allowedTransitions: this.workflowTransitions[DossierStatus.NEW] },
-      { id: DossierStatus.QUALIFYING, title: 'Qualification', dossiers: [], allowedTransitions: this.workflowTransitions[DossierStatus.QUALIFYING] },
-      { id: DossierStatus.QUALIFIED, title: 'Qualifié', dossiers: [], allowedTransitions: this.workflowTransitions[DossierStatus.QUALIFIED] },
-      { id: DossierStatus.APPOINTMENT, title: 'Rendez-vous', dossiers: [], allowedTransitions: this.workflowTransitions[DossierStatus.APPOINTMENT] },
-      { id: DossierStatus.WON, title: 'Gagné', dossiers: [], allowedTransitions: this.workflowTransitions[DossierStatus.WON] },
-      { id: DossierStatus.LOST, title: 'Perdu', dossiers: [], allowedTransitions: this.workflowTransitions[DossierStatus.LOST] },
+      { id: DossierStatus.NEW, dossiers: [], allowedTransitions: this.workflowTransitions[DossierStatus.NEW] },
+      { id: DossierStatus.QUALIFYING, dossiers: [], allowedTransitions: this.workflowTransitions[DossierStatus.QUALIFYING] },
+      { id: DossierStatus.QUALIFIED, dossiers: [], allowedTransitions: this.workflowTransitions[DossierStatus.QUALIFIED] },
+      { id: DossierStatus.APPOINTMENT, dossiers: [], allowedTransitions: this.workflowTransitions[DossierStatus.APPOINTMENT] },
+      { id: DossierStatus.WON, dossiers: [], allowedTransitions: this.workflowTransitions[DossierStatus.WON] },
+      { id: DossierStatus.LOST, dossiers: [], allowedTransitions: this.workflowTransitions[DossierStatus.LOST] },
     ];
   }
 
@@ -112,7 +113,8 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
   private syncDsKanbanColumns(): void {
     this.dsKanbanColumns = this.filteredColumns.map((fc) => ({
       id: fc.id,
-      label: fc.title,
+      // Même mot que le filtre de la liste et la carte de statut (SF-03 EX-CRM-048).
+      label: stageLabel(fc.id),
       total: this.totals()?.[fc.id],
       color: this.columnDsColor(fc.id),
       cards: fc.dossiers.map((d) => this.dossierToKanbanCard(d)),
@@ -144,7 +146,9 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
   }
 
   private dossierToKanbanCard(d: DossierResponse): DsKanbanCard {
-    const subtitleParts = [d.leadPhone, d.annonceTitle].filter(Boolean) as string[];
+    // Le repère dit la famille, le mot dit le type : jamais la couleur seule (SF-03 EX-CRM-047).
+    const type = dossierType(d.caseType);
+    const subtitleParts = [type.label, d.leadPhone, d.annonceTitle].filter(Boolean) as string[];
     const tags: string[] = [];
     if (d.score !== null && d.score !== undefined) tags.push(`Score ${d.score}`);
     const src = dossierOriginLabel(d);
@@ -154,6 +158,8 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
       id: d.id,
       title: d.leadName?.trim() || `Dossier #${d.id}`,
       subtitle: subtitleParts.length ? subtitleParts.join(' · ') : undefined,
+      markIcon: type.icon,
+      markTone: type.tone,
       status: d.status,
       badge: `#${d.id}`,
       badgeStatus: this.dossierBadgeStatus(d.status),
@@ -209,7 +215,7 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
     }
   }
 
-  private columnTitle(status: DossierStatus): string { return this.columns.find((c) => c.id === status)?.title ?? status; }
+  private columnTitle(status: DossierStatus): string { return stageLabel(status); }
   private isTransitionAllowed(from: DossierStatus, to: DossierStatus): boolean { return this.workflowTransitions[from]?.includes(to) || false; }
 
   onKanbanCardClick(card: DsKanbanCard): void {

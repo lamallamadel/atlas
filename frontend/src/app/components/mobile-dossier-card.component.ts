@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { dossierOriginLabel } from '../utils/lead-source';
 import { DossierResponse } from '../services/dossier-api.service';
 import { SwipeGestureDirective } from '../directives/swipe-gesture.directive';
@@ -6,7 +6,8 @@ import { BadgeStatusComponent } from './badge-status.component';
 import { DateFormatPipe } from '../pipes/date-format.pipe';
 import { PhoneFormatPipe } from '../pipes/phone-format.pipe';
 import { CommonModule } from '@angular/common';
-import { DsIconComponent, DsButtonComponent } from '../design-system';
+import { DsIconComponent, DsButtonComponent, DsTypeMarkComponent } from '../design-system';
+import { dossierType } from '../utils/dossier-types';
 
 export interface DossierAction {
   type: 'call' | 'message' | 'view' | 'more';
@@ -49,10 +50,11 @@ export interface DossierAction {
       <div class="card-content">
         <div class="card-header">
           <div class="card-title-row" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px;">
+            <ds-type-mark [icon]="type().icon" [tone]="type().tone" size="xs" />
             <h3 class="card-title" style="margin: 0; font-size: 16px; font-weight: 700; color: var(--ds-marine); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;"><button type="button" class="card-open" (click)="open($event)">{{ dossier().leadName || 'Sans nom' }}</button></h3>
             <app-badge-status [status]="dossier().status" entityType="dossier"></app-badge-status>
           </div>
-          <p class="card-subtitle" style="margin: 0; font-size: 13px; color: var(--ds-text-muted);">{{ dossier().leadPhone | phoneFormat }}</p>
+          <p class="card-subtitle" style="margin: 0; font-size: 13px; color: var(--ds-text-muted);">@if (type().label) { {{ type().label }}@if (dossier().leadPhone) { <span aria-hidden="true"> · </span> } }{{ dossier().leadPhone | phoneFormat }}</p>
         </div>
     
         <div class="card-meta" style="display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
@@ -180,10 +182,12 @@ export interface DossierAction {
       border-bottom: 1px solid var(--ds-divider);
     }
   `],
-    imports: [CommonModule, SwipeGestureDirective, BadgeStatusComponent, DateFormatPipe, PhoneFormatPipe, DsIconComponent, DsButtonComponent]
+    imports: [CommonModule, SwipeGestureDirective, BadgeStatusComponent, DateFormatPipe, PhoneFormatPipe, DsIconComponent, DsButtonComponent, DsTypeMarkComponent]
 })
 export class MobileDossierCardComponent {
   readonly dossier = input.required<DossierResponse>();
+  /** Libellé et repère du type (référentiel unique, SF-03 EX-CRM-047). */
+  readonly type = computed(() => dossierType(this.dossier().caseType));
   /** Source lisible (jamais un code comme BOURSE_MANDATS). */
   origin(): string | null {
     return dossierOriginLabel(this.dossier());

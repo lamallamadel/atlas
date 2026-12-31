@@ -22,6 +22,7 @@ export { DsTabsComponent }           from './primitives/ds-tabs/ds-tabs.componen
 export { DsFilterChipComponent }     from './primitives/ds-filter-chip/ds-filter-chip.component';
 export { DsAvatarComponent }         from './primitives/ds-avatar/ds-avatar.component';
 export { DsSwitchComponent }         from './primitives/ds-switch/ds-switch.component';
+export { DsTypeMarkComponent }       from './primitives/ds-type-mark/ds-type-mark.component';
 
 export { DsToastComponent }          from './primitives/ds-toast/ds-toast.component';
 export { DsToastContainerComponent } from './primitives/ds-toast/ds-toast-container.component';
@@ -37,6 +38,7 @@ export type { DsIconName, DsIconSize } from './icons/ds-icon.component';
 /* ── Types & Interfaces ── */
 export type { DsButtonVariant, DsButtonSize } from './primitives/ds-button/ds-button.component';
 export type { DsBadgeStatus } from './primitives/ds-badge/ds-badge.component';
+export type { DsTypeMarkTone, DsTypeMarkSize } from './primitives/ds-type-mark/ds-type-mark.component';
 export type { DsProgressBarVariant } from './primitives/ds-progress-bar/ds-progress-bar.component';
 export type { DsSelectOption } from './primitives/ds-select/ds-select.component';
 export type { DsTextareaResize } from './primitives/ds-textarea/ds-textarea.component';

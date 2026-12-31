@@ -1,3 +1,5 @@
+import { stageLabel } from './dossier-stages';
+
 /** Familles de la chronologie d'un dossier (filtres de l'onglet Activité). */
 export type ActivityCategory = 'msg' | 'call' | 'visit' | 'step' | 'note';
 
@@ -30,18 +32,11 @@ const TITLE: Record<string, string> = {
   APPOINTMENT_MOVED_IN_CALENDAR: 'Rendez-vous déplacé depuis l’agenda', APPOINTMENT_REMOVED_IN_CALENDAR: 'Rendez-vous retiré de l’agenda : à confirmer',
   CONSENT_GRANTED: 'Accord donné', CONSENT_REVOKED: 'Accord retiré', CONSENT_RENEWED: 'Accord renouvelé',
 };
-const STATUS: Record<string, string> = {
-  CRM_NEW: 'Nouveau', CRM_QUALIFYING: 'En qualification', CRM_QUALIFIED: 'Qualifié', CRM_VISIT_PLANNED: 'Visite planifiée',
-  CRM_CLOSED_WON: 'Gagné', CRM_CLOSED_LOST: 'Perdu', CRM_MANDATE_PENDING: 'Mandat à signer', CRM_MANDATE_SIGNED: 'Mandat signé',
-  CRM_LISTED: 'En vente', CRM_VISIT_DONE: 'Visite faite', CRM_OFFER_RECEIVED: 'Offre reçue', CRM_NEGOTIATION: 'Négociation',
-  CRM_COMPROMISE_SIGNED: 'Compromis signé', B2B_NEW: 'Nouvelle demande', B2B_QUALIFIED: 'Qualifiée', B2B_SCHEDULED: 'Démo planifiée',
-  B2B_DONE: 'Démo réalisée', B2B_WON: 'Gagnée', B2B_LOST: 'Perdue',
-  NEW: 'Nouveau', QUALIFYING: 'En qualification', QUALIFIED: 'Qualifié', APPOINTMENT: 'Rendez-vous', WON: 'Gagné', LOST: 'Perdu',
-};
 const CHANNEL: Record<string, string> = { WHATSAPP: 'WhatsApp', EMAIL: 'e-mail', SMS: 'SMS', PHONE: 'téléphone', CHAT: 'espace client', IN_APP: 'Atlas' };
 const PURPOSE: Record<string, string> = { MARKETING: 'prospection', TRANSACTIONNEL: 'suivi du dossier', PROFILING: 'profilage' };
 
-export const statusLabel = (code: string) => STATUS[code] ?? code;
+/** Libellé d'une étape : un seul jeu pour tous les écrans (utils/dossier-stages). */
+export const statusLabel = stageLabel;
 const status = statusLabel;
 const channel = (code: string) => CHANNEL[code] ?? code;
 const dateFr = (iso: string) => {

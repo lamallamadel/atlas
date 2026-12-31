@@ -197,7 +197,7 @@ describe('mise en page de la fiche contact', () => {
     http.expectOne('/api/v1/contacts/0').flush({
       contact: { ...contact(5, 'Nadia Benali'), phone: '0662000017', createdAt: '2026-12-12T10:00:00' },
       company: { id: 2, name: 'Benali Conseil', ice: '001234567000089', rcNumber: null },
-      dossiers: [{ id: 41, caseType: 'BUY', statusCode: 'QUALIFIED', agent: 'Salma I.', createdAt: '2026-12-18T09:00:00' }],
+      dossiers: [{ id: 41, caseType: 'CRM_LEAD_BUY', statusCode: 'QUALIFIED', agent: 'Salma I.', createdAt: '2026-12-18T09:00:00' }],
       customers: [],
       roles: [{ dossierId: 41, role: 'BUYER', from: '2026-12-18', to: null }],
     });
@@ -230,7 +230,7 @@ describe('dossiers et rôles réunis', () => {
     const c = TestBed.createComponent(ContactDetailComponent).componentInstance;
     const rows = c.affairs({
       contact: contact(5, 'Nadia'), company: null, customers: [],
-      dossiers: [{ id: 41, caseType: 'BUY', statusCode: 'NEW', agent: null, createdAt: '2026-12-18T09:00:00' }],
+      dossiers: [{ id: 41, caseType: 'CRM_LEAD_BUY', statusCode: 'NEW', agent: null, createdAt: '2026-12-18T09:00:00' }],
       roles: [
         { dossierId: 41, role: 'CO_BUYER', from: '2026-12-18', to: null },
         { dossierId: 12, role: 'SELLER', from: '2024-01-04', to: '2024-05-20' },

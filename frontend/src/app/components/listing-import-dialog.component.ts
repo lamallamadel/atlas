@@ -17,6 +17,7 @@ import {
   DsDialogContentComponent,
   DsDialogActionsComponent
 } from '../design-system';
+import { dossierTypeOptions } from '../utils/dossier-types';
 import {
   ConsentChannel,
   DuplicateMode,
@@ -78,12 +79,7 @@ const TEXTS: Record<ImportKind, { title: string; intro: string; item: string; ru
 };
 
 /** Types qu'un import de dossiers peut créer (SF-03, EX-CRM-040). */
-const CASE_TYPES: DsSelectOption[] = [
-  { value: 'CRM_LEAD_BUY', label: 'Acquéreur' },
-  { value: 'CRM_LEAD_RENT', label: 'Locataire' },
-  { value: 'CRM_MANDATE_SALE', label: 'Mandat de vente' },
-  { value: 'CRM_MANDATE_RENT', label: 'Mandat de location' }
-];
+const CASE_TYPES: DsSelectOption[] = dossierTypeOptions(['CRM_LEAD_BUY', 'CRM_LEAD_RENT', 'CRM_MANDATE_SALE', 'CRM_MANDATE_RENT']);
 
 const CHANNELS: { value: ConsentChannel; label: string }[] = [
   { value: 'WHATSAPP', label: 'WhatsApp' },

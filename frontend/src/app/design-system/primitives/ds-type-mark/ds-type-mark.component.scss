@@ -1,0 +1,24 @@
+:host { display: inline-flex; flex: none; }
+
+.ds-type-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+
+  /* ── Tailles ── */
+  &--xs { width: 24px; height: 24px; border-radius: var(--ds-radius-sm); }
+  &--md { width: 36px; height: 36px; border-radius: var(--ds-radius-md); }
+  &--lg { width: 48px; height: 48px; border-radius: var(--ds-radius-lg); }
+
+  /* ── Teintes ── */
+  &--neutral { background: var(--ds-surface-offset); color: var(--ds-text-muted); }
+  &--marine  { background: var(--ds-marine-hl);      color: var(--ds-marine); }
+  &--copper  { background: var(--ds-primary-hl);     color: var(--ds-primary-active); }
+}
+
+// Thème sombre : la classe est hors du composant ; :host-context la voit malgré l'encapsulation.
+:host-context([data-theme='dark']) .ds-type-mark--marine,
+:host-context(.dark-theme) .ds-type-mark--marine { color: var(--ds-marine-light); }
+:host-context([data-theme='dark']) .ds-type-mark--copper,
+:host-context(.dark-theme) .ds-type-mark--copper { color: var(--ds-primary); }
