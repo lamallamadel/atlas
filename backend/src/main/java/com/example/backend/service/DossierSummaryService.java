@@ -4,10 +4,12 @@ import com.example.backend.dto.DossierSearchCriteria;
 import com.example.backend.dto.DossierSummaryResponse;
 import com.example.backend.dto.DossierSummaryResponse.Amount;
 import com.example.backend.dto.DossierSummaryResponse.NextStep;
+import com.example.backend.dto.DossierSummaryResponse.PieceProgress;
 import com.example.backend.dto.DossierSummaryResponse.Subject;
 import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.entity.enums.TaskStatus;
+import com.example.backend.pieces.DossierPieceService;
 import com.example.backend.util.TenantContext;
 import com.example.backend.workflow.DossierStatusCodes;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -49,8 +51,13 @@ public class DossierSummaryService {
 
     private final EntityManager entityManager;
     private final ObjectMapper objectMapper;
+    private final DossierPieceService pieceService;
 
-    public DossierSummaryService(EntityManager entityManager, ObjectMapper objectMapper) {
+    public DossierSummaryService(
+            EntityManager entityManager,
+            ObjectMapper objectMapper,
+            DossierPieceService pieceService) {
+        this.pieceService = pieceService;
         this.entityManager = entityManager;
         this.objectMapper = objectMapper;
     }
@@ -94,6 +101,9 @@ public class DossierSummaryService {
         }
         Map<Long, Good> goods = goods(rows.values());
         Map<Long, NextStep> next = nextSteps(rows.keySet(), LocalDateTime.now());
+        Map<Long, String> caseTypes = new HashMap<>();
+        rows.forEach((id, row) -> caseTypes.put(id, row.caseType()));
+        Map<Long, DossierPieceService.Progress> pieces = pieceService.progress(caseTypes);
 
         List<DossierSummaryResponse> summaries = new ArrayList<>();
         for (Long id : ids) {
@@ -109,7 +119,8 @@ public class DossierSummaryService {
                             row.caseType(),
                             row.mandate() ? property(good) : search(criteria),
                             row.mandate() ? price(row, good) : budget(row, criteria),
-                            next.get(id)));
+                            next.get(id),
+                            pieces(pieces.get(id))));
         }
         return summaries;
     }
@@ -340,6 +351,10 @@ public class DossierSummaryService {
     }
 
     /** Garde la plus proche ; ce qui n'a pas de date passe après tout ce qui en a une. */
+    private static PieceProgress pieces(DossierPieceService.Progress progress) {
+        return progress == null ? null : new PieceProgress(progress.received(), progress.total());
+    }
+
     private static void keepEarliest(Map<Long, NextStep> next, Long dossierId, NextStep candidate) {
         NextStep kept = next.get(dossierId);
         if (kept == null || before(candidate, kept)) {

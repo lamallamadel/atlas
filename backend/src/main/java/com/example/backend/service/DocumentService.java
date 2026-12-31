@@ -5,6 +5,7 @@ import com.example.backend.dto.DocumentResponse;
 import com.example.backend.entity.DocumentEntity;
 import com.example.backend.entity.Dossier;
 import com.example.backend.exception.FileValidationException;
+import com.example.backend.pieces.DossierPieceService;
 import com.example.backend.repository.DocumentRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.util.TenantContext;
@@ -50,6 +51,7 @@ public class DocumentService {
     private final DossierRepository dossierRepository;
     private final DocumentMapper documentMapper;
     private final FileStorageStrategy fileStorageStrategy;
+    private final DossierPieceService pieces;
 
     @Value("${storage.max-file-size:10485760}")
     private long maxFileSize;
@@ -58,11 +60,13 @@ public class DocumentService {
             DocumentRepository documentRepository,
             DossierRepository dossierRepository,
             DocumentMapper documentMapper,
-            FileStorageStrategy fileStorageStrategy) {
+            FileStorageStrategy fileStorageStrategy,
+            DossierPieceService pieces) {
         this.documentRepository = documentRepository;
         this.dossierRepository = dossierRepository;
         this.documentMapper = documentMapper;
         this.fileStorageStrategy = fileStorageStrategy;
+        this.pieces = pieces;
     }
 
     /**
@@ -107,6 +111,16 @@ public class DocumentService {
 
     @Transactional
     public DocumentResponse upload(Long dossierId, MultipartFile file, String category) {
+        return upload(dossierId, file, category, null);
+    }
+
+    /**
+     * @param pieceCode pièce attendue du dossier que ce document justifie (SF-03 EX-CRM-061) ; vide
+     *     pour un document sans pièce
+     */
+    @Transactional
+    public DocumentResponse upload(
+            Long dossierId, MultipartFile file, String category, String pieceCode) {
         String orgId = TenantContext.getOrgId();
         if (orgId == null) {
             throw new IllegalStateException("Organization ID not found in context");
@@ -125,6 +139,8 @@ public class DocumentService {
         }
 
         validateFile(file);
+        // Avant d'enregistrer le fichier : une pièce que ce type n'attend pas est refusée (400).
+        String piece = pieces.codeForUpload(dossier, pieceCode);
 
         performVirusScan(file);
 
@@ -147,6 +163,7 @@ public class DocumentService {
             document.setStoragePath(storagePath);
             document.setContentType(contentType);
             document.setCategory(category);
+            document.setPieceCode(piece);
             document.setUploadedBy(getCurrentUserId());
 
             LocalDateTime now = LocalDateTime.now();
@@ -189,6 +206,12 @@ public class DocumentService {
         }
 
         return fileStorageStrategy.retrieve(document.getStoragePath());
+    }
+
+    /** Rattache un document à une pièce attendue de son dossier, ou le détache (code vide). */
+    @Transactional
+    public DocumentResponse setPiece(Long documentId, String pieceCode) {
+        return documentMapper.toResponse(pieces.attach(documentId, pieceCode));
     }
 
     /** L'agent montre ou cache un document dans l'espace client du dossier. */

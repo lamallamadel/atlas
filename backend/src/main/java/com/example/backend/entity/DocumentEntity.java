@@ -51,6 +51,13 @@ public class DocumentEntity extends BaseEntity {
     @Column(name = "shared_with_client", nullable = false)
     private boolean sharedWithClient;
 
+    /**
+     * Pièce attendue du dossier que ce document justifie (V269, SF-03 EX-CRM-059) ; vide quand il
+     * n'est rattaché à aucune pièce.
+     */
+    @Column(name = "piece_code", length = 64)
+    private String pieceCode;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "dossier_id", insertable = false, updatable = false)
     private Dossier dossier;
@@ -133,6 +140,14 @@ public class DocumentEntity extends BaseEntity {
 
     public void setCategory(String category) {
         this.category = category;
+    }
+
+    public String getPieceCode() {
+        return pieceCode;
+    }
+
+    public void setPieceCode(String pieceCode) {
+        this.pieceCode = pieceCode;
     }
 
     public boolean isSharedWithClient() {
