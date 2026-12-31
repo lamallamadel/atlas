@@ -1,7 +1,7 @@
 # SF-33 Agents IA : plan d'implémentation
 
 > **Objet** : livrer la spécification SF-33 en entier, lots 0 à 8, en suivant la maquette cliquable `frontend/design-system-source/agents-ia.html` (9 écrans, 59 états, 11 rôles, 84 exigences).  
-> **Statut** : proposition. La partie documents du lot 0 (demande de fusion 0.1) est faite ; le reste est à valider.  
+> **Statut** : proposition. Le lot 0 est fait (demandes de fusion 0.1, PR 310, et 0.2, PR 311) ; le reste est à valider.  
 > **Date** : 2026-12-31.  
 > **Responsable** : Adel.  
 > **Sources** : `docs/atlas-immobilier/02_fonctionnel/specs/SF-33_agents_ia.md` (source de vérité), la maquette, et le dépôt lu au commit `94cafa2` de `master`.  
@@ -174,11 +174,12 @@ Chaque lot se termine par les contrôles communs du § 8. Les lignes « Fini qua
 - **Exigences.** EX-AGT-037, EX-AGT-038. Le lot reprend sans les changer EX-AGT-030 à 033, 035 et 036, faites au lot A0.
 - **Règles.** R-AGT-06, R-AGT-08, R-AGT-09.
 - **Maquette.** `#dossier/propose/agent`, onglet « Fil » : résumé d'une phrase, critères, échanges, mention « Texte saisi par le visiteur ». Vues de droits : `#dossier/propose/agent2` (dossier d'un collègue, refusé), `#dossier/propose/owner` (visiteur transmis sur son annonce), `#dossier/propose/comptable` (refusé), `#dossier/propose/support` (lecture seule).
-- **Serveur.** `PortalAssistantService.HandoffRequest` : le champ `transcript` (40 lignes libres de 600 caractères) laisse la place à une liste d'étapes typées (recherche, question sur un champ de la fiche, saisie libre, annonce concernée). `handoffText` écrit lui-même les phrases de l'assistant à partir des étapes et des champs publiés, marque la saisie libre « Texte saisi par le visiteur », et écarte toute étape qui porte sur une autre annonce que celle choisie.
-- **Écran.** `portal-assistant.component.ts` et `services/portal-assistant.service.ts` envoient les étapes au lieu des lignes. Le fil du dossier affiche le texte tel que le serveur l'a écrit.
+- **Serveur (fait, PR 311).** `PortalAssistantService.HandoffRequest` : le champ `transcript` (40 lignes libres de 600 caractères) laisse la place à `steps`, 40 étapes typées au plus. Une étape porte l'annonce concernée et, soit une question (`QUESTION`, avec son sujet : prix, surface, quartier, équipements, autres informations, adresse, négociation, visite), soit un texte saisi (`TEXT`, 600 caractères au plus). Les critères de recherche restent dans `criteria`. `HandoffText.write` écrit lui-même les phrases de l'assistant à partir des sujets et des champs publiés de l'annonce, met chaque texte saisi sur une ligne derrière « Texte saisi par le visiteur », et écarte toute étape qui porte sur une autre annonce que celle choisie. Un `transcript` encore envoyé est ignoré.
+- **Écran (fait, PR 311).** `portal-assistant.component.ts` et `services/portal-assistant.service.ts` envoient les étapes au lieu des lignes : les questions choisies, les textes saisis sur l'annonce ouverte, jamais une phrase de l'assistant ni une phrase de recherche. Quand le visiteur ouvre une autre annonce, ses questions sont de nouveau proposées. Le fil du dossier affiche le texte tel que le serveur l'a écrit, sans changement d'écran dans le CRM.
 - **Documents.** `specs/SF-33_agents_ia.md` avec les six corrections du § 3 ; `specs/README.md` ; `02_regles_metier.md` (R-AGT-01 à 28) ; `00_nomenclature_codes.md` (codes du § 6 de SF-33) ; maquette dans `frontend/design-system-source/` (§ 10) ; `05_roadmap/02_backlog_mvp_execution.md` et `03_registre_changements.md`.
 - **Tests.** CA-AGT-016, CA-AGT-017 dans `PortalAssistantBackendE2ETest` ; `PortalAssistantServiceTest` pour la reconstruction du texte ; `portal-assistant.component.spec.ts` pour le nouveau corps. CA-AGT-010, 011, 012, 014 et 015, écrits au lot A0, restent verts.
-- **Demandes de fusion.** 0.1 Documents et maquette (0,5 à 1 jour). 0.2 Passage de main écrit par le serveur (1,5 à 2 jours).
+- **Demandes de fusion.** 0.1 Documents et maquette (0,5 à 1 jour), PR 310. 0.2 Passage de main écrit par le serveur (1,5 à 2 jours), PR 311.
+- **Reste après le lot.** La fenêtre dit encore « cette conversation » au visiteur : texte à revoir au lot 2, avec la relecture de l'arabe.
 - **Fini quand.** Un corps qui contient « Assistant : prix négocié » ne produit aucune parole de l'assistant dans le dossier, et une conversation sur deux annonces ne laisse dans le dossier que la seconde.
 
 ### Lot 1 — Écran Agents IA (4 à 6 jours)
