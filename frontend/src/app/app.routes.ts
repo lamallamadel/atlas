@@ -112,6 +112,8 @@ export const routes: Routes = [
       { path: 'assistant/competences',  loadComponent: () => import('./pages/assistant/assistant-skills.component').then(m => m.AssistantSkillsComponent), data: { animation: 'AssistantSkillsPage' } },
       { path: 'tasks',         loadComponent: () => import('./components/task-list.component').then(m => m.TaskListComponent),             data: { animation: 'TasksPage' } },
       { path: 'calendar',      loadComponent: () => import('./components/calendar-view.component').then(m => m.CalendarViewComponent),         data: { animation: 'CalendarPage' } },
+      // Agents IA de l'agence (SF-33) : l'administrateur allume et éteint, le manager et l'accès support lisent.
+      { path: 'agents-ia',     loadComponent: () => import('./pages/agents-ia/agents-ia.component').then(m => m.AgentsIaComponent), canActivate: [RoleGuard], data: { animation: 'AgentsIaPage', roles: ['ADMIN', 'MANAGER', 'SUPER_ADMIN'] } },
       // Réunions d'équipe et absences (SF-32), module `module.meeting`.
       { path: 'reunions',      loadComponent: () => import('./pages/reunions/reunions.component').then(m => m.ReunionsComponent), data: { animation: 'ReunionsPage' } },
       { path: 'reunions/:id/compte-rendu', loadComponent: () => import('./pages/reunions/meeting-report.component').then(m => m.MeetingReportComponent), data: { animation: 'CompteRenduPage' } },

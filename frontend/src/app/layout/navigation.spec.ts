@@ -48,6 +48,19 @@ describe('navigation', () => {
     expect(ids(base)).not.toContain('envois');
   });
 
+  it('montre Agents IA à l’administrateur et au manager, dès qu’un de ses modules est ouvert (CA-AGT-057)', () => {
+    const manager = { ...base, manager: true };
+    expect(ids(manager)).toContain('agents-ia');
+    expect(ids({ ...manager, admin: true })).toContain('agents-ia');
+    expect(ids(base)).not.toContain('agents-ia');
+    expect(ids({ ...manager, feature: (k: string) => k === 'module.agent.valuation' })).toContain('agents-ia');
+    expect(ids({ ...manager, feature: (k: string) => !k.startsWith('module.agent.') })).not.toContain('agents-ia');
+    expect(ids({ ...base, agencyMember: false, accountant: true })).not.toContain('agents-ia');
+    const entry = NAV_GROUPS.find((g) => g.id === 'administration')!.items.find((i) => i.id === 'agents-ia')!;
+    expect(entry.label).toBe('Agents IA');
+    expect(entry.route).toBe('/pro/agents-ia');
+  });
+
   it('montre la plateforme au super administrateur seulement', () => {
     expect(ids({ ...base, superAdmin: true, admin: true, manager: true })).toEqual(
       expect.arrayContaining(['a-traiter', 'reglages', 'moderation', 'organisations', 'demandes-agences', 'zones', 'abonnements', 'usage-agences', 'journal']),
