@@ -17,6 +17,7 @@
       { href: 'annonce-detail.html', label: 'Annonce · détail' },
       { href: 'calendar.html', label: 'Calendrier & tâches' },
       { href: 'meeting.html', label: 'Atlas Meeting' },
+      { href: 'agents-ia.html', label: 'Agents IA' },
     ]},
   ];
 
