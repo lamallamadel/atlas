@@ -1,7 +1,7 @@
 # SF-33 Agents IA : l'agence confie quatre tâches répétitives à Atlas, valide ce qui part et garde ses frontières
 
 > **Type** : AS-IS (lot A0, assistant du portail sans IA) + TO-BE (lots 0 à 8)  
-> **Statut** : Brouillon. Assistant du portail sans IA fait le 2026-12-30 (PR 295) et complété le 2026-12-31 (PR 303) ; tout le reste est à faire. Rédigé à partir de la spécification « Écran Agents d'Atlas » du 2026-12-30 et de sa revue du 2026-12-31.  
+> **Statut** : Brouillon. Assistant du portail sans IA fait le 2026-12-30 (PR 295) et complété le 2026-12-31 (PR 303) ; passage de main écrit par le serveur fait le 2026-12-31 (lot 0, PR 311) ; tout le reste est à faire. Rédigé à partir de la spécification « Écran Agents d'Atlas » du 2026-12-30 et de sa revue du 2026-12-31.  
 > **Source de vérité** : Oui (assistant du portail, suivi des leads, estimation du bien, diffusion des annonces, écran Agents IA, volet plateforme)  
 > **Responsable** : Adel  
 > **Dernière vérification** : 2026-12-31, commit `94cafa2`  
@@ -28,7 +28,7 @@ Dans ce document, « agent IA » désigne toujours le logiciel. « Agent » seul
 | Lot | Contenu | État | Charge (jours) |
 |---|---|---|---|
 | A0 | Assistant du portail sans IA : fenêtre, recherche guidée, réponses tirées de la fiche, saisie libre lue par mots-clés, passage de main, modes `ATLAS` et `AGENCY` | Fait le 2026-12-30 et le 2026-12-31 ; interrupteur unique pour tout le serveur, éteint par défaut | — |
-| 0 | Cette spécification, codes, passage de main reconstruit par le serveur | À faire | 2 à 3 |
+| 0 | Cette spécification, codes, passage de main reconstruit par le serveur | Fait le 2026-12-31 (PR 310 : documents et maquette ; PR 311 : passage de main) | 2 à 3 |
 | 1 | Écran Agents IA : cartes, états, quotas, aperçu | À faire | 4 à 6 |
 | 2 | Assistant du portail, suite sans IA : interrupteur par agence, plafond, accueil, accord nominatif, doublons, parcours Playwright | À faire | 5 à 8 |
 | 3 | Diffusion : contrôle de qualité, surveillance des flux, alertes | À faire | 5 à 8 |
@@ -121,8 +121,8 @@ Le client qui a un espace par lien personnel n'a pas d'assistant dans cette vers
 | EX-AGT-034 | Sur le domaine d'une agence, la recherche et le passage de main doivent se limiter à ses annonces ; la limite de la recherche doit être imposée par le serveur d'après le domaine. | A0 pour le passage de main et l'écran ; 2 pour le serveur |
 | EX-AGT-035 | Le passage de main doit exiger une annonce choisie, un nom, un téléphone ou un e-mail, et l'accord ; il crée un dossier dans l'agence de l'annonce avec un consentement de suivi de la demande et sa preuve. | A0 |
 | EX-AGT-036 | Rien de la conversation ne doit être gardé par le serveur avant le passage de main, et la fenêtre doit le dire. | A0 |
-| EX-AGT-037 | Le serveur doit écrire lui-même le texte du passage de main : une phrase de résumé, les critères, puis les échanges. Ce que le visiteur a tapé doit y être marqué « Texte saisi par le visiteur ». | 0 |
-| EX-AGT-038 | Le dossier ne doit recevoir que les critères de recherche et les échanges sur l'annonce choisie ; aucune ligne sur une autre annonce. | 0 |
+| EX-AGT-037 | Le serveur doit écrire lui-même le texte du passage de main : une phrase de résumé, les critères, puis les échanges. Ce que le visiteur a tapé doit y être marqué « Texte saisi par le visiteur ». | 0, fait le 2026-12-31 (PR 311) |
+| EX-AGT-038 | Le dossier ne doit recevoir que les critères de recherche et les échanges sur l'annonce choisie ; aucune ligne sur une autre annonce. | 0, fait le 2026-12-31 (PR 311) |
 | EX-AGT-039 | Chaque agence doit avoir son interrupteur. Éteint, l'assistant disparaît de son domaine ; sur le portail commun, ses annonces restent citées et le visiteur est envoyé vers le formulaire de contact de la fiche. | 2 |
 | EX-AGT-040 | Un plafond de conversations par jour doit s'appliquer par agence et pour le portail commun ; l'ouverture d'une fenêtre est comptée sans donnée personnelle. | 2 |
 | EX-AGT-041 | L'assistant doit être présent sur la page d'accueil. | 2 |
@@ -237,8 +237,8 @@ Le client qui a un espace par lien personnel n'a pas d'assistant dans cette vers
 | R-AGT-05 | L'assistant classe comme la recherche du portail. Aucune mise en avant payante n'y entre. | `PortalPublicController` |
 | R-AGT-06 | Le dossier va à l'annonceur de l'annonce choisie. Sans annonce choisie, pas de dossier. | `PortalAssistantService.handoff`, `PublicLeadService` |
 | R-AGT-07 | En mode `ATLAS`, Atlas répond du traitement jusqu'au passage de main, puis l'annonceur ; en mode `AGENCY`, l'agence en répond et Atlas est son sous-traitant. | Mentions de la fenêtre, registre des traitements |
-| R-AGT-08 | Le dossier ne reçoit que les critères et les échanges sur l'annonce choisie. | `PortalAssistantService.handoffText` |
-| R-AGT-09 | Un texte venu du navigateur n'est jamais présenté comme une parole de l'assistant. | `PortalAssistantService.handoffText` |
+| R-AGT-08 | Le dossier ne reçoit que les critères et les échanges sur l'annonce choisie. | `HandoffText.write` (étapes d'une autre annonce écartées) |
+| R-AGT-09 | Un texte venu du navigateur n'est jamais présenté comme une parole de l'assistant. | `HandoffText.write` (réponses réécrites d'après la fiche publiée, texte saisi sur une ligne et marqué) |
 | R-AGT-10 | Les conversations du portail et les messages de suivi ne servent ni à entraîner un modèle, ni à cibler un visiteur. | Conservation, contrat du fournisseur |
 | R-AGT-11 | Plan de suivi : J+1, J+3, J+7, J+14 par défaut, quatre messages au plus sans réponse. | Service du plan de suivi |
 | R-AGT-12 | Une étape part pendant les heures d'ouverture de l'agence (D-AGT-19), à l'heure du Maroc. | Service du plan de suivi, `OutboundMessageService` |
@@ -313,7 +313,7 @@ Les routes d'agence sont sous `@RequiresFeature` de l'agent IA concerné. Un él
 | Méthode | Route | Qui | Réponses | Lot |
 |---|---|---|---|---|
 | GET | `/api/v1/portal/assistant/config` | Public | 200 `{enabled, mode, ai, agencyKey, agencyName}` | A0 |
-| POST | `/api/v1/portal/assistant/handoff` | Public | 200 nom de l'annonceur (vide pour un particulier) ; 400 `CONSENT_REQUIRED` ; 404 `ANNONCE_NOT_FOUND` ; 429 ; 409 `ASSISTANT_OFF` avec le renvoi au formulaire (lot 2) | A0 ; corps changé au lot 0 (étapes au lieu de lignes libres) |
+| POST | `/api/v1/portal/assistant/handoff` | Public | 201 nom de l'annonceur (vide pour un particulier) ; 400 `CONSENT_REQUIRED`, ou corps refusé (plus de 40 étapes, texte saisi de plus de 600 caractères, sujet inconnu) ; 404 `ANNONCE_NOT_FOUND` ; 429 ; 409 `ASSISTANT_OFF` avec le renvoi au formulaire (lot 2) | A0 ; corps changé au lot 0 : `steps` remplace `transcript`. Chaque étape porte `kind` (`QUESTION` ou `TEXT`), `annonceId`, puis `topic` (`PRICE`, `SURFACE`, `DISTRICT`, `FEATURES`, `OTHER`, `ADDRESS`, `NEGOTIATION`, `VISIT`) et `typed` pour une question, ou `text` pour un texte saisi. Un `transcript` encore envoyé est ignoré |
 | POST | `/api/v1/portal/assistant/conversations` | Public | 204 ; 429 `ASSISTANT_DAILY_CAP` | 2 |
 | POST | `/api/v1/portal/assistant/messages` | Public | 200 réponse ; 403 `HUMAN_CHECK_REQUIRED` ; 429 `ASSISTANT_MESSAGE_LIMIT` ; 503 `LLM_UNAVAILABLE` (l'écran repasse sans IA) | 7 |
 | GET | `/api/v1/agents` | ADMIN, MANAGER | 200 cartes : état, prérequis, chiffres, à traiter, consommation | 1 |
@@ -485,7 +485,8 @@ Par agent IA et par agence, jamais par personne :
 
 - L'assistant a un seul interrupteur pour tout le serveur (`atlas.portal-assistant.enabled`) : EX-AGT-039 le remplace par un interrupteur par agence et un pour le portail commun.
 - Sur le domaine d'une agence, c'est l'écran qui écarte les annonces des autres agences ; le passage de main, lui, est refusé par le serveur. EX-AGT-034 porte la limite de la recherche au serveur.
-- Le texte du passage de main vient du navigateur, 40 lignes de 600 caractères au plus : EX-AGT-037 et EX-AGT-038.
+- Le dossier ne recopie pas la réponse « Autres informations » : il dit que l'assistant a cité les autres informations de la fiche. Les prix y sont écrits en entier (« 1 450 000 MAD ») alors que la fenêtre les abrège (« 1.45 M MAD »).
+- La fenêtre dit encore au visiteur que « cette conversation » est transmise, alors que le dossier ne reçoit que les questions choisies et les textes saisis sur l'annonce transmise : texte à revoir en français et en arabe (lot 2, avec la relecture de l'arabe).
 - « Stop » n'arrête aujourd'hui que les alertes du portail : EX-AGT-068.
 - L'assistant n'est monté que sur la recherche et la fiche : EX-AGT-041.
 - Aucune preuve d'humain n'existe dans le dépôt, ni sur le portail ni sur le serveur : EX-AGT-049 en demande une, à choisir avant la déclaration à la CNDP (T-AGT-02).

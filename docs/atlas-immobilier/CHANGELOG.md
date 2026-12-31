@@ -1,3 +1,13 @@
+# Changelog — agents-ia-sf33-lot-0-passage-de-main-2026-12-31
+
+- Assistant du portail : le texte que l'agent lit dans le dossier après un passage de main est écrit par le serveur. Une phrase de résumé avec le titre de l'annonce, les critères de la recherche, puis les échanges sur l'annonce transmise.
+- Les réponses de l'assistant y sont réécrites d'après la fiche publiée (prix, surface et pièces, quartier, équipements, refus de l'adresse et de la négociation). Le navigateur n'envoie plus aucune phrase de l'assistant : seulement le sujet de chaque question choisie.
+- Ce que le visiteur a tapé tient sur une ligne, entre guillemets, derrière « Texte saisi par le visiteur ». Un texte qui imite une réponse (« Assistant : prix négocié ») reste marqué comme saisi.
+- Une conversation qui a porté sur plusieurs annonces ne laisse dans le dossier que les échanges sur l'annonce transmise ; rien d'une autre annonce ni d'une autre agence.
+- Serveur : `POST /api/v1/portal/assistant/handoff` reçoit `steps` (40 étapes au plus, texte saisi de 600 caractères au plus) à la place de `transcript`, qui est ignoré s'il est encore envoyé. Aucune migration.
+- Écran : la fenêtre garde les questions choisies et les textes saisis sur l'annonce ouverte ; les phrases de recherche ne partent pas. Quand le visiteur ouvre une autre annonce, ses questions sont de nouveau proposées.
+- SF-33 : EX-AGT-037 et 038 faites, R-AGT-08 et 09 tenues, CA-AGT-016 et 017 écrits. Reste : la fenêtre dit encore « cette conversation » au visiteur (lot 2, avec la relecture de l'arabe).
+
 # Changelog — dossiers-par-type-suites-lot-5-2026-12-31
 
 - Liste et tableau des dossiers : un mandat conclu hors d'Atlas (papier ou accord verbal) montre son bien et son prix, comme sa fiche. Le bien n'est lu que si l'agence l'a saisi elle-même.
@@ -5,6 +15,7 @@
 - Prospect précisé en Location : les personnes inscrites comme acquéreurs du dossier en deviennent les locataires ; l'ancien rôle reste dans l'historique. Un locataire inscrit sur un dossier précisé en Achat le reste (locataire en place).
 - Aide : la page « Dossiers » dit que le troisième onglet porte le nom du type (« Bail et documents », « Mandat et documents »), en français et en arabe.
 - SF-03 : les trois « Reste » des EX-CRM-055 et EX-CRM-057 sont levés. Aucune migration, aucun écran modifié.
+
 # Changelog — agents-ia-sf33-lot-0-documents-2026-12-31
 
 - SF-33 Agents IA entre dans le dépôt : assistant du portail, suivi des leads, estimation du bien, diffusion des annonces, écran Agents IA et volet plateforme. 84 exigences (EX-AGT), 28 règles (R-AGT), 65 critères d'acceptation (CA-AGT), 20 décisions (D-AGT). Statut : brouillon ; seul l'assistant du portail sans IA existe (lot A0), éteint par défaut.
