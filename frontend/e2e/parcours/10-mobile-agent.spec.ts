@@ -40,8 +40,8 @@ test('agent mobile : dossier, appel, statut, menu Plus', async ({ page, apiPour 
   const appel = page.getByRole('form', { name: "Noter l'appel" });
   await choisir(appel, 'Issue', 'Pas de réponse');
   await appel.getByRole('button', { name: "Enregistrer l'appel" }).tap();
-  // Sur téléphone, « Suivi » montre une partie à la fois.
-  await page.getByRole('group', { name: 'Partie affichée' }).getByRole('button', { name: 'Client' }).tap();
+  // Sur téléphone, « Suivi » montre une partie à la fois ; celle du client porte son rôle (SF-03 EX-CRM-053).
+  await page.getByRole('group', { name: 'Partie affichée' }).getByRole('button', { name: 'Acquéreur' }).tap();
   await expect(page.getByRole('list', { name: 'Derniers appels' })).toContainText('Pas de réponse');
 
   const statut = page.getByRole('region', { name: 'Statut' });
