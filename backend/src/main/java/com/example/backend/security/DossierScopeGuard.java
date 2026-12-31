@@ -102,6 +102,7 @@ public class DossierScopeGuard implements PostLoadEventListener, PreInsertEventL
                     com.example.backend.closing.CompromisClause.class,
                     com.example.backend.assistant.AssistantAction.class,
                     com.example.backend.ai.AiProposal.class,
+                    com.example.backend.pieces.DossierPieceSeenEntity.class,
                     WorkflowTransition.class);
 
     /** Personnes, clients, comptes et ce qui peut n'avoir aucun dossier (ADR 0015). */

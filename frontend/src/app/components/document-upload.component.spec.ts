@@ -54,4 +54,40 @@ describe('DocumentUploadComponent', () => {
     expect(component.selectedFiles()).toEqual([]);
     expect(el().textContent).toContain('Envoyé');
   });
+
+  it('sans pièce attendue pour le dossier, le choix de la pièce n’est pas proposé', () => {
+    expect([...el().querySelectorAll('label')].map(l => l.textContent!.trim())).toEqual(['Catégorie du document']);
+  });
+
+  it('la pièce choisie part avec chaque fichier ; « Aucune pièce » n’envoie rien (SF-03 EX-CRM-060)', () => {
+    fixture.componentRef.setInput('pieces', [{ value: 'ID_CARD', label: 'Carte d’identité' }, { value: 'PAYSLIPS', label: 'Bulletins de paie' }]);
+    fixture.detectChanges();
+    const select = [...el().querySelectorAll('select')].find(s => el().querySelector(`label[for="${s.id}"]`)?.textContent!.trim() === 'Pièce attendue')!;
+    expect([...select.options].map(o => o.textContent!.trim())).toEqual(['Aucune pièce', 'Carte d’identité', 'Bulletins de paie']);
+    const http = TestBed.inject(HttpTestingController);
+
+    choisir(new File(['a'], 'sans-piece.pdf', { type: 'application/pdf' }));
+    bouton('Envoyer le fichier').click();
+    const sans = http.expectOne(r => r.method === 'POST');
+    expect((sans.request.body as FormData).has('pieceCode')).toBe(false);
+    sans.flush({ id: 1 });
+
+    component.selectedPiece = 'PAYSLIPS';
+    choisir(new File(['a'], 'paie-1.pdf', { type: 'application/pdf' }), new File(['b'], 'paie-2.pdf', { type: 'application/pdf' }));
+    bouton('Envoyer les 2 fichiers').click();
+    const avec = http.match(r => r.method === 'POST');
+    expect(avec.map(r => (r.request.body as FormData).get('pieceCode'))).toEqual(['PAYSLIPS', 'PAYSLIPS']);
+    avec.forEach((r, i) => r.flush({ id: 2 + i, pieceCode: 'PAYSLIPS' }));
+  });
+
+  it('une pièce retirée de la liste entre-temps ne part pas avec l’envoi', () => {
+    fixture.componentRef.setInput('pieces', [{ value: 'ID_CARD', label: 'Carte d’identité' }]);
+    component.selectedPiece = 'PAYSLIPS';
+    fixture.detectChanges();
+    choisir(new File(['a'], 'paie.pdf', { type: 'application/pdf' }));
+    bouton('Envoyer le fichier').click();
+    const req = TestBed.inject(HttpTestingController).expectOne(r => r.method === 'POST');
+    expect((req.request.body as FormData).has('pieceCode')).toBe(false);
+    req.flush({ id: 3 });
+  });
 });

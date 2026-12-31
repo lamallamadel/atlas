@@ -67,8 +67,11 @@ public class DocumentController {
                     MultipartFile file,
             @Parameter(description = "Document category (Contract, Invoice, ID, Photo, Other)")
                     @RequestParam(value = "category", required = false)
-                    String category) {
-        DocumentResponse response = documentService.upload(dossierId, file, category);
+                    String category,
+            @Parameter(description = "Pièce attendue du dossier que ce document justifie")
+                    @RequestParam(value = "pieceCode", required = false)
+                    String pieceCode) {
+        DocumentResponse response = documentService.upload(dossierId, file, category, pieceCode);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -102,6 +105,17 @@ public class DocumentController {
                 .headers(headers)
                 .contentLength(document.getFileSize())
                 .body(new InputStreamResource(inputStream));
+    }
+
+    /** Corps de {@code PATCH /{id}/piece} : code vide pour détacher le document. */
+    public record PieceRequest(String pieceCode) {}
+
+    @PatchMapping("/{id}/piece")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PRO')")
+    @Operation(summary = "Rattacher un document à une pièce attendue du dossier, ou le détacher")
+    public DocumentResponse setPiece(
+            @PathVariable Long id, @RequestBody(required = false) PieceRequest request) {
+        return documentService.setPiece(id, request == null ? null : request.pieceCode());
     }
 
     /** Corps de {@code PATCH /{id}/client-sharing}. */

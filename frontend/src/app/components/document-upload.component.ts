@@ -45,12 +45,17 @@ export class DocumentUploadComponent {
   private toastService = inject(DsToastService);
 
   readonly dossierId = input.required<number>();
+  /** Pièces attendues du dossier ; vide quand son type n'en attend pas (SF-03 EX-CRM-060). */
+  readonly pieces = input<DsSelectOption[]>([]);
   readonly uploadComplete = output<DocumentResponse>();
 
   readonly selectedFiles = signal<File[]>([]);
   uploadProgressMap = signal<Map<string, UploadProgress>>(new Map());
   isDragging = false;
   selectedCategory: DocumentCategory = DocumentCategory.OTHER;
+  /** Pièce à laquelle les fichiers envoyés répondent ; vide : aucune. */
+  selectedPiece = '';
+  readonly pieceOptions = computed<DsSelectOption[]>(() => [{ value: '', label: 'Aucune pièce' }, ...this.pieces()]);
 
   readonly categories: DsSelectOption[] = [
     { value: 'ID', label: 'Pièce d\'identité' },
@@ -111,6 +116,8 @@ export class DocumentUploadComponent {
   uploadFiles(): void {
     const filesToUpload = this.selectedFiles();
     this.selectedFiles.set([]);
+    // Une pièce que l'agence vient de retirer de sa liste ne part pas avec l'envoi.
+    const pieceCode = this.pieces().some(p => p.value === this.selectedPiece) ? this.selectedPiece : null;
 
     filesToUpload.forEach(file => {
       const progressKey = `${file.name}-${file.size}-${Date.now()}`;
@@ -124,7 +131,7 @@ export class DocumentUploadComponent {
 
       this.updateProgress(progressKey, progress);
 
-      this.documentApiService.upload(this.dossierId(), file, this.selectedCategory)
+      this.documentApiService.upload(this.dossierId(), file, this.selectedCategory, pieceCode)
         .subscribe({
           next: (event) => {
             if (event.type === HttpEventType.UploadProgress) {

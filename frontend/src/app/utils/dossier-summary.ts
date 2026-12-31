@@ -119,3 +119,9 @@ export function summaryNextLine(next: DossierSummaryNext | null | undefined, clo
   if (next) return `${summaryNextTitle(next)} · ${summaryNextWhen(next, now)}`;
   return closed ? 'Dossier clôturé' : 'Aucune action prévue';
 }
+
+/** « 2 sur 4 » pièces attendues reçues ; vide quand le type du dossier n'en attend pas. */
+export function summaryPieces(s: DossierSummary | null | undefined): string {
+  const p = s?.pieces;
+  return p && p.total > 0 ? `${p.received} sur ${p.total}` : '';
+}

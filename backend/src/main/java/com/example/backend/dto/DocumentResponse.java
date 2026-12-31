@@ -18,6 +18,17 @@ public class DocumentResponse {
     private LocalDateTime updatedAt;
     private boolean sharedWithClient;
 
+    /** Code de la pièce attendue que ce document justifie ; absent sinon. */
+    private String pieceCode;
+
+    public String getPieceCode() {
+        return pieceCode;
+    }
+
+    public void setPieceCode(String pieceCode) {
+        this.pieceCode = pieceCode;
+    }
+
     public Long getId() {
         return id;
     }

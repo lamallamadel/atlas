@@ -13,9 +13,15 @@ import java.util.List;
  * @param subject absent tant que ni projet ni bien ne sont connus
  * @param amount absent quand le type n'a pas de chiffre clé ou qu'il n'est pas renseigné
  * @param next absent quand rien n'est prévu
+ * @param pieces avancement des pièces attendues (EX-CRM-062) ; absent quand le type n'en a pas
  */
 public record DossierSummaryResponse(
-        Long id, String caseType, Subject subject, Amount amount, NextStep next) {
+        Long id,
+        String caseType,
+        Subject subject,
+        Amount amount,
+        NextStep next,
+        PieceProgress pieces) {
 
     public static final String SUBJECT_SEARCH = "SEARCH";
     public static final String SUBJECT_PROPERTY = "PROPERTY";
@@ -59,4 +65,7 @@ public record DossierSummaryResponse(
      */
     public record NextStep(
             String kind, Long id, String title, String place, LocalDateTime at, boolean late) {}
+
+    /** Pièces reçues sur pièces attendues. */
+    public record PieceProgress(int received, int total) {}
 }

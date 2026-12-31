@@ -1,4 +1,4 @@
-import { Component, Input, computed } from '@angular/core';
+import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 export type DsProgressBarMode = 'determinate' | 'indeterminate' | 'buffer';
@@ -44,5 +44,8 @@ export class DsProgressBarComponent {
   @Input() mode: DsProgressBarMode = 'determinate';
   @Input() variant: DsProgressBarVariant = 'primary';
 
-  variantClass = computed(() => `ds-progress--${this.variant}`);
+  /** Relue à chaque rendu : la teinte suit la variante quand elle change (une barre qui se termine). */
+  variantClass(): string {
+    return `ds-progress--${this.variant}`;
+  }
 }

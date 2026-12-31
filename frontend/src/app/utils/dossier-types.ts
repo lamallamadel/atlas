@@ -30,6 +30,8 @@ export interface DossierType {
   subject: string;
   /** Chiffre clé du type (SF-03 § 4.9) ; absent pour un prospect sans projet arrêté et une démo. */
   keyFigure: DossierKeyFigure | null;
+  /** Titre de la carte des pièces attendues (SF-03 EX-CRM-059) ; vide quand le type n'en attend pas. */
+  piecesTitle: string;
 }
 
 export interface DossierKeyFigure {
@@ -52,10 +54,17 @@ const KEY_FIGURES: Record<string, DossierKeyFigure> = {
   CRM_MANDATE_RENT: figure('Loyer demandé', 'Loyer demandé', true),
 };
 
+const PIECES_TITLES: Record<string, string> = {
+  CRM_LEAD_BUY: 'Pièces de l’acquéreur',
+  CRM_LEAD_RENT: 'Pièces du locataire',
+  CRM_MANDATE_SALE: 'Pièces du bien',
+  CRM_MANDATE_RENT: 'Pièces du bien',
+};
+
 const type = (code: string, label: string, role: string, plural: string, family: DossierFamily, icon: DsIconName, documentsTab: string,
   seeksProperty = family !== 'mandate'): DossierType =>
   ({ code, label, role, plural, family, icon, tone: TONE[family], documentsTab, seeksProperty,
-    subject: family === 'mandate' ? 'Bien confié' : 'Recherche', keyFigure: KEY_FIGURES[code] ?? null });
+    subject: family === 'mandate' ? 'Bien confié' : 'Recherche', keyFigure: KEY_FIGURES[code] ?? null, piecesTitle: PIECES_TITLES[code] ?? '' });
 
 /** Dans l'ordre où les écrans les proposent. */
 export const DOSSIER_TYPES: readonly DossierType[] = [

@@ -180,7 +180,24 @@ public final class DataInvariants {
                             "une action liée à une tâche est marquée envoyée, et la tâche est de la"
                                     + " même agence (SF-32, EX-MTG-043)",
                             "SELECT a.id FROM meeting_action a JOIN task t ON t.id = a.task_id WHERE"
-                                    + " a.sent_at IS NULL OR a.org_id <> t.org_id"));
+                                    + " a.sent_at IS NULL OR a.org_id <> t.org_id"),
+                    new Rule(
+                            "pieces-agence-liste-coherente",
+                            "la liste des pièces d'une agence ne vise qu'un type qui en attend, sans"
+                                    + " nom vide ni deux pièces au même rang (SF-03, EX-CRM-063)",
+                            "SELECT r.id FROM dossier_piece_rule r WHERE r.case_type NOT IN"
+                                    + " ('CRM_LEAD_BUY', 'CRM_LEAD_RENT', 'CRM_MANDATE_SALE',"
+                                    + " 'CRM_MANDATE_RENT') OR TRIM(r.label) = '' OR EXISTS (SELECT 1"
+                                    + " FROM dossier_piece_rule o WHERE o.org_id = r.org_id AND"
+                                    + " o.case_type = r.case_type AND o.display_order ="
+                                    + " r.display_order AND o.id <> r.id)"),
+                    new Rule(
+                            "piece-vue-sur-place-signee",
+                            "une mention « vue sur place » porte le nom de qui l'a posée et"
+                                    + " appartient à l'agence de son dossier (SF-03, R-CRM-15)",
+                            "SELECT s.id FROM dossier_piece_seen s JOIN dossier d ON d.id ="
+                                    + " s.dossier_id WHERE s.org_id <> d.org_id OR s.seen_by_name IS"
+                                    + " NULL OR TRIM(s.seen_by_name) = ''"));
 
     private final JdbcTemplate jdbc;
 

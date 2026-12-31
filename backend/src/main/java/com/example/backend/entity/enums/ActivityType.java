@@ -25,5 +25,9 @@ public enum ActivityType {
     /** Événement supprimé dans l'agenda du membre : rendez-vous « À confirmer » (SF-16). */
     APPOINTMENT_REMOVED_IN_CALENDAR,
     /** Projet d'un prospect précisé en Achat ou en Location (SF-03 EX-CRM-057). */
-    CASE_TYPE_CHANGED
+    CASE_TYPE_CHANGED,
+    /** Pièce attendue déclarée « vue sur place » par l'agent (SF-03 EX-CRM-059). */
+    PIECE_SEEN_ON_SITE,
+    /** Mention « vue sur place » retirée d'une pièce attendue (SF-03 EX-CRM-059). */
+    PIECE_SEEN_REMOVED
 }
