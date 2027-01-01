@@ -134,7 +134,10 @@ public class PortalAssistantController {
                         http.getServerName(),
                         PortalPublicController.clientIp(http),
                         http.getHeader("User-Agent"));
-        count(done.orgId());
+        // Une demande qui complète un dossier ouvert n'est pas un visiteur transmis de plus.
+        if (done.created()) {
+            count(done.orgId());
+        }
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(
                         done.agency() == null

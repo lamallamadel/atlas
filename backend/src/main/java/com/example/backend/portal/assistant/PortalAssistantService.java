@@ -122,8 +122,10 @@ public class PortalAssistantService {
      *
      * @param agency nom de l'annonceur montré au visiteur ; null pour un particulier
      * @param orgId organisation qui reçoit le dossier
+     * @param created faux quand la demande a complété un dossier déjà ouvert (EX-AGT-043) : le
+     *     visiteur était déjà transmis
      */
-    public record Handoff(String agency, String orgId) {}
+    public record Handoff(String agency, String orgId, boolean created) {}
 
     /** Ce que la recherche de l'assistant accepte : les critères que la fenêtre propose. */
     public record SearchRequest(
@@ -305,8 +307,10 @@ public class PortalAssistantService {
         boolean owner = isOwner(annonce);
         String agency =
                 owner ? null : brands.brand(annonce.getOrgId()).map(AgencyBrand::name).orElse(null);
-        leads.createLead(lead, ip, userAgent, true, consentShown(request, agency, owner));
-        return new Handoff(agency, annonce.getOrgId());
+        PublicLeadService.Received received =
+                leads.createOrCompleteLead(
+                        lead, ip, userAgent, true, consentShown(request, agency, owner));
+        return new Handoff(agency, annonce.getOrgId(), received.created());
     }
 
     /**

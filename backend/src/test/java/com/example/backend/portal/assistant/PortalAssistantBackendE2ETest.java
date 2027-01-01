@@ -13,20 +13,24 @@ import com.example.backend.entity.Annonce;
 import com.example.backend.entity.ConsentementEntity;
 import com.example.backend.entity.CustomDomainMappingEntity;
 import com.example.backend.entity.Dossier;
+import com.example.backend.entity.NotificationEntity;
 import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.entity.enums.ActivityType;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.entity.enums.ConsentementType;
+import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.repository.ActivityRepository;
 import com.example.backend.repository.ConsentementRepository;
 import com.example.backend.repository.CustomDomainMappingRepository;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.repository.NotificationRepository;
 import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.service.ActivityService;
 import com.example.backend.service.ConsentProof;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -58,6 +62,7 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private DossierRepository dossierRepository;
     @Autowired private ConsentementRepository consentementRepository;
     @Autowired private ActivityRepository activityRepository;
+    @Autowired private NotificationRepository notificationRepository;
     @Autowired private OrganizationRepository organizations;
     @Autowired private CustomDomainMappingRepository domains;
     @Autowired private PortalAssistantDays days;
@@ -765,8 +770,293 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
     // - 402 lecture seule, 403 module fermé : une agence qui ne peut pas faire tourner son
     //   assistant reçoit 409 ASSISTANT_OFF avant toute preuve
     //   (« agencyThatCannotRunItsAssistant_receivesNoVisitor »).
-    // - Rejeu du même envoi : les doublons sont l'objet d'EX-AGT-043 (CA-AGT-022), pas de cette
-    //   exigence.
+    // - Rejeu du même envoi : « replayedSending_writesNothingTwice » (EX-AGT-043).
+
+    // --- Doublons (EX-AGT-043, CA-AGT-022) ---
+
+    /** Un passage de main dont le visiteur n'a saisi que ce texte. */
+    private Map<String, Object> saying(Long annonceId, String text) {
+        Map<String, Object> body = handoff(annonceId, true);
+        body.put("steps", List.of(Map.of("kind", "TEXT", "annonceId", annonceId, "text", text)));
+        return body;
+    }
+
+    /** Les demandes du visiteur gardées dans le fil du dossier, la plus ancienne d'abord. */
+    private List<ActivityEntity> clientRequests(Dossier d) {
+        return activityRepository
+                .findByDossierIdAndTypeOrderByCreatedAtDesc(d.getId(), ActivityType.NOTE)
+                .stream()
+                .filter(n -> ActivityService.CLIENT_REQUEST.equals(n.getMetadata().get("kind")))
+                .sorted(java.util.Comparator.comparing(ActivityEntity::getId))
+                .toList();
+    }
+
+    private List<Dossier> dossiersOn(Annonce annonce) {
+        return dossierRepository.findAll().stream()
+                .filter(d -> annonce.getId().equals(d.getAnnonceId()))
+                .toList();
+    }
+
+    private List<NotificationEntity> notices(Dossier d) {
+        return notificationRepository.findAll().stream()
+                .filter(n -> d.getId().equals(n.getDossierId()))
+                .toList();
+    }
+
+    /**
+     * CA-AGT-022 : deux passages de main du même téléphone sur la même annonce. Un seul dossier,
+     * qui porte les deux demandes ; le numéro est reconnu sous une autre écriture (SF-31, R-QDD-01
+     * et 02). Le visiteur reçoit la même réponse que la première fois : la route ne dit à personne
+     * qu'un numéro est déjà connu de l'agence.
+     */
+    @Test
+    void secondRequest_samePhoneSameListing_completesTheOpenDossier() throws Exception {
+        settings.setEnabled(true);
+        agency(AGENCY_B, "Agence Océan");
+        switchOn(AGENCY_B);
+        Annonce b = annonce(AGENCY_B, AnnonceStatus.PUBLISHED);
+
+        post(saying(b.getId(), "Le parking est-il en sous-sol ?"), "localhost")
+                .andExpect(status().isCreated());
+        Dossier first = dossiersOn(b).get(0);
+        String agentNotes = first.getNotes();
+        assertThat(notices(first)).isEmpty();
+
+        Map<String, Object> again = saying(b.getId(), "Peut-on visiter samedi matin ?");
+        again.put("phone", "06 22 33 44 55");
+        post(again, "localhost")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("RECEIVED"))
+                .andExpect(jsonPath("$.agency").value("Agence Océan"))
+                .andExpect(jsonPath("$.id").doesNotExist())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        assertThat(dossiersOn(b)).hasSize(1);
+        Dossier d = dossiersOn(b).get(0);
+        assertThat(d.getId()).isEqualTo(first.getId());
+        assertThat(d.getLeadPhone()).isEqualTo(PHONE);
+        // Les notes du dossier sont à l'agent : la seconde demande n'y touche pas.
+        assertThat(d.getNotes()).isEqualTo(agentNotes);
+
+        List<ActivityEntity> requests = clientRequests(d);
+        assertThat(requests).hasSize(2);
+        assertThat(requests.get(0).getContent()).contains("Le parking est-il en sous-sol ?");
+        assertThat(requests.get(1).getContent())
+                .contains("Peut-on visiter samedi matin ?")
+                .doesNotContain("Le parking est-il en sous-sol ?")
+                // Mêmes coordonnées que le dossier : rien à signaler à l'agent.
+                .doesNotContain("donné avec cette demande");
+        assertThat(requests.get(1).getMetadata()).containsEntry("event", "LEAD_MERGED");
+
+        // Chaque demande a sa preuve d'accord : téléphone et WhatsApp, deux fois.
+        List<ConsentementEntity> consents = consentementRepository.findByDossierId(d.getId());
+        assertThat(consents).hasSize(4);
+        assertThat(consents)
+                .allMatch(
+                        c -> "ASSISTANT_CONTACT_V1".equals(c.getMeta().get(ConsentProof.VERSION)));
+
+        // Un visiteur transmis, pas deux.
+        assertThat(counted(AGENCY_B)).containsExactly(0, 1);
+
+        // Celui qui suit le dossier est prévenu ; sans agent attribué, toute l'agence.
+        assertThat(notices(d))
+                .singleElement()
+                .satisfies(
+                        n -> {
+                            assertThat(n.getOrgId()).isEqualTo(AGENCY_B);
+                            assertThat(n.getRecipient()).isEqualTo("equipe");
+                            assertThat(n.getSubject()).isEqualTo("Nouvelle demande du client");
+                            assertThat(n.getMessage())
+                                    .isEqualTo(
+                                            "Karim E. a envoyé une nouvelle demande sur"
+                                                    + " l'annonce « Appartement Maârif ».");
+                            assertThat(n.getActionUrl())
+                                    .isEqualTo(
+                                            "/pro/dossiers/" + d.getId() + "?onglet=chronologie");
+                        });
+    }
+
+    /**
+     * SF-31, R-QDD-02 : le téléphone d'abord, l'e-mail ensuite, sans majuscules. Une coordonnée
+     * différente de celle du dossier est écrite dans la demande pour l'agent ; la fiche de la
+     * personne n'est pas changée par un formulaire public.
+     */
+    @Test
+    void secondRequest_sameEmailAnotherPhoneAndName_completesAndTellsTheAgent() throws Exception {
+        settings.setEnabled(true);
+        agency(AGENCY_B, "Agence Océan");
+        switchOn(AGENCY_B);
+        Annonce b = annonce(AGENCY_B, AnnonceStatus.PUBLISHED);
+
+        Map<String, Object> first = saying(b.getId(), "Le bien est-il libre en mars ?");
+        first.put("email", "Karim@Mail.ma");
+        post(first, "localhost").andExpect(status().isCreated());
+
+        Map<String, Object> again = saying(b.getId(), "Je préfère un appel le soir.");
+        again.put("name", "Karim El Amrani");
+        again.put("phone", "+212 6 99 88 77 66");
+        again.put("email", "karim@mail.ma");
+        post(again, "localhost").andExpect(status().isCreated());
+
+        assertThat(dossiersOn(b)).hasSize(1);
+        Dossier d = dossiersOn(b).get(0);
+        assertThat(d.getLeadName()).isEqualTo("Karim E.");
+        assertThat(d.getLeadPhone()).isEqualTo(PHONE);
+        assertThat(d.getLeadEmail()).isEqualTo("Karim@Mail.ma");
+
+        List<ActivityEntity> requests = clientRequests(d);
+        assertThat(requests).hasSize(2);
+        assertThat(requests.get(1).getContent())
+                .contains("Je préfère un appel le soir.")
+                .contains("Nom donné avec cette demande : Karim El Amrani")
+                .contains("Téléphone donné avec cette demande : +212699887766")
+                .doesNotContain("E-mail donné avec cette demande");
+    }
+
+    /** Le dossier ouvert peut venir du formulaire de contact de la fiche : il est complété. */
+    @Test
+    void secondRequest_afterTheContactFormOfTheListing_completesThatDossier() throws Exception {
+        settings.setEnabled(true);
+        agency(AGENCY_B, "Agence Océan");
+        switchOn(AGENCY_B);
+        Annonce b = annonce(AGENCY_B, AnnonceStatus.PUBLISHED);
+
+        mockMvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                                        "/api/v1/portal/leads")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of(
+                                                        "annonceId",
+                                                        b.getId(),
+                                                        "requestType",
+                                                        "VISIT",
+                                                        "name",
+                                                        "Karim E.",
+                                                        "phone",
+                                                        PHONE,
+                                                        "message",
+                                                        "Disponible samedi.",
+                                                        "consent",
+                                                        true))))
+                .andExpect(status().is2xxSuccessful());
+        assertThat(dossiersOn(b)).hasSize(1);
+
+        post(saying(b.getId(), "Et dimanche, est-ce possible ?"), "localhost")
+                .andExpect(status().isCreated());
+
+        assertThat(dossiersOn(b)).hasSize(1);
+        List<ActivityEntity> requests = clientRequests(dossiersOn(b).get(0));
+        assertThat(requests).hasSize(2);
+        assertThat(requests.get(0).getContent()).contains("Disponible samedi.");
+        assertThat(requests.get(1).getContent()).contains("Et dimanche, est-ce possible ?");
+        // Chaque preuve garde la case de son formulaire.
+        assertThat(consentementRepository.findByDossierId(dossiersOn(b).get(0).getId()))
+                .extracting(c -> c.getMeta().get(ConsentProof.VERSION))
+                .containsExactlyInAnyOrder(
+                        "PUBLIC_CONTACT_V1",
+                        "PUBLIC_CONTACT_V1",
+                        "ASSISTANT_CONTACT_V1",
+                        "ASSISTANT_CONTACT_V1");
+    }
+
+    /**
+     * Ce qui n'est pas un doublon (SF-31, R-QDD-03, et EX-AGT-043 « sur la même annonce ») : une
+     * autre annonce de la même agence, l'annonce d'une autre agence, un dossier gagné ou perdu.
+     */
+    @Test
+    void secondRequest_anotherListingAnotherAgencyOrClosedDossier_opensItsOwnDossier()
+            throws Exception {
+        settings.setEnabled(true);
+        agency(AGENCY_A, "Immo Assist");
+        agency(AGENCY_B, "Agence Océan");
+        switchOn(AGENCY_A);
+        switchOn(AGENCY_B);
+        Annonce b = annonce(AGENCY_B, AnnonceStatus.PUBLISHED);
+        Annonce other = annonce(AGENCY_B, AnnonceStatus.PUBLISHED, "Villa Anfa", "5200000");
+        Annonce a = annonce(AGENCY_A, AnnonceStatus.PUBLISHED, "Studio Gauthier", "690000");
+
+        post(saying(b.getId(), "Première demande."), "localhost").andExpect(status().isCreated());
+        post(saying(other.getId(), "Et cette villa ?"), "localhost")
+                .andExpect(status().isCreated());
+        post(saying(a.getId(), "Et ce studio ?"), "localhost").andExpect(status().isCreated());
+
+        assertThat(dossiersOn(b)).hasSize(1);
+        assertThat(dossiersOn(other)).hasSize(1);
+        assertThat(dossiersOn(a)).hasSize(1);
+        assertThat(dossiersOn(a).get(0).getOrgId()).isEqualTo(AGENCY_A);
+        // Aucune demande n'a traversé d'une agence à l'autre, ni d'une annonce à l'autre.
+        assertThat(clientRequests(dossiersOn(b).get(0))).hasSize(1);
+        assertThat(clientRequests(dossiersOn(a).get(0)))
+                .singleElement()
+                .satisfies(n -> assertThat(n.getContent()).doesNotContain("Première demande."));
+        assertThat(counted(AGENCY_B)).containsExactly(0, 2);
+        assertThat(counted(AGENCY_A)).containsExactly(0, 1);
+
+        // Dossier perdu : la demande suivante ouvre un nouveau dossier.
+        Dossier lost = dossiersOn(b).get(0);
+        mockMvc.perform(
+                        patch("/api/v1/dossiers/" + lost.getId() + "/status")
+                                .header(TENANT_HEADER, AGENCY_B)
+                                .with(asUser(AGENCY_B, "admin-assist", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"statusCode\":\"CRM_CLOSED_LOST\",\"lossReason\":\"PRICE_TOO_HIGH\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(DossierStatus.LOST.name()));
+        post(saying(b.getId(), "Je reviens vers vous."), "localhost")
+                .andExpect(status().isCreated());
+        assertThat(dossiersOn(b)).hasSize(2);
+        assertThat(clientRequests(lost)).hasSize(1);
+        assertThat(counted(AGENCY_B)).containsExactly(0, 3);
+    }
+
+    /**
+     * Le même envoi reçu deux fois (double clic, réseau qui renvoie) : rien n'est écrit deux fois.
+     * La même demande refaite plus tard, elle, est gardée : le visiteur relance l'agence.
+     */
+    @Test
+    void replayedSending_writesNothingTwice() throws Exception {
+        settings.setEnabled(true);
+        agency(AGENCY_B, "Agence Océan");
+        switchOn(AGENCY_B);
+        Annonce b = annonce(AGENCY_B, AnnonceStatus.PUBLISHED);
+
+        post(handoff(b.getId(), true), "localhost").andExpect(status().isCreated());
+        post(handoff(b.getId(), true), "localhost")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("RECEIVED"))
+                .andExpect(jsonPath("$.agency").value("Agence Océan"));
+
+        assertThat(dossiersOn(b)).hasSize(1);
+        Dossier d = dossiersOn(b).get(0);
+        assertThat(clientRequests(d)).hasSize(1);
+        assertThat(consentementRepository.findByDossierId(d.getId())).hasSize(2);
+        assertThat(notices(d)).isEmpty();
+        assertThat(counted(AGENCY_B)).containsExactly(0, 1);
+
+        // Un quart d'heure plus tard, les mêmes mots sont une relance.
+        ActivityEntity said = clientRequests(d).get(0);
+        said.setCreatedAt(LocalDateTime.now().minusMinutes(15));
+        activityRepository.saveAndFlush(said);
+        post(handoff(b.getId(), true), "localhost").andExpect(status().isCreated());
+
+        assertThat(dossiersOn(b)).hasSize(1);
+        assertThat(clientRequests(d)).hasSize(2);
+        assertThat(consentementRepository.findByDossierId(d.getId())).hasSize(4);
+        assertThat(notices(d)).hasSize(1);
+        assertThat(counted(AGENCY_B)).containsExactly(0, 1);
+    }
+
+    // Cas sans objet pour les doublons (CA-AGT-022) :
+    // - 403 sans droit, restrictAgentsToOwnDossiers : la route est publique, sans session.
+    // - 404 autre agence : le dossier d'une autre agence n'est jamais complété
+    //   (« secondRequest_anotherListingAnotherAgencyOrClosedDossier_… »).
+    // - 402 lecture seule, 403 module fermé : 409 ASSISTANT_OFF avant toute recherche de dossier
+    //   (« agencyThatCannotRunItsAssistant_receivesNoVisitor »).
+    // - 400 : sans case cochée ou sans coordonnée, rien n'est cherché ni écrit
+    //   (« withoutConsentOrContactOrListing_nothingIsKept »).
 
     /**
      * CA-AGT-019 (EX-AGT-040), portail commun : pour un plafond de 2, la troisième fenêtre du jour
