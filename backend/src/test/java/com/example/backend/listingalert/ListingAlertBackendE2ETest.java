@@ -224,6 +224,7 @@ class ListingAlertBackendE2ETest extends BaseBackendE2ETest {
                     .withAddress("Maârif")
                     .withSurface(surfaces[i])
                     .withPrice(new BigDecimal(prices[i]))
+                    .withCurrency("MAD")
                     .withStatus(AnnonceStatus.PUBLISHED)
                     .persist();
         }
@@ -294,6 +295,36 @@ class ListingAlertBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.alerts[*].status").value(contains("FIXED", "FIXED")))
                 .andExpect(jsonPath("$.alerts[0].closedByName").value(nullValue()));
         assertThat(statusOf(A, id)).isEqualTo(AnnonceStatus.PUBLISHED);
+    }
+
+    /**
+     * D-AGT-25 : l'alerte de prix lit les mêmes annonces comparables que l'estimation. Trois
+     * voisines en euros ne font pas une fourchette en dirhams : aucune alerte de prix.
+     */
+    @Test
+    void neighboursInAnotherCurrencyGiveNoPriceAlert() throws Exception {
+        double[] surfaces = {80, 90, 100};
+        String[] prices = {"760000", "900000", "1050000"};
+        for (int i = 0; i < surfaces.length; i++) {
+            testDataBuilder
+                    .annonceBuilder()
+                    .withOrgId(B)
+                    .withTitle("Référence en euros " + i)
+                    .withType(AnnonceType.SALE)
+                    .withCategory("Appartement")
+                    .withCity("Casablanca")
+                    .withAddress("Maârif")
+                    .withSurface(surfaces[i])
+                    .withPrice(new BigDecimal(prices[i]))
+                    .withCurrency("EUR")
+                    .withStatus(AnnonceStatus.PUBLISHED)
+                    .persist();
+        }
+        long id = published(A, AGENT_1, complete("Maârif", 70, "2100000"));
+
+        list(A, "u-admin", "ADMIN", "?annonceId=" + id)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.alerts").value(empty()));
     }
 
     /**

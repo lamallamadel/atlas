@@ -583,6 +583,7 @@ class ListingAlertNightBackendE2ETest extends BaseBackendE2ETest {
                     .withAddress("Maârif")
                     .withSurface(surfaces[i])
                     .withPrice(new BigDecimal(prices[i]))
+                    .withCurrency("MAD")
                     .withStatus(AnnonceStatus.PUBLISHED)
                     .persist();
         }

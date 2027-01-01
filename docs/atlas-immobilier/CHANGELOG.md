@@ -1,3 +1,15 @@
+# Changelog — agents-ia-sf33-lot-4-3-1-lecture-commune-comparables-2027-01-01
+
+- Le repère de prix du particulier et l'estimation de l'agence lisent désormais les mêmes annonces comparables. Pour un bien de mêmes type, transaction, ville, quartier et surface, sans correction, ils donnent les mêmes trois montants et le même nombre d'annonces.
+- Ce qui change pour le repère de prix : une annonce de plus de 12 mois ou affichée dans une autre devise que le dirham n'est plus comptée ; le quartier d'une annonce est celui qu'elle porte, avant celui de la fiche du bien et avant l'adresse ; « Appartement » et « APARTMENT » désignent le même type de bien. Certains repères changent donc de montant.
+- Ce qui ne change pas : le repère de prix passe seul du quartier à la ville à partir de trois annonces, n'applique aucune correction et ne porte pas de fiabilité. Aucun texte d'écran ne change.
+- L'alerte de prix d'une annonce (agent « Diffusion des annonces ») lit les mêmes annonces comparables : une fourchette de quartier ne se tire plus d'annonces en euros ou de plus de 12 mois.
+- La carte des prix du portail et l'écart au repère de prix des conditions du mandat gardent leur propre lecture.
+- L'annonce publiée par un particulier compte parmi les comparables d'une agence ; il n'en sort que le quartier, la surface et le prix au m². Le nom de ce particulier fait partie des noms qu'un argumentaire rédigé par l'IA n'a pas le droit de citer : un texte qui le cite est écarté et le texte sans IA est gardé.
+- Serveur : nouveau composant `ComparableReader`, appelé par `ValuationService` et `PriceReferenceService`. Aucune migration, aucune route nouvelle.
+- Pas encore là : l'estimation du bien d'une demande de mandat et l'ouverture du module aux agences (deux autres demandes du lot 4.3).
+- SF-33 : EX-AGT-094, 096 ; R-AGT-29 ; CA-AGT-069, 070 ; T-AGT-08 et D-AGT-25 appliquées.
+
 # Changelog — agents-ia-sf33-lot-4-2-argumentaire-pdf-2027-01-01
 
 - Onglet « Estimation » de la fiche d'annonce, nouvelle carte « Argumentaire ». Une estimation qui a un chiffre porte un texte, écrit une fois avec le calcul et gardé avec lui. Sans chiffre, aucun texte.

@@ -7,8 +7,10 @@ import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.mandate.OrgScope;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.PropertyRepository;
+import com.example.backend.valuation.ComparableReader;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -26,6 +28,11 @@ import org.springframework.transaction.annotation.Transactional;
  * quartier, sinon dans la ville, à partir de {@value #MIN_COMPARABLES} références ; en dessous,
  * aucun chiffre plutôt qu'un chiffre trompeur.
  *
+ * <p>Les annonces comparables sont celles que lit l'estimation d'une agence ({@link
+ * ComparableReader}, SF-33 R-AGT-29). Le repère n'en diffère que sur trois points : il passe seul
+ * du quartier à la ville, n'applique aucune correction et ne porte pas de fiabilité. La carte des
+ * prix du portail ({@link #pricePoints}) garde sa propre lecture (D-AGT-25).
+ *
  * <p>Ce n'est pas une estimation de prix vendu : Atlas ne dispose pas des actes. Le libellé côté
  * propriétaire le dit.
  */
@@ -38,16 +45,19 @@ public class PriceReferenceService {
     private final AnnonceRepository annonces;
     private final PropertyRepository properties;
     private final OrgScope orgScope;
+    private final ComparableReader comparables;
 
     public PriceReferenceService(
             OwnerPropertyService ownerProperties,
             AnnonceRepository annonces,
             PropertyRepository properties,
-            OrgScope orgScope) {
+            OrgScope orgScope,
+            ComparableReader comparables) {
         this.ownerProperties = ownerProperties;
         this.annonces = annonces;
         this.properties = properties;
         this.orgScope = orgScope;
+        this.comparables = comparables;
     }
 
     /**
@@ -96,49 +106,37 @@ public class PriceReferenceService {
             return PriceReference.unavailable(0);
         }
         boolean rent = "RENT".equalsIgnoreCase(p.getTransactionType());
-        Collection<AnnonceType> types =
-                rent
-                        ? List.of(AnnonceType.RENT, AnnonceType.RENTAL, AnnonceType.LEASE)
-                        : List.of(AnnonceType.SALE);
-        // Lecture inter-agences : les annonces publiées de toutes les organisations.
-        List<Annonce> city =
-                orgScope.unfiltered(
-                        () ->
-                                annonces.findPublishedPricedInCity(
-                                        AnnonceStatus.PUBLISHED, p.getCity(), types));
-        Map<Long, String> districts = districtsOf(city);
-        List<Annonce> sameType =
-                city.stream()
-                        .filter(a -> !Objects.equals(a.getPropertyId(), p.getId()))
-                        .filter(a -> sameCategory(p.getPropertyType(), a.getCategory()))
-                        .toList();
-        sameType = onePerProperty(sameType);
+        // Lecture inter-agences, la même que celle de l'estimation d'une agence (R-AGT-29).
+        ComparableReader.Read read =
+                comparables.read(
+                        new ComparableReader.Query(
+                                p.getCity(),
+                                rent,
+                                p.getPropertyType(),
+                                null,
+                                p.getId(),
+                                p.getOrgId()),
+                        LocalDateTime.now());
 
         if (p.getDistrict() != null && !p.getDistrict().isBlank()) {
-            List<Annonce> district =
-                    sameType.stream()
-                            .filter(
-                                    a ->
-                                            p.getDistrict()
-                                                    .trim()
-                                                    .equalsIgnoreCase(districtOf(a, districts)))
-                            .toList();
+            List<ComparableReader.Found> district = read.inDistrict(p.getDistrict());
             if (district.size() >= MIN_COMPARABLES) {
                 return reference(
                         "DISTRICT", p.getDistrict().trim(), district, p.getSurface(), rent);
             }
         }
-        if (sameType.size() >= MIN_COMPARABLES) {
-            return reference("CITY", p.getCity(), sameType, p.getSurface(), rent);
+        // Le repère passe seul à la ville ; l'estimation, elle, attend que l'agent élargisse.
+        if (read.found().size() >= MIN_COMPARABLES) {
+            return reference("CITY", p.getCity(), read.found(), p.getSurface(), rent);
         }
-        return PriceReference.unavailable(sameType.size());
+        return PriceReference.unavailable(read.found().size());
     }
 
     /**
      * Fourchette du quartier d'une annonce, calculée sans elle ni les autres annonces du même bien
-     * (SF-33, EX-AGT-100). Vide sans ville, surface, quartier ou {@value #MIN_COMPARABLES}
-     * références dans le quartier : pas de repli sur la ville, une alerte de prix ne se tire pas
-     * d'une comparaison aussi large.
+     * (SF-33, EX-AGT-100), sur les mêmes annonces comparables que l'estimation (D-AGT-25). Vide
+     * sans ville, surface, quartier ou {@value #MIN_COMPARABLES} références dans le quartier : pas
+     * de repli sur la ville, une alerte de prix ne se tire pas d'une comparaison aussi large.
      */
     @Transactional(readOnly = true)
     public java.util.Optional<PriceReference> districtReferenceFor(Annonce a) {
@@ -150,45 +148,29 @@ public class PriceReferenceService {
             return java.util.Optional.empty();
         }
         boolean rent;
-        Collection<AnnonceType> types;
         switch (a.getType()) {
-            case SALE -> {
-                rent = false;
-                types = List.of(AnnonceType.SALE);
-            }
-            case RENT, RENTAL, LEASE -> {
-                rent = true;
-                types = List.of(AnnonceType.RENT, AnnonceType.RENTAL, AnnonceType.LEASE);
-            }
+            case SALE -> rent = false;
+            case RENT, RENTAL, LEASE -> rent = true;
             default -> {
                 return java.util.Optional.empty();
             }
         }
-        List<Annonce> city =
-                orgScope.unfiltered(
-                        () ->
-                                annonces.findPublishedPricedInCity(
-                                        AnnonceStatus.PUBLISHED, a.getCity(), types));
-        List<Annonce> withSelf = new ArrayList<>(city);
-        withSelf.add(a);
-        Map<Long, String> districts = districtsOf(withSelf);
-        String district = districtOf(a, districts);
+        String district = comparables.districtOf(a);
         if (district.isBlank()) {
             return java.util.Optional.empty();
         }
-        List<Annonce> refs =
-                onePerProperty(
-                        city.stream()
-                                .filter(x -> !Objects.equals(x.getId(), a.getId()))
-                                .filter(
-                                        x ->
-                                                a.getPropertyId() == null
-                                                        || !Objects.equals(
-                                                                x.getPropertyId(),
-                                                                a.getPropertyId()))
-                                .filter(x -> sameCategory(a.getCategory(), x.getCategory()))
-                                .filter(x -> district.equalsIgnoreCase(districtOf(x, districts)))
-                                .toList());
+        List<ComparableReader.Found> refs =
+                comparables
+                        .read(
+                                new ComparableReader.Query(
+                                        a.getCity(),
+                                        rent,
+                                        a.getCategory(),
+                                        a.getId(),
+                                        a.getPropertyId(),
+                                        a.getOrgId()),
+                                LocalDateTime.now())
+                        .inDistrict(district);
         if (refs.size() < MIN_COMPARABLES) {
             return java.util.Optional.empty();
         }
@@ -196,12 +178,12 @@ public class PriceReferenceService {
     }
 
     private PriceReference reference(
-            String scope, String area, List<Annonce> refs, double surface, boolean rent) {
-        List<Double> perM2 =
-                refs.stream()
-                        .map(a -> a.getPrice().doubleValue() / a.getSurface())
-                        .sorted()
-                        .toList();
+            String scope,
+            String area,
+            List<ComparableReader.Found> refs,
+            double surface,
+            boolean rent) {
+        List<Double> perM2 = refs.stream().map(ComparableReader.Found::perM2).sorted().toList();
         double q1 = quantile(perM2, 0.25);
         double q2 = quantile(perM2, 0.5);
         double q3 = quantile(perM2, 0.75);
@@ -266,14 +248,6 @@ public class PriceReferenceService {
                 .setScale(0, RoundingMode.HALF_UP);
     }
 
-    /** Type de bien comparable ; un bien sans type se compare à tout. */
-    static boolean sameCategory(String propertyType, String category) {
-        if (propertyType == null || propertyType.isBlank()) {
-            return true;
-        }
-        return category != null && propertyType.trim().equalsIgnoreCase(category.trim());
-    }
-
     /** Un bien publié par plusieurs agences (mandats simples) ne compte qu'une fois. */
     private static List<Annonce> onePerProperty(List<Annonce> list) {
         Set<Long> seen = new HashSet<>();
@@ -303,7 +277,7 @@ public class PriceReferenceService {
                                                 (a, b) -> a)));
     }
 
-    /** Quartier d'une annonce : celui de la fiche du bien, sinon l'adresse saisie. */
+    /** Quartier d'une annonce pour la carte des prix : la fiche du bien, sinon l'adresse saisie. */
     private static String districtOf(Annonce a, Map<Long, String> districts) {
         String d = a.getPropertyId() == null ? null : districts.get(a.getPropertyId());
         String v = d != null ? d : a.getAddress();

@@ -8,13 +8,11 @@ import com.example.backend.brain.BrainClientService;
 import com.example.backend.branding.AgencyBrand;
 import com.example.backend.branding.AgencyBrandService;
 import com.example.backend.entity.Annonce;
-import com.example.backend.entity.PropertyEntity;
-import com.example.backend.entity.enums.AnnonceStatus;
+import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.entity.enums.AnnonceType;
-import com.example.backend.entity.enums.PropertyCategory;
 import com.example.backend.mandate.OrgScope;
 import com.example.backend.repository.AnnonceRepository;
-import com.example.backend.repository.PropertyRepository;
+import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.security.AccessPolicy;
 import com.example.backend.security.AgencyRole;
 import com.example.backend.service.TeamSettingsService;
@@ -25,7 +23,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -44,10 +41,11 @@ import org.springframework.web.server.ResponseStatusException;
  * de {@link ValuationRules} ; ce service choisit les annonces comparables, garde l'estimation et
  * réduit ce qui sort d'un autre annonceur.
  *
- * <p>Les comparables se lisent dans toutes les agences : c'est la seule lecture inter-agences de ce
- * service. Ce qui en est gardé, donc tout ce qui peut en sortir, est réduit au moment de l'écriture
- * : pour l'annonce d'un autre annonceur, le quartier, la surface et le prix au m², rien d'autre
- * (EX-AGT-085, R-AGT-20). Il n'y a donc rien à masquer à la lecture.
+ * <p>Les comparables se lisent dans toutes les organisations, par {@link ComparableReader} : c'est
+ * la seule lecture inter-agences de ce service. Ce qui en est gardé, donc tout ce qui peut en
+ * sortir, est réduit au moment de l'écriture : pour l'annonce d'un autre annonceur, le quartier, la
+ * surface et le prix au m², rien d'autre (EX-AGT-085, R-AGT-20). Il n'y a donc rien à masquer à la
+ * lecture.
  *
  * <p>L'argumentaire s'écrit une fois, avec l'estimation. Atlas construit toujours le texte sans IA
  * ; quand l'agence a permis l'IA pour cet agent, un modèle en rédige un autre à partir du calcul
@@ -60,13 +58,10 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class ValuationService {
 
-    private static final Collection<AnnonceType> SALE_TYPES = List.of(AnnonceType.SALE);
-    private static final Collection<AnnonceType> RENT_TYPES =
-            List.of(AnnonceType.RENT, AnnonceType.RENTAL, AnnonceType.LEASE);
-
     private final ValuationRepository valuations;
     private final AnnonceRepository annonces;
-    private final PropertyRepository properties;
+    private final ComparableReader comparables;
+    private final OrganizationRepository organizations;
     private final OrgScope orgScope;
     private final AgentsService agents;
     private final TeamSettingsService teamSettings;
@@ -79,7 +74,8 @@ public class ValuationService {
     public ValuationService(
             ValuationRepository valuations,
             AnnonceRepository annonces,
-            PropertyRepository properties,
+            ComparableReader comparables,
+            OrganizationRepository organizations,
             OrgScope orgScope,
             AgentsService agents,
             TeamSettingsService teamSettings,
@@ -89,7 +85,8 @@ public class ValuationService {
             AgencyBrandService brands) {
         this.valuations = valuations;
         this.annonces = annonces;
-        this.properties = properties;
+        this.comparables = comparables;
+        this.organizations = organizations;
         this.orgScope = orgScope;
         this.agents = agents;
         this.teamSettings = teamSettings;
@@ -420,15 +417,25 @@ public class ValuationService {
         return !off.contains(AiField.LISTINGS) && !off.contains(AiField.PRICE);
     }
 
-    /** Noms des agences dont une annonce a été lue pour ce calcul : le texte n'en cite aucun. */
+    /**
+     * Noms des annonceurs dont une annonce a été lue pour ce calcul : le texte n'en cite aucun. Les
+     * agences par leur nom de marque, les particuliers par leur nom (EX-AGT-096).
+     */
     private Collection<String> advertiserNames(Set<String> otherOrgs) {
         if (otherOrgs.isEmpty()) {
             return List.of();
         }
-        return orgScope.unfiltered(() -> brands.brands(otherOrgs)).values().stream()
+        List<String> names = new ArrayList<>();
+        orgScope.unfiltered(() -> brands.brands(otherOrgs)).values().stream()
                 .map(AgencyBrand::name)
                 .filter(Objects::nonNull)
-                .toList();
+                .forEach(names::add);
+        orgScope.unfiltered(() -> organizations.findByOrgIdIn(otherOrgs)).stream()
+                .filter(OrganizationEntity::isOwner)
+                .map(OrganizationEntity::getDisplayName)
+                .filter(n -> n != null && !n.isBlank())
+                .forEach(names::add);
+        return names;
     }
 
     /** Le calcul d'une estimation, tel qu'un texte peut le citer ; null sans chiffre. */
@@ -479,7 +486,7 @@ public class ValuationService {
                 blankToNull(a.getCategory()),
                 transaction,
                 blankToNull(a.getCity()),
-                blankToNull(districtOf(a, districtsOf(List.of(a)))),
+                blankToNull(comparables.districtOf(a)),
                 a.getSurface() != null && a.getSurface() > 0 ? a.getSurface() : null,
                 band == null ? null : band.name(),
                 condition);
@@ -607,9 +614,9 @@ public class ValuationService {
     }
 
     /**
-     * Annonces publiées de même type et de même transaction, dans la ville, mises à jour depuis 12
-     * mois au plus, une par bien, sans l'annonce estimée ni les autres annonces du même bien
-     * (EX-AGT-081). Pour la zone « quartier », celles du quartier seulement.
+     * Annonces comparables du bien, lues par {@link ComparableReader} comme pour le repère de prix
+     * du particulier (EX-AGT-081, EX-AGT-094). Pour la zone « quartier », celles du quartier
+     * seulement.
      */
     private Read candidates(
             String orgId,
@@ -617,59 +624,28 @@ public class ValuationService {
             Subject subject,
             ValuationRules.Scope scope,
             LocalDateTime now) {
-        // Lecture inter-agences : les annonces publiées de toutes les organisations.
-        List<Annonce> city =
-                orgScope.unfiltered(
-                        () ->
-                                annonces.findPublishedPricedInCity(
-                                        AnnonceStatus.PUBLISHED,
-                                        subject.city(),
-                                        subject.rent() ? RENT_TYPES : SALE_TYPES));
-        Set<String> categories =
-                subject.category() == null ? null : PropertyCategory.spellings(subject.category());
-        LocalDateTime oldest = now.minusMonths(ValuationRules.MAX_AGE_MONTHS);
-        List<Annonce> kept =
-                city.stream()
-                        .filter(a -> !Objects.equals(a.getId(), subjectAnnonce.getId()))
-                        .filter(
-                                a ->
-                                        subjectAnnonce.getPropertyId() == null
-                                                || !Objects.equals(
-                                                        a.getPropertyId(),
-                                                        subjectAnnonce.getPropertyId()))
-                        .filter(
-                                a ->
-                                        a.getCurrency() == null
-                                                || "MAD".equalsIgnoreCase(a.getCurrency()))
-                        .filter(
-                                a ->
-                                        categories == null
-                                                || (a.getCategory() != null
-                                                        && categories.contains(
-                                                                a.getCategory()
-                                                                        .trim()
-                                                                        .toLowerCase(Locale.ROOT))))
-                        .filter(a -> !lastTouched(a).isBefore(oldest))
-                        // L'annonce de l'agence d'abord : c'est elle qu'on garde d'un bien publié
-                        // par plusieurs agences.
-                        .sorted(
-                                Comparator.comparing((Annonce a) -> !orgId.equals(a.getOrgId()))
-                                        .thenComparing(Annonce::getId))
-                        .toList();
-        kept = onePerProperty(kept);
-        Map<Long, String> districts = districtsOf(kept);
+        ComparableReader.Read read =
+                comparables.read(
+                        new ComparableReader.Query(
+                                subject.city(),
+                                subject.rent(),
+                                subject.category(),
+                                subjectAnnonce.getId(),
+                                subjectAnnonce.getPropertyId(),
+                                orgId),
+                        now);
+        List<ComparableReader.Found> kept =
+                scope == ValuationRules.Scope.DISTRICT
+                        ? read.inDistrict(subject.district())
+                        : read.found();
         List<Candidate> out = new ArrayList<>();
-        for (Annonce a : kept) {
-            String district = districtOf(a, districts);
-            if (scope == ValuationRules.Scope.DISTRICT
-                    && !subject.district().equalsIgnoreCase(district)) {
-                continue;
-            }
+        for (ComparableReader.Found f : kept) {
+            Annonce a = f.annonce();
             boolean own = orgId.equals(a.getOrgId());
             out.add(
                     new Candidate(
                             new ValuationRules.Comparable(
-                                    district.isEmpty() ? null : district,
+                                    f.district().isEmpty() ? null : f.district(),
                                     a.getSurface(),
                                     a.getPrice().doubleValue()),
                             own,
@@ -680,65 +656,8 @@ public class ValuationService {
                 Comparator.comparingDouble((Candidate c) -> c.comparable().perM2())
                         .thenComparingDouble(c -> c.comparable().surface()));
         Set<String> otherOrgs =
-                city.stream()
-                        .map(Annonce::getOrgId)
-                        .filter(o -> o != null && !o.equals(orgId))
-                        .collect(Collectors.toSet());
+                read.orgsRead().stream().filter(o -> !o.equals(orgId)).collect(Collectors.toSet());
         return new Read(out, otherOrgs);
-    }
-
-    private static LocalDateTime lastTouched(Annonce a) {
-        if (a.getUpdatedAt() != null) {
-            return a.getUpdatedAt();
-        }
-        return a.getCreatedAt() != null ? a.getCreatedAt() : LocalDateTime.MIN;
-    }
-
-    /** Un bien publié par plusieurs agences (mandats simples) ne compte qu'une fois. */
-    private static List<Annonce> onePerProperty(List<Annonce> list) {
-        Set<Long> seen = new HashSet<>();
-        List<Annonce> out = new ArrayList<>();
-        for (Annonce a : list) {
-            if (a.getPropertyId() == null || seen.add(a.getPropertyId())) {
-                out.add(a);
-            }
-        }
-        return out;
-    }
-
-    private Map<Long, String> districtsOf(List<Annonce> list) {
-        List<Long> ids =
-                list.stream()
-                        .filter(a -> a.getDistrict() == null || a.getDistrict().isBlank())
-                        .map(Annonce::getPropertyId)
-                        .filter(Objects::nonNull)
-                        .distinct()
-                        .toList();
-        if (ids.isEmpty()) {
-            return Map.of();
-        }
-        return orgScope.unfiltered(
-                () ->
-                        properties.findAllById(ids).stream()
-                                .filter(x -> x.getDistrict() != null)
-                                .collect(
-                                        Collectors.toMap(
-                                                PropertyEntity::getId,
-                                                PropertyEntity::getDistrict,
-                                                (a, b) -> a)));
-    }
-
-    /**
-     * Quartier d'une annonce : celui qu'elle porte, sinon celui de la fiche du bien, sinon
-     * l'adresse saisie, comme le fait le repère de prix pour les annonces sans quartier.
-     */
-    private static String districtOf(Annonce a, Map<Long, String> districts) {
-        if (a.getDistrict() != null && !a.getDistrict().isBlank()) {
-            return a.getDistrict().trim();
-        }
-        String d = a.getPropertyId() == null ? null : districts.get(a.getPropertyId());
-        String v = d != null ? d : a.getAddress();
-        return v == null ? "" : v.trim();
     }
 
     // ── Accès ─────────────────────────────────────────────────────────────────
