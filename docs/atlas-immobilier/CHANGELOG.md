@@ -1,3 +1,14 @@
+# Changelog — agents-ia-sf33-lot-2-assistant-par-agence-2027-01-01
+
+- Assistant du portail, agence par agence. Sur le portail commun, l'assistant ne transmet un visiteur qu'à une agence qui a allumé son assistant. Sinon, ses annonces restent citées et la fenêtre dit « Pour cette annonce, utilisez le formulaire de contact de la fiche. », avec le bouton « Ouvrir le formulaire de contact » ; aucune coordonnée n'est demandée. Une annonce de particulier reçoit toujours.
+- Plafond de conversations par jour : par agence sur son domaine (réglable par l'administrateur, de 10 à 2 000, 200 par défaut) et pour le portail commun (1 500 par défaut). La première ouverture de la fenêtre pendant une visite est comptée, sans adresse ni identifiant de visiteur. Le plafond atteint, la fenêtre n'est plus proposée jusqu'au lendemain (heure du Maroc) ; le formulaire de contact reste.
+- Sur le domaine d'une agence, c'est maintenant le serveur qui limite la recherche de l'assistant aux annonces de cette agence, quoi que l'écran envoie.
+- Écran « Agents IA » : l'onglet « Réglages » de l'assistant du portail a une section « Sur votre domaine » avec le champ « Conversations par jour, au plus » ; le manager et l'accès support le lisent. L'historique garde chaque changement de plafond. La carte compte les conversations et les visiteurs transmis sur 7 jours.
+- Serveur : `POST /api/v1/portal/assistant/conversations` (204, 409 `ASSISTANT_OFF`, 429 `ASSISTANT_DAILY_CAP`), `GET /api/v1/portal/assistant/annonces`, `GET /api/v1/portal/assistant/annonces/{id}/handoff` ; le passage de main répond 409 `ASSISTANT_OFF` quand l'agence de l'annonce est éteinte, en lecture seule ou sans le module ; `PUT /api/v1/agents/portal` accepte `settings.dailyCap`. Migration `V271` : table `portal_assistant_day`, sans donnée personnelle.
+- Déploiement : le plafond du portail commun se règle par `ATLAS_PORTAL_ASSISTANT_DAILY_CAP`. Là où l'assistant est déjà ouvert, les agences qui n'ont pas allumé leur assistant ne reçoivent plus de visiteur par lui, seulement par le formulaire de contact.
+- Pas encore là : l'assistant sur l'accueil, l'accord qui nomme l'agence, les doublons, le signalement depuis la conversation, les langues, l'arabe relu et le parcours Playwright (suite du lot 2) ; « Devenus visite » et « à traiter » de la carte.
+- SF-33 : EX-AGT-034 (serveur), 039 et 040 faites ; CA-AGT-013, 018, 019 et la partie `config` de CA-AGT-059.
+
 # Changelog — agents-ia-sf33-lot-1-reglages-essai-2027-01-01
 
 - Écran « Agents IA » : chaque carte ouvre la page de son agent IA (`/pro/agents-ia/{agent}`), avec trois onglets. « Réglages » : ce que fait l'agent IA, ce qu'il ne fait jamais, ce qui se passe s'il est éteint, son état, et l'interrupteur pour l'administrateur. « Essayer » : l'essai. « Historique » : les 50 derniers allumages et extinctions, avec leur auteur.
