@@ -594,4 +594,41 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
                                         .containsIgnoringCase(
                                                 "fk_dossier_mandate_estimate_dossier"));
     }
+
+    /** SF-33, lot 4.3 : l'estimation du bien d'une demande de mandat (T-AGT-07). */
+    @Test
+    void requestValuationPointingToNoRequest() {
+        String rule = "estimation-de-demande-sans-demande";
+        String insert =
+                "INSERT INTO valuation (org_id, subject_kind, annonce_id, mandate_request_id,"
+                        + " transaction_kind, city, surface, scope, comparables_count,"
+                        + " rules_version) VALUES (?, ?, ?, ?, 'SALE', 'Casablanca', 80,"
+                        + " 'CITY', 0, 1)";
+        // Sans lien : la demande a disparu, l'estimation reste à l'agence.
+        jdbc.update(insert, ORG, "MANDATE_REQUEST", null, null);
+        assertThat(violated()).doesNotContain(rule);
+
+        // Un lien vers une demande qui n'existe pas.
+        jdbc.update(insert, ORG, "MANDATE_REQUEST", null, 987_654_321L);
+        assertThat(violated()).contains(rule);
+        jdbc.update("UPDATE valuation SET mandate_request_id = NULL WHERE org_id = ?", ORG);
+        assertThat(violated()).doesNotContain(rule);
+
+        // La base refuse elle-même une estimation d'annonce sans annonce, ou avec une demande,
+        // et une estimation de demande qui porte une annonce.
+        Long annonce = testDataBuilder.annonceBuilder().withOrgId(ORG).persist().getId();
+        entityManager.flush();
+        List<Object[]> refused =
+                List.of(
+                        new Object[] {ORG, "ANNONCE", null, null},
+                        new Object[] {ORG, "ANNONCE", annonce, 1L},
+                        new Object[] {ORG, "MANDATE_REQUEST", annonce, null});
+        for (Object[] row : refused) {
+            assertThatThrownBy(() -> jdbc.update(insert, row))
+                    .satisfies(
+                            e ->
+                                    assertThat(String.valueOf(e.getMessage()))
+                                            .containsIgnoringCase("ck_valuation_subject"));
+        }
+    }
 }

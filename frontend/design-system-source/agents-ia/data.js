@@ -317,6 +317,51 @@ const SF33_EX = {
 "4",
 "UC-AGT5"
 ],
+"EX-AGT-091": [
+"Un membre doit pouvoir estimer le bien d'une demande de mandat d'un particulier que son agence peut lire, avant toute annonce : le type, la transaction, la ville, le quartier et la surface viennent de la demande, l'agent saisit l'étage et l'état.",
+"4.3",
+"UC-AGT5"
+],
+"EX-AGT-092": [
+"L'estimation d'une demande de mandat doit pouvoir remplir « Estimation basse » et « Estimation haute » de la proposition de l'agence, sur un clic de l'agent, qui peut encore les changer ; rien ne part vers le particulier avant « Envoyer la proposition ».",
+"4.3",
+"UC-AGT5"
+],
+"EX-AGT-093": [
+"Le particulier ne doit lire de l'estimation d'une agence que la fourchette de la proposition et la mention « Calculé sur des prix affichés, pas sur des prix de vente. » quand les deux montants viennent du calcul : ni comparables, ni fiabilité, ni argumentaire, ni PDF remis par Atlas.",
+"4.3",
+"UC-AGT5"
+],
+"EX-AGT-094": [
+"Le repère de prix du particulier et l'estimation de l'agence doivent lire les mêmes annonces comparables : même quartier d'une annonce, même ancienneté de 12 mois, dirhams seulement, mêmes orthographes du type de bien.",
+"4.3",
+"UC-AGT5"
+],
+"EX-AGT-095": [
+"Une estimation faite sur une demande de mandat ne doit garder du particulier que le bien confirmé : ni son nom, ni ses coordonnées, ni le numéro de titre foncier. Demande retirée ou compte supprimé, l'agence relit son estimation, sans lien vers la demande.",
+"4.3",
+"UC-AGT5"
+],
+"EX-AGT-096": [
+"Une annonce publiée par un particulier doit compter comme comparable et ne sortir que sous la forme quartier, surface, prix au m² ; le nom de ce particulier fait partie des noms que l'argumentaire de l'IA n'a pas le droit de citer.",
+"4.3",
+"UC-AGT5"
+],
+"EX-AGT-097": [
+"module.agent.valuation doit être ouvert par défaut après la semaine des agences pilotes. L'ouverture ne doit allumer l'agent IA d'aucune agence : il reste éteint jusqu'au clic de l'administrateur.",
+"4.3",
+"Commun"
+],
+"EX-AGT-098": [
+"Une agence dont le niveau n'inclut pas l'estimation doit lire la carte à l'arrêt, avec le niveau qui l'inclut, ne pas avoir l'onglet « Estimation » et recevoir 403 PLAN_UPGRADE_REQUIRED sur chaque route d'estimation.",
+"4.3",
+"Commun"
+],
+"EX-AGT-099": [
+"Couper le module après usage, pour tout le serveur ou pour une agence, doit garder les estimations et la trace des PDF ; le rouvrir doit les rendre telles qu'elles étaient.",
+"4.3",
+"Commun"
+],
 "EX-AGT-100": [
 "Avant le flux, Atlas doit contrôler sans IA les champs exigés par chaque portail, les photos, les doublons et un prix hors de la fourchette du quartier.",
 "3",
@@ -420,6 +465,11 @@ const SF33_EX = {
 "EX-AGT-127": [
 "Menu, palette de commandes et titres doivent dire « Agents IA », jamais « Agents » seul.",
 "1",
+"Commun"
+],
+"EX-AGT-128": [
+"Une agence en essai doit pouvoir allumer l'estimation du bien, sans IA générative : pendant l'essai, l'agent IA reste « Allumé sans IA », l'argumentaire est le texte d'Atlas et aucun modèle n'est appelé.",
+"4.3",
 "Commun"
 ]
 };

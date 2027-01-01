@@ -101,6 +101,10 @@ const SERVER_ONLY = {
   'EX-AGT-038': 'Le serveur écarte les lignes sur les autres annonces : la maquette montre le dossier obtenu.',
   'EX-AGT-082': 'Les corrections sont appliquées par le code : la maquette montre leur effet et la version des règles.',
   'EX-AGT-089': 'L’estimation garde ses comparables : la maquette montre la trace.',
+  'EX-AGT-094': 'La lecture commune des comparables vit dans le serveur : la maquette montre le repère de prix du particulier et l’estimation de l’agence.',
+  'EX-AGT-096': 'Le serveur réduit l’annonce d’un particulier à quartier, surface et prix au m² : la maquette la montre sous « Autre annonceur ».',
+  'EX-AGT-097': 'L’ouverture par défaut est un réglage du serveur : la maquette montre la carte à l’état Éteint tant que l’administrateur n’a rien allumé.',
+  'EX-AGT-099': 'Rien n’est supprimé quand le module est coupé : la maquette montre l’état « Un module coupé » ; le reste se vérifie côté serveur.',
   'EX-AGT-115': 'La journalisation au nom de la plateforme se lit dans le journal de la console.',
   'EX-AGT-123': 'Le code de fonction se lit dans le détail de la consommation.',
   'EX-AGT-125': 'La route habituelle est côté serveur : la maquette montre l’attente de la validation du manager.',
@@ -117,7 +121,7 @@ VIEWS.plan = () => {
   const missing = all.filter((id) => !where(id).length);
   const rows = keys.map((k) => { const s = SCREENS[k]; return [link(s.label, 'go', k), `<span class="code">${s.route}</span>`, s.uc, s.lot, Object.keys(s.states).length, s.roles.map((r) => ROLES[r][0]).join(', '), s.ex.length]; });
   const cov = all.map((id) => [`<span class="code">${id}</span>`, esc(SF33_EX[id][0]), SF33_EX[id][1], where(id).map((k) => link(SCREENS[k].label, 'go', k)).join(', ') || badge('Sans écran', 'error'), SERVER_ONLY[id] || '']);
-  return `<main class="pro-page" id="main" style="max-width:1280px;margin:0 auto">${header({ eyebrow: 'SF-33 Agents IA', before: 'Maquettes', accent: 'fonctionnelles', desc: 'Neuf écrans cliquables, avec leurs états, leurs rôles et leurs messages. La barre du haut choisit l’écran, l’état et le rôle ; « Repères SF-33 » liste les exigences que l’écran porte. Données de démonstration : rien n’est envoyé ni enregistré.' })}
+  return `<main class="pro-page" id="main" style="max-width:1280px;margin:0 auto">${header({ eyebrow: 'SF-33 Agents IA', before: 'Maquettes', accent: 'fonctionnelles', desc: 'Dix écrans cliquables, avec leurs états, leurs rôles et leurs messages. La barre du haut choisit l’écran, l’état et le rôle ; « Repères SF-33 » liste les exigences que l’écran porte. Données de démonstration : rien n’est envoyé ni enregistré.' })}
     <div class="kpis kpis--4">${kpi(keys.length, 'Écrans')}${kpi(keys.reduce((n, k) => n + Object.keys(SCREENS[k].states).length, 0), 'États')}${kpi(Object.keys(ROLES).length, 'Rôles')}${kpi(`${all.length - missing.length} / ${all.length}`, 'Exigences EX-AGT portées')}</div>
     <section class="card"><div class="pad" style="padding-bottom:8px"><h2 style="margin:0">Écrans</h2></div>${table(['Écran', 'Route', 'Cas d’utilisation', 'Lot', '#États', 'Rôles', '#Exigences'], rows, 'Écrans de la maquette')}</section>
     <section class="card pad stackv"><h2 style="margin:0">Parcours à suivre</h2><ol class="tour">
@@ -125,6 +129,7 @@ VIEWS.plan = () => {
       <li>${link('Un visiteur cherche un bien sur le portail', 'go', 'portail:normal:visiteur')} et demande à être recontacté ; ${link('l’agent lit le passage de main', 'go', 'dossier:propose:agent:fil')}.</li>
       <li>${link('L’agent valide un plan de suivi', 'go', 'relances:normal:agent')} ; ${link('le client répond « stop »', 'go', 'notifications:normal:client')} et ${link('le plan s’arrête', 'go', 'dossier:stop:agent:ia')}.</li>
       <li>${link('L’agent estime un bien', 'go', 'annonce:normal:agent')} et ${link('traite ses alertes de diffusion', 'go', 'alertes:normal:agent')}.</li>
+      <li>${link('L’agent estime le bien d’une demande de mandat', 'go', 'mandat:normal:agent')}, ${link('reprend la fourchette', 'go', 'mandat:reprise:agent')} et ${link('le particulier lit la mention', 'go', 'mandat:envoyee:owner')}.</li>
       <li>${link('L’équipe Atlas pilote le portail commun', 'go', 'plateforme:normal:superadmin')}, lit ${link('un écart de neutralité', 'go', 'plateforme:ecart:superadmin')} et ouvre un accès support.</li>
       <li>Les frontières : ${link('le comptable', 'go', 'agents:normal:comptable')}, ${link('un agent d’un autre portefeuille', 'go', 'dossier:propose:agent2')}, ${link('le particulier', 'go', 'dossier:propose:owner')}, ${link('l’administrateur d’agence sur la console plateforme', 'go', 'plateforme:normal:admin')}, ${link('le modérateur', 'go', 'plateforme:normal:moderateur')}.</li></ol></section>
     <section class="card"><div class="pad" style="padding-bottom:8px"><h2 style="margin:0 0 4px">Couverture des exigences</h2><p class="small">${all.length} exigences EX-AGT de SF-33. ${missing.length ? `${missing.length} sans écran.` : 'Chacune est portée par au moins un écran.'} Quand la règle vit dans le serveur, la dernière colonne dit ce que la maquette en montre.</p></div>

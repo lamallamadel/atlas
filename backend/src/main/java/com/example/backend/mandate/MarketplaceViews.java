@@ -22,6 +22,10 @@ public final class MarketplaceViews {
             String languages,
             String message) {}
 
+    /**
+     * @param valuationId l'estimation calculée dont l'agent a repris la fourchette (SF-33,
+     *     EX-AGT-092) ; {@code null} quand il a saisi les montants lui-même
+     */
     public record ProposalCreate(
             String mandateType,
             Integer durationMonths,
@@ -31,9 +35,16 @@ public final class MarketplaceViews {
             List<String> services,
             BigDecimal estimateMin,
             BigDecimal estimateMax,
-            String message) {}
+            String message,
+            Long valuationId) {}
 
-    /** Proposition telle que le propriétaire la compare. */
+    /**
+     * Proposition telle que le propriétaire la compare.
+     *
+     * @param estimateFromCalculation les deux montants viennent du calcul d'Atlas sur des prix
+     *     affichés : le propriétaire lit alors la mention qui le dit (SF-33, EX-AGT-093). Rien
+     *     d'autre de l'estimation ne lui parvient.
+     */
     public record OwnerProposal(
             Long id,
             String agencyOrgId,
@@ -52,7 +63,8 @@ public final class MarketplaceViews {
             long unread,
             LocalDateTime createdAt,
             Double agencyRating,
-            int agencyReviews) {}
+            int agencyReviews,
+            boolean estimateFromCalculation) {}
 
     public record OwnerRequest(
             Long id,
@@ -118,6 +130,21 @@ public final class MarketplaceViews {
             boolean propertyVerified,
             LocalDateTime answerBefore,
             boolean declined) {}
+
+    /**
+     * Le bien d'une demande de mandat, tel qu'une estimation le reprend (SF-33, EX-AGT-091). Rien
+     * qui désigne le particulier : ni nom, ni coordonnées, ni adresse, ni titre foncier. {@code
+     * ownerOrgId} ne sort pas du serveur.
+     */
+    public record EstimableProperty(
+            Long requestId,
+            Long propertyId,
+            String ownerOrgId,
+            String propertyType,
+            String objective,
+            String city,
+            String district,
+            Double surface) {}
 
     /** Agence recommandée au propriétaire (§ 5.1, top 5), sans le détail du score. */
     public record RecommendedAgency(
@@ -190,7 +217,8 @@ public final class MarketplaceViews {
             Double surface,
             Integer rooms,
             BigDecimal expectedPrice,
-            LocalDateTime statusAt) {}
+            LocalDateTime statusAt,
+            boolean estimateFromCalculation) {}
 
     /**
      * Mandat. Les coordonnées du propriétaire et l'adresse du bien ne sont remplies que pour

@@ -31,6 +31,14 @@ public final class DataInvariants {
     public static final List<Rule> RULES =
             List.of(
                     new Rule(
+                            "estimation-de-demande-sans-demande",
+                            "une estimation faite sur une demande de mandat pointe une demande"
+                                    + " qui existe, ou plus aucune quand la demande a disparu"
+                                    + " (SF-33, EX-AGT-095)",
+                            "SELECT v.id FROM valuation v WHERE v.mandate_request_id IS NOT NULL"
+                                    + " AND NOT EXISTS (SELECT 1 FROM mandate_request r WHERE"
+                                    + " r.id = v.mandate_request_id)"),
+                    new Rule(
                             "annonce-bloquee-hors-ligne",
                             "une annonce suspendue par l'équipe Atlas n'est pas en ligne (SF-26)",
                             "SELECT id FROM annonce WHERE platform_held_at IS NOT NULL AND status ="

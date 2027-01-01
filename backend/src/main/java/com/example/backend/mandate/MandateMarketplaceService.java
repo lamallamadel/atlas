@@ -96,6 +96,7 @@ public class MandateMarketplaceService {
     private final com.example.backend.repository.MandateInvitationRepository invitations;
 
     private final SuspendedOrganizations suspended;
+    private final com.example.backend.valuation.ValuationRepository valuations;
 
     public MandateMarketplaceService(
             OwnerContext ownerContext,
@@ -113,8 +114,10 @@ public class MandateMarketplaceService {
             MandateMatchingService matching,
             com.example.backend.repository.MandateInvitationRepository invitations,
             @Value("${atlas.consent.public-base-url:http://localhost:4200}") String publicBaseUrl,
-            SuspendedOrganizations suspended) {
+            SuspendedOrganizations suspended,
+            com.example.backend.valuation.ValuationRepository valuations) {
         this.suspended = suspended;
+        this.valuations = valuations;
         this.matching = matching;
         this.invitations = invitations;
         this.ownerContext = ownerContext;
@@ -492,6 +495,7 @@ public class MandateMarketplaceService {
             throw conflict(reason);
         }
         validate(r, in);
+        boolean fromValuation = estimateFromValuation(r, agency, in);
         LocalDateTime now = LocalDateTime.now();
         MandateProposalEntity p = new MandateProposalEntity();
         p.setRequestId(r.getId());
@@ -507,6 +511,7 @@ public class MandateMarketplaceService {
         p.setServices(services.isEmpty() ? null : String.join(",", services));
         p.setEstimateMin(in.estimateMin());
         p.setEstimateMax(in.estimateMax());
+        p.setEstimateFromValuation(fromValuation);
         p.setMessage(text(in.message(), 2000));
         p.setStatus(MPROP_SENT);
         p.setAgencyLastReadAt(now);
@@ -522,6 +527,66 @@ public class MandateMarketplaceService {
                         + r.getCity()
                         + ".");
         return views.agencyRequest(r, agency);
+    }
+
+    /**
+     * La fourchette de la proposition vient-elle du calcul (SF-33, EX-AGT-092) ? Oui quand l'agent
+     * désigne une estimation que son agence a gardée pour cette demande, qu'elle a un chiffre, et
+     * que les deux montants sont sa basse et sa haute. Un montant changé : non, la proposition part
+     * avec les montants de l'agent. Une estimation d'une autre agence ou d'une autre demande est
+     * refusée comme une estimation qui n'existe pas.
+     */
+    private boolean estimateFromValuation(
+            MandateRequestEntity r, String agency, ProposalCreate in) {
+        if (in.valuationId() == null) {
+            return false;
+        }
+        com.example.backend.valuation.Valuation v =
+                valuations
+                        .findById(in.valuationId())
+                        .filter(x -> agency.equals(x.getOrgId()))
+                        .filter(x -> r.getId().equals(x.getMandateRequestId()))
+                        .orElseThrow(
+                                () ->
+                                        bad(
+                                                "ESTIMATE_INVALID: cette estimation n'est pas celle"
+                                                        + " de cette demande."));
+        return v.getLow() != null
+                && v.getHigh() != null
+                && in.estimateMin() != null
+                && in.estimateMax() != null
+                && in.estimateMin().compareTo(BigDecimal.valueOf(v.getLow())) == 0
+                && in.estimateMax().compareTo(BigDecimal.valueOf(v.getHigh())) == 0;
+    }
+
+    /**
+     * Le bien d'une demande que l'agence peut lire, pour l'estimer (SF-33, EX-AGT-091). Le droit de
+     * lire la demande est celui de la bourse aux mandats, relu à chaque appel : 403 pour une agence
+     * non vérifiée, 404 pour une demande qu'elle ne peut pas lire.
+     */
+    @Transactional(readOnly = true)
+    public MarketplaceViews.EstimableProperty estimableProperty(Long requestId) {
+        String agency = requireVerifiedAgency();
+        return views.estimableProperty(visibleRequest(requestId, agency));
+    }
+
+    /**
+     * L'agence de l'appel peut-elle encore lire cette demande, et la demande vit-elle encore ? Faux
+     * pour une demande retirée par le particulier ou expirée. Jamais d'erreur.
+     */
+    @Transactional(readOnly = true)
+    public boolean agencyReads(Long requestId) {
+        String agency = TenantContext.getOrgId();
+        if (requestId == null || agency == null || !agencies.isVerified(agency)) {
+            return false;
+        }
+        try {
+            String status = visibleRequest(requestId, agency).getStatus();
+            return !MREQ_CANCELLED.equals(status)
+                    && !MandateRequestEntity.MREQ_EXPIRED.equals(status);
+        } catch (ResponseStatusException e) {
+            return false;
+        }
     }
 
     /** L'agence visée décline une demande directe (R-PROP-16). */

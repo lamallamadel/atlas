@@ -21,8 +21,8 @@ const n3 = (a) => a.map((x) => 'EX-AGT-' + String(x).padStart(3, '0'));
 const SCREENS = {
   plan: { label: 'Plan des écrans', route: 'Index de la maquette', uc: '', states: { normal: 'Normal' }, roles: ['admin'], ex: [] },
   agents: { label: 'Agents IA', route: '/pro/agents-ia', uc: 'UC-AGT1', lot: '1',
-    states: { normal: 'Normal', eteint: 'Agence sans réglage : tout éteint', attente: 'En attente d’un prérequis', forfait: 'Forfait Essentiel', quota: 'Quota d’IA atteint', suspendue: 'Agence suspendue', lecture: 'Abonnement en lecture seule', module1: 'Un module coupé', module: 'Tous les modules coupés', chargement: 'Chargement', erreur: 'Erreur' },
-    roles: ['admin', 'manager', 'agent', 'comptable', 'support'], ex: n3([1, 2, 3, 4, 5, 6, 7, 8, 10, 113, 120, 121, 122, 123, 124, 126, 127]) },
+    states: { normal: 'Normal', eteint: 'Agence sans réglage : tout éteint', attente: 'En attente d’un prérequis', forfait: 'Forfait Essentiel', essai: 'Agence en essai', quota: 'Quota d’IA atteint', suspendue: 'Agence suspendue', lecture: 'Abonnement en lecture seule', module1: 'Un module coupé', module: 'Tous les modules coupés', chargement: 'Chargement', erreur: 'Erreur' },
+    roles: ['admin', 'manager', 'agent', 'comptable', 'support'], ex: n3([1, 2, 3, 4, 5, 6, 7, 8, 10, 97, 98, 99, 113, 120, 121, 122, 123, 124, 126, 127, 128]) },
   reglages: { label: 'Réglages et essai d’un agent IA', route: '/pro/agents-ia/:key', uc: 'UC-AGT2', lot: '1, 2, 5, 7',
     states: { normal: 'Normal', echec: 'Jeu d’essai échoué', annexe: 'Annexe IA non acceptée' },
     roles: ['admin', 'manager', 'agent', 'support'], ex: n3([4, 10, 20, 21, 22, 23, 24, 39, 40, 48, 50, 74, 75, 82, 113]) },
@@ -34,7 +34,10 @@ const SCREENS = {
     roles: ['manager', 'admin', 'agent', 'agent2', 'comptable', 'owner', 'support'], ex: n3([9, 35, 37, 38, 43, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 73, 75, 121, 125]) },
   annonce: { label: 'Fiche d’annonce : estimation, alertes', route: '/pro/annonces/:id', uc: 'UC-AGT5, UC-AGT6', lot: '3, 4, 8',
     states: { normal: 'Fiabilité Bonne', moyenne: 'Fiabilité Moyenne', faible: 'Fiabilité Faible, élargi à la ville', insuffisant: 'Moins de trois comparables', surface: 'Surface manquante', ecarte: 'Texte de l’IA écarté', sansia: 'Sans IA', eteint: 'Agent IA éteint' },
-    roles: ['manager', 'admin', 'agent', 'agent2', 'comptable', 'owner', 'support'], ex: n3([9, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 100, 102, 103, 106, 121, 123]) },
+    roles: ['manager', 'admin', 'agent', 'agent2', 'comptable', 'owner', 'support'], ex: n3([9, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 94, 96, 100, 102, 103, 106, 121, 123]) },
+  mandat: { label: 'Bourse aux mandats : estimation d’une demande', route: '/pro/mandats?demande=:id', uc: 'UC-AGT5', lot: '4.3',
+    states: { normal: 'Estimation faite', vierge: 'Rien d’estimé', insuffisant: 'Moins de trois comparables', reprise: 'Fourchette reprise', modifiee: 'Montant changé après la reprise', envoyee: 'Proposition envoyée, fourchette du calcul', saisie: 'Proposition envoyée, montants saisis', eteint: 'Agent IA éteint après usage', forfait: 'Forfait Essentiel', retiree: 'Demande retirée' },
+    roles: ['agent', 'admin', 'manager', 'comptable', 'owner', 'support'], ex: n3([91, 92, 93, 95, 98, 121]) },
   alertes: { label: 'Annonces : alertes de diffusion', route: '/pro/annonces', uc: 'UC-AGT6', lot: '3',
     states: { normal: 'Normal', vide: 'Aucune alerte', chargement: 'Chargement', eteint: 'Agent IA éteint' },
     roles: ['manager', 'admin', 'agent', 'comptable'], ex: n3([6, 9, 100, 101, 102, 103, 104, 105]) },
@@ -92,7 +95,7 @@ const skeleton = (n = 3) => `<div aria-busy="true" aria-label="Chargement">${'<d
 const NAV = [
   [null, [['home', 'Accueil'], ['sparkle', 'Atlas IA']]],
   ['Activité', [['clock', 'Relances et visites', 'relances'], ['check', 'Passages à valider'], ['calendar', 'Agenda'], ['tasks', 'Tâches']]],
-  ['Immobilier', [['folder', 'Dossiers', 'dossier'], ['users', 'Contacts'], ['megaphone', 'Annonces', 'alertes']]],
+  ['Immobilier', [['folder', 'Dossiers', 'dossier'], ['users', 'Contacts'], ['megaphone', 'Annonces', 'alertes'], ['inbox', 'Bourse aux mandats', 'mandat']]],
   ['Pilotage', [['bars-asc', 'Rapports']]],
   ['Administration', [['refresh', 'Règles des dossiers'], ['coin', 'Comptabilité'], ['send', 'Suivi des envois'], ['sparkle', 'Agents IA', 'agents']]],
 ];
@@ -104,7 +107,7 @@ function navFor() {
     return true;
   })]).filter(([, it]) => it.length);
 }
-const here = { agents: 'Agents IA', reglages: 'Agents IA', relances: 'Relances et visites', dossier: 'Dossiers', annonce: 'Annonces', alertes: 'Annonces', notifications: 'Accueil', plan: '' };
+const here = { agents: 'Agents IA', reglages: 'Agents IA', relances: 'Relances et visites', dossier: 'Dossiers', annonce: 'Annonces', alertes: 'Annonces', mandat: 'Bourse aux mandats', notifications: 'Accueil', plan: '' };
 const counts = () => ({ 'Relances et visites': S.role === 'comptable' ? 0 : plansToValidate().length, Annonces: openAlerts().length });
 function shell(body, { banner = '' } = {}) {
   const c = counts();
@@ -118,7 +121,7 @@ function shell(body, { banner = '' } = {}) {
 function ownerShell(body) {
   return `<div class="topnav"><span class="brand-mark" aria-hidden="true">A</span><span class="brand-name grow">Atlas</span>${av(me(), 'sm')}</div>
   <div class="app"><nav class="side" aria-label="Navigation principale"><div class="brand"><span class="brand-mark" aria-hidden="true">A</span><span class="brand-name">Atlas</span></div>
-    <h2>Mon espace</h2>${[['megaphone', 'Mes annonces', 'annonce'], ['inbox', 'Demandes reçues', 'dossier'], ['bell', 'Notifications', 'notifications']].map(([i, l, to]) => `<button type="button" class="nav" ${S.screen === to ? 'aria-current="page"' : ''} data-a="go" data-v="${to}">${ic(i)}<span>${l}</span></button>`).join('')}
+    <h2>Mon espace</h2>${[['megaphone', 'Mes annonces', 'annonce'], ['inbox', 'Demandes reçues', 'dossier'], ['building', 'Propositions des agences', 'mandat'], ['bell', 'Notifications', 'notifications']].map(([i, l, to]) => `<button type="button" class="nav" ${S.screen === to ? 'aria-current="page"' : ''} data-a="go" data-v="${to}">${ic(i)}<span>${l}</span></button>`).join('')}
     <div class="who">${av(me(), 'sm')}<span><b>${esc(me())}</b>Particulier</span></div></nav>
     <main class="pro-page" id="main">${body}</main></div>`;
 }

@@ -28,6 +28,9 @@ import org.hibernate.type.SqlTypes;
 @Filter(name = "orgIdFilter", condition = "org_id = :orgId")
 public class Valuation {
 
+    public static final String SUBJECT_ANNONCE = "ANNONCE";
+    public static final String SUBJECT_MANDATE_REQUEST = "MANDATE_REQUEST";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -35,8 +38,20 @@ public class Valuation {
     @Column(name = "org_id", nullable = false, updatable = false)
     private String orgId;
 
-    @Column(name = "annonce_id", nullable = false, updatable = false)
+    /** L'annonce estimée ; null pour l'estimation du bien d'une demande de mandat. */
+    @Column(name = "annonce_id", updatable = false)
     private Long annonceId;
+
+    /** Sur quoi porte l'estimation : {@code ANNONCE} ou {@code MANDATE_REQUEST}. */
+    @Column(name = "subject_kind", nullable = false, length = 20, updatable = false)
+    private String subjectKind = SUBJECT_ANNONCE;
+
+    /**
+     * La demande de mandat dont le bien est estimé. Simple identifiant, vidé quand la demande
+     * disparaît : l'estimation reste à l'agence (EX-AGT-095).
+     */
+    @Column(name = "mandate_request_id")
+    private Long mandateRequestId;
 
     @Column(name = "category", updatable = false)
     private String category;
@@ -132,7 +147,6 @@ public class Valuation {
     @SuppressWarnings("java:S107")
     static Valuation of(
             String orgId,
-            Long annonceId,
             ValuationService.Subject subject,
             ValuationRules.Result result,
             List<Map<String, Object>> corrections,
@@ -142,7 +156,6 @@ public class Valuation {
             LocalDateTime now) {
         Valuation v = new Valuation();
         v.orgId = orgId;
-        v.annonceId = annonceId;
         v.category = subject.category();
         v.transaction = subject.rent() ? "RENT" : "SALE";
         v.city = subject.city();
@@ -166,6 +179,22 @@ public class Valuation {
         return v;
     }
 
+    /** L'estimation porte sur une annonce de l'agence. */
+    Valuation forAnnonce(Long id) {
+        this.annonceId = id;
+        this.subjectKind = SUBJECT_ANNONCE;
+        this.mandateRequestId = null;
+        return this;
+    }
+
+    /** L'estimation porte sur le bien d'une demande de mandat, pas sur une annonce. */
+    Valuation forMandateRequest(Long requestId) {
+        this.annonceId = null;
+        this.subjectKind = SUBJECT_MANDATE_REQUEST;
+        this.mandateRequestId = requestId;
+        return this;
+    }
+
     /** À l'écriture seulement : une estimation gardée ne change plus. */
     Valuation withPitch(String text, boolean byAi, ValuationPitch.Rejection rejection) {
         this.pitch = text;
@@ -176,6 +205,14 @@ public class Valuation {
 
     public Long getId() {
         return id;
+    }
+
+    public boolean isOfMandateRequest() {
+        return SUBJECT_MANDATE_REQUEST.equals(subjectKind);
+    }
+
+    public Long getMandateRequestId() {
+        return mandateRequestId;
     }
 
     public String getOrgId() {

@@ -31,6 +31,7 @@ import {
 } from '../../services/mandate-api.service';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
 import { AgencyPerformance, performanceSummary } from '../../services/marketplace-api.service';
+import { VALUATION_DISPLAYED_PRICES } from '../../utils/valuation-pdf';
 import { ConversationThreadComponent, ThreadItem } from './conversation-thread.component';
 import { OwnerAcceptDialogComponent } from './owner-accept-dialog.component';
 
@@ -114,7 +115,7 @@ import { OwnerAcceptDialogComponent } from './owner-accept-dialog.component';
                       </dd>
                     }
                     @if (p.estimateMin || p.estimateMax) {
-                      <dt>Estimation</dt><dd>{{ p.estimateMin | number: '1.0-0' }} – {{ p.estimateMax | number: '1.0-0' }} MAD</dd>
+                      <dt>Estimation</dt><dd>{{ p.estimateMin | number: '1.0-0' }} – {{ p.estimateMax | number: '1.0-0' }} MAD@if (p.estimateFromCalculation) { <span class="or-source">{{ mention }}</span> }</dd>
                     }
                     @if (p.services.length) {
                       <dt>Services</dt><dd>{{ services(p.services) }}</dd>
@@ -220,6 +221,7 @@ import { OwnerAcceptDialogComponent } from './owner-accept-dialog.component';
     .or-perf { font-size: var(--ds-text-xs); color: var(--ds-success); font-weight: 600; }
     .or-net { margin-right: var(--ds-space-2); font-weight: 700; color: var(--ds-marine); font-variant-numeric: tabular-nums; }
     .or-hint { display: block; margin-top: var(--ds-space-1); font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
+    .or-source { display: block; margin-top: var(--ds-space-1); font-size: var(--ds-text-xs); font-weight: 400; color: var(--ds-text-muted); }
     .or-proposals, .or-side { display: flex; flex-direction: column; gap: var(--ds-space-4); }
     .or-card { display: flex; flex-direction: column; gap: var(--ds-space-3); }
     .or-card--on { outline: 2px solid var(--ds-marine); border-radius: var(--ds-radius-lg); }
@@ -255,6 +257,9 @@ export class OwnerRequestComponent implements OnInit {
   private readonly dialog = inject(DsDialogService);
 
   @ViewChild('threadCmp') private threadCmp?: ConversationThreadComponent;
+
+  /** Sous une fourchette calculée par Atlas : ce sont des prix affichés, pas des prix de vente. */
+  readonly mention = VALUATION_DISPLAYED_PRICES;
 
   readonly req = signal<OwnerRequest | null>(null);
   readonly loading = signal(true);

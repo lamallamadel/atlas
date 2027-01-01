@@ -8,6 +8,8 @@ import { MarketplaceMandateComponent } from './marketplace-mandate.component';
 import { By } from '@angular/platform-browser';
 import type { MandateOffer, MandateView } from '../../services/mandate-api.service';
 import { AgencyProposal, AgencyRequest, MarketplaceApiService } from '../../services/marketplace-api.service';
+import { FeatureService } from '../../services/feature.service';
+import { Valuation, ValuationApiService } from '../../services/valuation-api.service';
 
 const request = (id: number, o: Partial<AgencyRequest> = {}): AgencyRequest => ({
   id, direct: false, objective: 'SALE', propertyType: 'Appartement', city: 'Tanger', district: 'Malabata', surface: 92, rooms: 3,
@@ -34,6 +36,17 @@ const OFFER: MandateOffer = {
   counterAmount: null, ownerComment: null, createdAt: '2026-12-15T10:00:00', decidedAt: null,
 };
 
+const VALUATION: Valuation = {
+  id: 9, annonceId: null, mandateRequestId: 7, createdAt: '2027-01-01T10:35:00', createdByName: 'Imane', rulesVersion: 1,
+  category: 'Appartement', transaction: 'SALE', city: 'Tanger', district: 'Malabata', surface: 92, floorBand: null, condition: null,
+  scope: 'DISTRICT', comparablesCount: 9, low: 1320000, median: 1440000, high: 1560000, pricePerM2: 15652, currency: 'MAD',
+  reliability: 'GOOD', corrections: [], comparables: [],
+};
+const VALUATION_PAGE = {
+  running: true, readable: true, count: 1, latest: VALUATION,
+  defaults: { category: 'Appartement', transaction: 'SALE' as const, city: 'Tanger', district: 'Malabata', surface: 92 },
+};
+
 describe('MarketplaceComponent', () => {
   let fixture: ComponentFixture<MarketplaceComponent>;
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
@@ -43,6 +56,8 @@ describe('MarketplaceComponent', () => {
     declineDirect: vi.fn(), withdraw: vi.fn(), thread: vi.fn(), send: vi.fn(), offers: vi.fn(), submitOffer: vi.fn(), withdrawOffer: vi.fn(),
     endMandate: vi.fn(), markSigned: vi.fn(), createAnnonce: vi.fn(), mandateSignature: vi.fn(), mandateDocument: vi.fn(),
   };
+  /** Bloc « Estimation » : fermé par défaut (le serveur refuse), ouvert par les tests qui le regardent. */
+  const valuations = { requestPage: vi.fn(), estimateRequest: vi.fn(), pdfContent: vi.fn() };
   const el = () => fixture.nativeElement as HTMLElement;
   const text = () => el().textContent!.replace(/\s+/g, ' ');
   const button = (label: string) => Array.from(el().querySelectorAll('button')).find(b => b.textContent!.trim().startsWith(label));
@@ -53,7 +68,7 @@ describe('MarketplaceComponent', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: narrow, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     await TestBed.configureTestingModule({
       imports: [MarketplaceComponent],
-      providers: [provideRouter([]), { provide: MarketplaceApiService, useValue: api }, { provide: AuthService, useValue: { hasRole: () => false } }, { provide: ActivatedRoute, useValue: { queryParamMap: params } }],
+      providers: [provideRouter([]), { provide: MarketplaceApiService, useValue: api }, { provide: ValuationApiService, useValue: valuations }, { provide: FeatureService, useValue: { isEnabled: () => true } }, { provide: AuthService, useValue: { hasRole: () => false } }, { provide: ActivatedRoute, useValue: { queryParamMap: params } }],
     }).compileComponents();
     // L'adresse est la source de vérité : naviguer change les paramètres.
     vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation((_, extras) => {
@@ -77,6 +92,7 @@ describe('MarketplaceComponent', () => {
     api.offers.mockReturnValue(of([]));
     api.mandateSignature.mockReturnValue(NEVER);
     api.mandateDocument.mockReturnValue(NEVER);
+    valuations.requestPage.mockReturnValue(throwError(() => ({ status: 403 })));
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -105,6 +121,68 @@ describe('MarketplaceComponent', () => {
     expect(text()).toContain('Le propriétaire compare les propositions');
     expect(button('Retirer la proposition')).toBeDefined();
     expect(fixture.componentInstance.proposals().map(p => p.id)).toEqual([40, 31, 32]);
+  });
+
+  it('takes the calculated range into the proposal and sends it with the mention', async () => {
+    valuations.requestPage.mockReturnValue(of(VALUATION_PAGE));
+    await start();
+    fixture.detectChanges();
+    const answer = child(MarketplaceAnswerComponent);
+    expect(text()).toContain('Le propriétaire ne lit rien de cette estimation tant que vous n’avez pas envoyé votre proposition.');
+    expect(answer.rangeSource()).toBeNull();
+
+    button('Reprendre la fourchette')!.click();
+    fixture.detectChanges();
+
+    expect([answer.draft().estimateMin, answer.draft().estimateMax]).toEqual([1320000, 1560000]);
+    expect(answer.rangeSource()).toBe('CALCULATION');
+    expect(text()).toContain('Fourchette reprise du calcul. Le propriétaire lira : « Calculé sur des prix affichés, pas sur des prix de vente. »');
+
+    answer.draft().commissionValue = '2';
+    api.propose.mockReturnValue(of(request(7, { canPropose: false, myProposal: proposal(40, { requestId: 7, estimateMin: 1320000, estimateMax: 1560000, estimateFromCalculation: true }) })));
+    answer.propose();
+    fixture.detectChanges();
+
+    expect(api.propose).toHaveBeenCalledWith(7, expect.objectContaining({ estimateMin: 1320000, estimateMax: 1560000, valuationId: 9 }));
+    expect(text()).toContain('1 320 000 à 1 560 000 MADCalculé sur des prix affichés, pas sur des prix de vente.');
+  });
+
+  it('sends a changed amount without the mention, and a hand-typed one without any estimation', async () => {
+    valuations.requestPage.mockReturnValue(of(VALUATION_PAGE));
+    await start();
+    fixture.detectChanges();
+    const answer = child(MarketplaceAnswerComponent);
+    answer.draft().commissionValue = '2';
+    api.propose.mockReturnValue(of(request(7, { canPropose: false, myProposal: proposal(40, { requestId: 7 }) })));
+
+    button('Reprendre la fourchette')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const label = Array.from(el().querySelectorAll('label')).find(l => l.textContent!.trim() === 'Estimation haute (MAD)')!;
+    const high = el().querySelector<HTMLInputElement>(`#${label.getAttribute('for')}`)!;
+    high.value = '1600000';
+    high.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(answer.rangeSource()).toBe('CHANGED');
+    expect(text()).toContain('Montants modifiés : la proposition partira avec vos montants, sans la mention du calcul.');
+    answer.propose();
+    expect(api.propose).toHaveBeenCalledWith(7, expect.objectContaining({ estimateMin: 1320000, estimateMax: 1600000, valuationId: null }));
+  });
+
+  it('writes a proposal without the estimation block when the module is closed for the agency', async () => {
+    await start();
+    fixture.detectChanges();
+    const answer = child(MarketplaceAnswerComponent);
+
+    expect(valuations.requestPage).toHaveBeenCalledWith(7);
+    expect(button('Estimer ce bien')).toBeUndefined();
+    expect(button('Reprendre la fourchette')).toBeUndefined();
+    expect(button('Envoyer la proposition')).toBeDefined();
+    answer.draft().commissionValue = '2';
+    api.propose.mockReturnValue(of(request(7, { canPropose: false, myProposal: proposal(40, { requestId: 7 }) })));
+    answer.propose();
+    expect(api.propose).toHaveBeenCalledWith(7, expect.objectContaining({ valuationId: null }));
   });
 
   it('keeps an unfinished answer while another request is read', async () => {

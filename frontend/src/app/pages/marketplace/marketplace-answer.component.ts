@@ -10,7 +10,9 @@ import { SERVICE_LABELS } from '../../services/mandate-api.service';
 import type { CommissionKind, CommissionPayer, MandateType } from '../../services/mandate-api.service';
 import { AgencyRequest, MarketplaceApiService } from '../../services/marketplace-api.service';
 import { closedReason } from '../../utils/marketplace-view';
+import { VALUATION_DISPLAYED_PRICES } from '../../utils/valuation-pdf';
 import { MarketplaceProposalComponent } from './marketplace-proposal.component';
+import { MarketplaceValuationComponent, TakenRange } from './marketplace-valuation.component';
 
 /** Ce qui ne concerne que la vente ou que la location. */
 const ONLY_RENT = ['TENANT_SELECTION', 'RENT_MANAGEMENT'];
@@ -25,11 +27,15 @@ interface Draft {
   estimateMax: number | string | null;
   services: string[];
   message: string;
+  /** La fourchette reprise d'une estimation calculée, telle qu'elle a été reprise. */
+  taken: TakenRange | null;
 }
 
 /**
  * Réponse de l'agence à une demande : le formulaire, puis la proposition envoyée. Un texte
- * commencé est gardé tant qu'on reste sur la bourse, même en regardant une autre demande.
+ * commencé est gardé tant qu'on reste sur la bourse, même en regardant une autre demande. Au-dessus
+ * du formulaire, le bloc « Estimation » calcule une fourchette que l'agent peut reprendre (SF-33,
+ * EX-AGT-092) : la mention du calcul ne part que si les deux montants sont restés ceux du calcul.
  */
 @Component({
   selector: 'app-marketplace-answer',
@@ -37,13 +43,14 @@ interface Draft {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsIconComponent, DsInputComponent, DsSelectComponent,
-    DsTextareaComponent, WriteActionDirective, MarketplaceProposalComponent,
+    DsTextareaComponent, WriteActionDirective, MarketplaceProposalComponent, MarketplaceValuationComponent,
   ],
   template: `
     @let r = request();
     @if (r.myProposal; as p) {
       <app-marketplace-proposal [proposal]="p" [mine]="mine()" (withdrawn)="changed.emit({ request: { ...r, myProposal: $event }, declined: false })"></app-marketplace-proposal>
     } @else if (r.canPropose) {
+      <app-marketplace-valuation [request]="r" (rangeTaken)="take($event)"></app-marketplace-valuation>
       <ds-card [pad]="true" elevation="xs">
         <form class="mk-box" aria-labelledby="mk-answer" (ngSubmit)="propose()">
           <h2 class="mk-title" id="mk-answer">Votre proposition</h2>
@@ -62,6 +69,14 @@ interface Draft {
             <ds-input [label]="r.objective === 'RENT' ? 'Loyer bas (MAD)' : 'Estimation basse (MAD)'" name="min" type="number" [(ngModel)]="d.estimateMin"></ds-input>
             <ds-input [label]="r.objective === 'RENT' ? 'Loyer haut (MAD)' : 'Estimation haute (MAD)'" name="max" type="number" [(ngModel)]="d.estimateMax"></ds-input>
           </div>
+          @switch (rangeSource()) {
+            @case ('CALCULATION') {
+              <p class="mk-note" role="status"><ds-icon name="info" [size]="16" aria-hidden="true"></ds-icon><span>Fourchette reprise du calcul. Le propriétaire lira : « {{ mention }} »</span></p>
+            }
+            @case ('CHANGED') {
+              <p class="mk-note" role="status"><ds-icon name="info" [size]="16" aria-hidden="true"></ds-icon><span>Montants modifiés : la proposition partira avec vos montants, sans la mention du calcul.</span></p>
+            }
+          }
           <fieldset class="mk-services">
             <legend>Services inclus</legend>
             @for (s of serviceKeys(); track s) {
@@ -101,6 +116,7 @@ export class MarketplaceAnswerComponent {
   readonly busy = signal(false);
   readonly draft = signal<Draft>(this.blank(null));
 
+  readonly mention = VALUATION_DISPLAYED_PRICES;
   readonly labels = SERVICE_LABELS;
   readonly reason = closedReason;
   readonly durations: DsSelectOption[] = [1, 2, 3, 6, 9, 12].map(n => ({ value: String(n), label: `${n} mois` }));
@@ -124,8 +140,24 @@ export class MarketplaceAnswerComponent {
   private blank(r: AgencyRequest | null): Draft {
     return {
       mandateType: r?.mandateTypes[0] ?? 'SIMPLE', duration: '3', commissionKind: 'PERCENT', commissionValue: 2.5, commissionPayer: 'SELLER',
-      estimateMin: null, estimateMax: null, services: ['PHOTOS', 'VISITS', 'NEGOTIATION'], message: '',
+      estimateMin: null, estimateMax: null, services: ['PHOTOS', 'VISITS', 'NEGOTIATION'], message: '', taken: null,
     };
+  }
+
+  /** « Reprendre la fourchette » : les deux montants du calcul, que l'agent peut encore changer. */
+  take(range: TakenRange): void {
+    this.draft.update(d => {
+      const next = { ...d, estimateMin: range.low, estimateMax: range.high, taken: range };
+      this.drafts.set(this.request().id, next);
+      return next;
+    });
+  }
+
+  /** D'où viennent les deux montants : du calcul, du calcul puis changés, ou de l'agent (null). */
+  rangeSource(): 'CALCULATION' | 'CHANGED' | null {
+    const d = this.draft();
+    if (!d.taken) return null;
+    return Number(d.estimateMin) === d.taken.low && Number(d.estimateMax) === d.taken.high ? 'CALCULATION' : 'CHANGED';
   }
 
   valid(): boolean {
@@ -159,6 +191,7 @@ export class MarketplaceAnswerComponent {
       estimateMin: Number(d.estimateMin) || null,
       estimateMax: Number(d.estimateMax) || null,
       message: d.message.trim() || null,
+      valuationId: this.rangeSource() === 'CALCULATION' ? d.taken?.valuationId ?? null : null,
     }).subscribe({
       next: updated => {
         this.busy.set(false);

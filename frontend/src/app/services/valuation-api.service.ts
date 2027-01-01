@@ -62,7 +62,10 @@ export interface ValuationComparable {
 
 export interface Valuation {
   id: number;
-  annonceId: number;
+  /** Absent pour l'estimation du bien d'une demande de mandat. */
+  annonceId?: number | null;
+  /** La demande de mandat estimée, tant que l'agence peut la lire. */
+  mandateRequestId?: number | null;
   createdAt: string;
   createdByName?: string | null;
   rulesVersion: number;
@@ -141,6 +144,19 @@ export class ValuationApiService {
 
   estimate(annonceId: number, request: ValuationRequest): Observable<Valuation> {
     return this.http.post<Valuation>(`/api/v1/annonces/${annonceId}/valuations`, request);
+  }
+
+  /** Bloc « Estimation » d'une demande de mandat : ce que la demande donne et la dernière estimation. */
+  requestPage(requestId: number): Observable<ValuationPage> {
+    return this.http.get<ValuationPage>(`/api/v1/marketplace/requests/${requestId}/valuations`);
+  }
+
+  /**
+   * Estime le bien d'une demande de mandat. Le type, la transaction et la ville sont ceux de la
+   * demande ; le quartier et la surface ne comptent que si la demande ne les donne pas.
+   */
+  estimateRequest(requestId: number, request: ValuationRequest): Observable<Valuation> {
+    return this.http.post<Valuation>(`/api/v1/marketplace/requests/${requestId}/valuations`, request);
   }
 
   get(id: number): Observable<Valuation> {

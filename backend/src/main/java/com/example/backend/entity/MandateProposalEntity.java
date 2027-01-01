@@ -56,6 +56,13 @@ public class MandateProposalEntity {
     @Column(name = "estimate_max", precision = 15, scale = 2)
     private BigDecimal estimateMax;
 
+    /**
+     * Les deux montants sont ceux d'une estimation calculée que l'agence a gardée pour cette
+     * demande (SF-33, EX-AGT-092). Faux dès que l'agent a saisi ou changé un montant.
+     */
+    @Column(name = "estimate_from_valuation", nullable = false)
+    private boolean estimateFromValuation;
+
     @Column(name = "message", length = 2000)
     private String message;
 
@@ -178,6 +185,14 @@ public class MandateProposalEntity {
 
     public void setEstimateMax(BigDecimal estimateMax) {
         this.estimateMax = estimateMax;
+    }
+
+    public boolean isEstimateFromValuation() {
+        return estimateFromValuation;
+    }
+
+    public void setEstimateFromValuation(boolean estimateFromValuation) {
+        this.estimateFromValuation = estimateFromValuation;
     }
 
     public String getMessage() {

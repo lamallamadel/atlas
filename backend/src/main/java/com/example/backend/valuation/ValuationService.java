@@ -10,6 +10,8 @@ import com.example.backend.branding.AgencyBrandService;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.OrganizationEntity;
 import com.example.backend.entity.enums.AnnonceType;
+import com.example.backend.mandate.MandateMarketplaceService;
+import com.example.backend.mandate.MarketplaceViews.EstimableProperty;
 import com.example.backend.mandate.OrgScope;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.repository.OrganizationRepository;
@@ -54,6 +56,12 @@ import org.springframework.web.server.ResponseStatusException;
  *
  * <p>Un agent estime les biens de l'agence ; quand l'agence limite ses agents à leurs dossiers, il
  * n'estime que les annonces qu'il a créées.
+ *
+ * <p>Le bien d'une demande de mandat d'un particulier s'estime aussi, avant toute annonce
+ * (EX-AGT-091). Le droit de lire la demande est celui de la bourse aux mandats, relu à chaque appel
+ * par {@link MandateMarketplaceService}. L'estimation ne garde du particulier que le bien confirmé
+ * ; elle appartient à l'agence et se relit sans la demande (EX-AGT-095). Une demande n'a pas
+ * d'agent attitré : tout membre de terrain de l'agence l'estime et relit son estimation.
  */
 @Service
 public class ValuationService {
@@ -69,6 +77,7 @@ public class ValuationService {
     private final BrainClientService brain;
     private final AiSettings aiSettings;
     private final AgencyBrandService brands;
+    private final MandateMarketplaceService marketplace;
 
     @SuppressWarnings("java:S107")
     public ValuationService(
@@ -82,7 +91,9 @@ public class ValuationService {
             ValuationPdfRepository pdfs,
             BrainClientService brain,
             AiSettings aiSettings,
-            AgencyBrandService brands) {
+            AgencyBrandService brands,
+            MandateMarketplaceService marketplace) {
+        this.marketplace = marketplace;
         this.valuations = valuations;
         this.annonces = annonces;
         this.comparables = comparables;
@@ -144,10 +155,14 @@ public class ValuationService {
      * un modèle et a passé le garde-fou. {@code pitchRejection} : un modèle a rédigé un texte, il a
      * été écarté et {@code pitch} est le texte sans IA ; {@code AMOUNT}, {@code ADVERTISER}, {@code
      * CONTACT} ou {@code LENGTH}.
+     *
+     * <p>{@code annonceId} est null pour l'estimation du bien d'une demande de mandat. {@code
+     * mandateRequestId} n'est rempli que tant que l'agence peut lire cette demande.
      */
     public record View(
             Long id,
             Long annonceId,
+            Long mandateRequestId,
             LocalDateTime createdAt,
             String createdByName,
             int rulesVersion,
@@ -188,7 +203,8 @@ public class ValuationService {
     /**
      * Ce dont le navigateur a besoin pour fabriquer l'avis de valeur en PDF (T-AGT-01) :
      * l'estimation telle qu'elle est gardée, l'annonce de l'agence et son en-tête. Rien d'un autre
-     * annonceur : les comparables y sont sous leur forme réduite (EX-AGT-088).
+     * annonceur : les comparables y sont sous leur forme réduite (EX-AGT-088). {@code annonceTitle}
+     * est null pour l'estimation du bien d'une demande de mandat.
      */
     public record PdfContent(View valuation, String annonceTitle, Letterhead agency) {}
 
@@ -216,7 +232,7 @@ public class ValuationService {
         View latest =
                 valuations
                         .findFirstByOrgIdAndAnnonceIdOrderByCreatedAtDescIdDesc(orgId, annonceId)
-                        .map(ValuationService::view)
+                        .map(v -> view(v, null))
                         .orElse(null);
         return new Page(
                 running,
@@ -226,18 +242,51 @@ public class ValuationService {
                 valuations.countByOrgIdAndAnnonceId(orgId, annonceId));
     }
 
+    /**
+     * Bloc « Estimation » d'une demande de mandat. Refus : 403 {@code AGENCY_NOT_VERIFIED} ; 404
+     * pour une demande que l'agence ne peut pas lire. {@code defaults} : le bien tel que la demande
+     * le donne ; l'étage et l'état n'y sont jamais, l'agent les saisit.
+     */
+    @Transactional(readOnly = true)
+    public Page requestPage(Long requestId) {
+        String orgId = TenantContext.getOrgId();
+        EstimableProperty property = marketplace.estimableProperty(requestId);
+        View latest =
+                valuations
+                        .findFirstByOrgIdAndMandateRequestIdOrderByCreatedAtDescIdDesc(
+                                orgId, requestId)
+                        .map(v -> view(v, requestId))
+                        .orElse(null);
+        return new Page(
+                agents.running(orgId, AgentKey.VALUATION),
+                true,
+                defaults(property),
+                latest,
+                valuations.countByOrgIdAndMandateRequestId(orgId, requestId));
+    }
+
     @Transactional(readOnly = true)
     public View get(Long id) {
         String orgId = TenantContext.getOrgId();
-        Valuation v =
-                valuations
-                        .findById(id)
-                        .filter(x -> Objects.equals(orgId, x.getOrgId()))
-                        .orElseThrow(ValuationService::notFound);
-        if (!mine(orgId, annonce(orgId, v.getAnnonceId()))) {
+        return shown(readable(orgId, id));
+    }
+
+    /**
+     * L'estimation de l'agence, si l'appelant peut la lire. Celle d'une annonce suit l'annonce ;
+     * celle d'une demande de mandat appartient à l'agence et se relit sans la demande.
+     */
+    private Valuation readable(String orgId, Long id) {
+        Valuation v = owned(orgId, id);
+        if (!v.isOfMandateRequest() && !mine(orgId, annonce(orgId, v.getAnnonceId()))) {
             throw notFound();
         }
-        return view(v);
+        return v;
+    }
+
+    /** Le lien vers la demande ne sort que tant que l'agence peut la lire. */
+    private View shown(Valuation v) {
+        Long requestId = v.getMandateRequestId();
+        return view(v, requestId != null && marketplace.agencyReads(requestId) ? requestId : null);
     }
 
     /**
@@ -247,11 +296,9 @@ public class ValuationService {
     @Transactional(readOnly = true)
     public PdfContent pdfContent(Long id) {
         String orgId = TenantContext.getOrgId();
-        Valuation v = owned(orgId, id);
-        Annonce annonce = annonce(orgId, v.getAnnonceId());
-        if (!mine(orgId, annonce)) {
-            throw notFound();
-        }
+        Valuation v = readable(orgId, id);
+        String annonceTitle =
+                v.isOfMandateRequest() ? null : annonce(orgId, v.getAnnonceId()).getTitle();
         requireFigure(v);
         Optional<AgencyBrand> brand = brands.brand(orgId);
         Letterhead agency =
@@ -272,7 +319,7 @@ public class ValuationService {
                                         new Letterhead(
                                                 null, null, null, null, null, null, null, null,
                                                 null));
-        return new PdfContent(view(v), annonce.getTitle(), agency);
+        return new PdfContent(shown(v), annonceTitle, agency);
     }
 
     /**
@@ -284,10 +331,7 @@ public class ValuationService {
     @Transactional
     public PdfRecord recordPdf(Long id) {
         String orgId = TenantContext.getOrgId();
-        Valuation v = owned(orgId, id);
-        if (!mine(orgId, annonce(orgId, v.getAnnonceId()))) {
-            throw notFound();
-        }
+        Valuation v = readable(orgId, id);
         requireRunning(orgId);
         requireFigure(v);
         ValuationPdf saved =
@@ -339,16 +383,67 @@ public class ValuationService {
             throw notFound();
         }
         requireRunning(orgId);
-        Request r =
-                request == null
-                        ? new Request(null, null, null, null, null, null, null, null)
-                        : request;
-        Subject subject = subject(annonce, r);
+        Valuation valuation =
+                compute(
+                        orgId,
+                        defaults(annonce),
+                        request,
+                        annonce.getId(),
+                        annonce.getPropertyId(),
+                        Set.of());
+        return view(valuations.save(valuation.forAnnonce(annonceId)), null);
+    }
+
+    /**
+     * Calcule et garde l'estimation du bien d'une demande de mandat (EX-AGT-091). Le type, la
+     * transaction et la ville sont ceux de la demande ; le quartier et la surface aussi, l'agent ne
+     * les complète que si la demande ne les donne pas ; il saisit l'étage, l'état et la zone. Refus
+     * : 403 {@code AGENCY_NOT_VERIFIED} ; 404 pour une demande que l'agence ne peut pas lire ; 409
+     * {@code AGENT_OFF} ; 400 {@code VALUATION_INPUT}. Rejouer la demande garde une seconde
+     * estimation, comme pour une annonce.
+     */
+    @Transactional
+    public View estimateRequest(Long requestId, Request request) {
+        String orgId = TenantContext.getOrgId();
+        EstimableProperty property = marketplace.estimableProperty(requestId);
+        requireRunning(orgId);
+        Defaults d = defaults(property);
+        Request r = request == null ? EMPTY : request;
+        Request confirmed =
+                new Request(
+                        null,
+                        null,
+                        null,
+                        d.district() == null ? r.district() : null,
+                        d.surface() == null ? r.surface() : null,
+                        r.floorBand(),
+                        r.condition(),
+                        r.scope());
+        // Le nom du particulier qui demande n'a pas sa place dans le texte, même sans annonce.
+        Set<String> owner =
+                property.ownerOrgId() == null ? Set.of() : Set.of(property.ownerOrgId());
+        Valuation valuation = compute(orgId, d, confirmed, null, property.propertyId(), owner);
+        return view(valuations.save(valuation.forMandateRequest(requestId)), requestId);
+    }
+
+    private static final Request EMPTY =
+            new Request(null, null, null, null, null, null, null, null);
+
+    /** Le calcul commun à une annonce et à une demande de mandat ; rien n'est encore gardé. */
+    private Valuation compute(
+            String orgId,
+            Defaults defaults,
+            Request request,
+            Long exceptAnnonceId,
+            Long exceptPropertyId,
+            Set<String> alsoRefused) {
+        Request r = request == null ? EMPTY : request;
+        Subject subject = subject(defaults, r);
         ValuationRules.Scope scope = scope(r.scope(), subject);
 
         // À la précision de la base : la réponse est celle qu'on relira.
         LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
-        Read read = candidates(orgId, annonce, subject, scope, now);
+        Read read = candidates(orgId, exceptAnnonceId, exceptPropertyId, subject, scope, now);
         List<Candidate> candidates = read.candidates();
         ValuationRules.Result result =
                 ValuationRules.estimate(
@@ -363,7 +458,6 @@ public class ValuationService {
         Valuation valuation =
                 Valuation.of(
                         orgId,
-                        annonceId,
                         subject,
                         result,
                         result.corrections().stream().map(ValuationService::correction).toList(),
@@ -371,8 +465,10 @@ public class ValuationService {
                         CurrentUser.id().orElse(null),
                         CurrentUser.displayName().orElse(null),
                         now);
-        writePitch(orgId, valuation, read.otherOrgs());
-        return view(valuations.save(valuation));
+        Set<String> refused = new java.util.HashSet<>(read.otherOrgs());
+        refused.addAll(alsoRefused);
+        writePitch(orgId, valuation, refused);
+        return valuation;
     }
 
     // ── L'argumentaire ────────────────────────────────────────────────────────
@@ -509,6 +605,18 @@ public class ValuationService {
         return lift ? ValuationRules.FloorBand.HIGH_LIFT : ValuationRules.FloorBand.HIGH_NO_LIFT;
     }
 
+    /** Le bien d'une demande de mandat : ce que la demande donne, sans étage ni état. */
+    private static Defaults defaults(EstimableProperty p) {
+        return new Defaults(
+                blankToNull(p.propertyType()),
+                "RENT".equalsIgnoreCase(p.objective()) ? "RENT" : "SALE",
+                blankToNull(p.city()),
+                blankToNull(p.district()),
+                p.surface() != null && p.surface() > 0 ? p.surface() : null,
+                null,
+                null);
+    }
+
     private static String transactionOf(AnnonceType type) {
         if (type == null) {
             return null;
@@ -520,8 +628,7 @@ public class ValuationService {
         };
     }
 
-    private Subject subject(Annonce annonce, Request r) {
-        Defaults d = defaults(annonce);
+    private static Subject subject(Defaults d, Request r) {
         String transaction = upper(firstNonBlank(r.transaction(), d.transaction()));
         if (!"SALE".equals(transaction) && !"RENT".equals(transaction)) {
             throw input("Indiquez s'il s'agit d'une vente ou d'une location.");
@@ -620,7 +727,8 @@ public class ValuationService {
      */
     private Read candidates(
             String orgId,
-            Annonce subjectAnnonce,
+            Long exceptAnnonceId,
+            Long exceptPropertyId,
             Subject subject,
             ValuationRules.Scope scope,
             LocalDateTime now) {
@@ -630,8 +738,8 @@ public class ValuationService {
                                 subject.city(),
                                 subject.rent(),
                                 subject.category(),
-                                subjectAnnonce.getId(),
-                                subjectAnnonce.getPropertyId(),
+                                exceptAnnonceId,
+                                exceptPropertyId,
                                 orgId),
                         now);
         List<ComparableReader.Found> kept =
@@ -694,10 +802,14 @@ public class ValuationService {
         return out;
     }
 
-    static View view(Valuation v) {
+    /**
+     * @param mandateRequestId la demande de mandat à montrer, ou null : déjà décidé par l'appelant
+     */
+    static View view(Valuation v, Long mandateRequestId) {
         return new View(
                 v.getId(),
                 v.getAnnonceId(),
+                mandateRequestId,
                 v.getCreatedAt(),
                 v.getCreatedByName(),
                 v.getRulesVersion(),

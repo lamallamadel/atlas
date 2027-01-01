@@ -6,6 +6,7 @@
 .mk-top { display: flex; flex-direction: column; gap: 4px; }
 .mk-price { font-size: 18px; }
 .mk-muted { font-size: 13px; line-height: 1.5; color: var(--ds-text-muted); }
+.mk-block { display: block; }
 .mk-note { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--ds-text-muted); ds-icon { flex: none; margin-top: 2px; } }
 .mk-quote { padding: 12px 14px; border-radius: var(--ds-radius-md); background: var(--ds-surface-offset); white-space: pre-line; overflow-wrap: anywhere; }
 .mk-figures { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }

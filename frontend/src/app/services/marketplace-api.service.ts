@@ -71,6 +71,8 @@ export interface AgencyProposal {
   expectedPrice: number | null;
   /** Date du statut actuel (présélection, refus…). */
   statusAt: string | null;
+  /** Les deux montants sont ceux d'une estimation calculée par Atlas sur des prix affichés. */
+  estimateFromCalculation?: boolean;
 }
 
 export interface ProposalCreate {
@@ -83,6 +85,8 @@ export interface ProposalCreate {
   estimateMin?: number | null;
   estimateMax?: number | null;
   message?: string | null;
+  /** L'estimation calculée dont la fourchette a été reprise ; absente quand l'agent a saisi les montants. */
+  valuationId?: number | null;
 }
 
 export interface AgencyZone {
