@@ -1,3 +1,16 @@
+# Changelog — agents-ia-sf33-lot-2-doublons-2027-01-01
+
+- Assistant du portail : une seconde demande du même visiteur sur la même annonce complète son dossier ouvert, au lieu d'en créer un autre. Le visiteur est reconnu par son téléphone, sous n'importe quelle écriture (`06…`, `+212…`), sinon par son e-mail, dans l'agence de l'annonce seulement. Un dossier gagné ou perdu n'est pas rouvert : la demande ouvre un nouveau dossier.
+- Le dossier complété peut venir du formulaire de contact de la fiche.
+- Dans le dossier : la nouvelle demande s'ajoute au fil, avec sa preuve d'accord. La fiche (nom, téléphone, e-mail) n'est pas changée ; un nom, un téléphone ou un e-mail différent est écrit dans la demande, pour que l'agent décide.
+- L'agent qui suit le dossier reçoit la notification « Nouvelle demande du client », qui ouvre la chronologie du dossier ; sans agent attribué, toute l'agence la reçoit. Le dossier n'est pas redistribué et le visiteur ne reçoit pas de second accusé de réception.
+- Le visiteur lit la même confirmation que la première fois : la fenêtre ne dit à personne qu'un numéro est déjà connu de l'agence.
+- Un envoi reçu deux fois (double clic) n'est écrit qu'une fois. Les mêmes mots renvoyés plus de dix minutes après sont gardés comme une relance.
+- Carte de l'assistant du portail : « Visiteurs transmis » compte un visiteur une fois, même s'il écrit deux fois.
+- Serveur seulement, aucune migration, aucun changement à l'écran.
+- Pas encore là : la même règle pour le formulaire de contact de la fiche et la réservation de visite, qui créent encore un dossier à chaque demande ; le badge « Vérifié Atlas » et le signalement depuis la conversation (fin de la demande 2.2) ; les langues, l'arabe relu et le parcours Playwright (2.3).
+- SF-33 : EX-AGT-043 faite ; CA-AGT-022.
+
 # Changelog — agents-ia-sf33-lot-2-recontact-accord-2027-01-01
 
 - Assistant du portail : dès qu'une annonce est choisie, « Être recontacté(e) » reste à portée à chaque étape. Le bouton est sous les choix de la recherche guidée (acheter ou louer, ville, budget, pièces) et parmi ceux des résultats ; il ouvre la demande sur l'annonce de la page. Si l'annonceur ne reçoit pas par l'assistant, « Ouvrir le formulaire de contact » prend sa place.
