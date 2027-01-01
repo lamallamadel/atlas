@@ -1,3 +1,17 @@
+# Changelog — agents-ia-sf33-lot-3-alertes-diffusion-2027-01-01
+
+- Fiche d'une annonce, nouvel onglet « Alertes », avec le nombre d'alertes à traiter. Il n'existe que pour une agence dont le module de l'agent de diffusion est ouvert.
+- Quand l'agent de diffusion est allumé, Atlas contrôle une annonce publiée après chaque écriture (création, modification, changement de statut, photo ajoutée ou retirée), sans IA. Quatre constats : « Photos » (moins de trois), « Champ vide dans un flux » (un champ qu'Atlas écrit dans le flux Mubawab ou Avito de l'agence est vide), « Doublon » (même adresse, même surface, même type dans l'agence), « Prix hors fourchette » (plus de 40 % au-dessus du haut ou en dessous du bas de la fourchette du quartier).
+- Chaque alerte dit ce qui a été relevé, avec les chiffres, et mène à la correction : « Corriger le prix », « Corriger », « Ajouter des photos », « Comparer ».
+- « Ignorer » demande un motif, 300 caractères au plus. L'alerte ignorée reste à l'écran avec son motif, le nom de qui l'a ignorée et la date ; elle ne revient que si le constat change.
+- Aucune alerte ne modifie ni ne dépublie une annonce. Une alerte corrigée se referme seule au contrôle suivant ; une annonce qui n'est plus publiée perd ses alertes ouvertes.
+- Un agent lit et ignore les alertes de ses annonces ; le manager et l'administrateur, toutes. Devant l'annonce d'un collègue, l'agent lit : « Les alertes de cette annonce sont visibles par son agent, un manager ou l’administrateur. »
+- Agent de diffusion éteint : rien n'est contrôlé, l'onglet le dit, les alertes déjà relevées restent lisibles.
+- Aucun texte ne dit qu'une annonce est « publiée sur » un portail, ni qu'un portail l'exige ou la refuse : Atlas ne le sait pas.
+- Serveur : `GET /api/v1/listing-alerts?status&annonceId`, `POST /api/v1/listing-alerts/{id}/ignore`. Migration `V275` : table `listing_alert`.
+- Pas encore là : le contrôle de nuit (flux non lu depuis 48 heures, bien conclu encore publié, 30 jours sans demande), la liste des alertes de l'agence, la notification d'une alerte grave, la carte de l'écran Agents IA, le bouton « Dépublier ». Le module reste coupé par défaut en production jusque-là.
+- SF-33 : EX-AGT-100, 102, 103, 104 faites pour les quatre constats ; CA-AGT-048, 050, 051.
+
 # Changelog — agents-ia-sf33-lot-2-langues-arabe-parcours-2027-01-01
 
 - Agents IA, onglet « Réglages » de l'assistant du portail : nouveau bloc « Langues ». « Français » est toujours coché ; l'administrateur décoche « Arabe, de droite à gauche » pour son domaine, et l'enregistre avec le plafond du jour. Le manager et l'équipe Atlas le lisent sans le changer. L'historique écrit « Arabe retiré de votre domaine » ou « Arabe proposé sur votre domaine ».
@@ -20,7 +34,7 @@
 - Plateforme, « Annonces signalées » : chaque signalement dit « Venu de la conversation » ou « Venu de la fiche ». L'agence lit la même mention dans l'onglet « Publication » de son annonce.
 - En essai depuis l'écran Agents IA, aucun signalement n'est envoyé ; la fenêtre le dit.
 - En arabe aussi, de droite à gauche.
-- Serveur : `POST /api/v1/portal/annonces/{id}/reports` accepte `origin` (`LISTING` par défaut, `ASSISTANT`) ; une autre valeur est refusée (400 `ORIGIN_INVALID`). Migration `V273` : colonne `annonce_report.origin`.
+- Serveur : `POST /api/v1/portal/annonces/{id}/reports` accepte `origin` (`LISTING` par défaut, `ASSISTANT`) ; une autre valeur est refusée (400 `ORIGIN_INVALID`). Migration `V274` : colonne `annonce_report.origin`.
 - Pas encore là : les motifs de la maquette (annonce trompeuse, bien déjà vendu ou loué, demande d'argent avant la visite), qui changeraient la nomenclature pour la fiche aussi ; le rappel « Ne payez rien… » dans le formulaire de contact de la fiche ; les langues du réglage, l'arabe relu et le parcours Playwright (2.3).
 - SF-33 : EX-AGT-046 et 114 faites ; CA-AGT-023.
 # Changelog — dossiers-par-type-lot-9-parcours-mandat-location-2027-01-01

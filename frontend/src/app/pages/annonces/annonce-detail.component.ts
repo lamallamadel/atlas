@@ -19,6 +19,9 @@ import { AnnonceVisionPanelComponent } from '../../components/annonce-vision-pan
 import { AnnonceBuyerMatchesComponent } from '../../components/annonce-buyer-matches.component';
 import { AnnoncePublicationPanelComponent } from '../../components/annonce-publication-panel.component';
 import { AnnonceReportsPanelComponent } from '../../components/annonce-reports-panel.component';
+import { AnnonceListingAlertsPanelComponent } from '../../components/annonce-listing-alerts-panel.component';
+import { ListingAlertApiService, SYNDICATION_FEATURE } from '../../services/listing-alert-api.service';
+import { FeatureService } from '../../services/feature.service';
 import {
   DsButtonComponent,
   DsBadgeComponent,
@@ -59,6 +62,7 @@ import {
     AnnonceBuyerMatchesComponent,
     AnnoncePublicationPanelComponent,
     AnnonceReportsPanelComponent,
+    AnnonceListingAlertsPanelComponent,
     ListingMapComponent,
   ],
 })
@@ -127,6 +131,25 @@ export class AnnonceDetailComponent implements OnInit, OnDestroy {
     this.router.navigate([], { relativeTo: this.route, queryParams: { onglet: tab }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
+  /**
+   * Onglet « Alertes » (SF-33, lot 3), montré quand le module de l'agent de diffusion est ouvert à
+   * l'agence et que le serveur répond : son chiffre est le nombre d'alertes à traiter. Un lien qui
+   * demande cet onglet l'ouvre dès qu'il existe.
+   */
+  loadAlerts(annonceId: number): void {
+    if (!this.features.isEnabled(SYNDICATION_FEATURE)) return;
+    this.listingAlerts.list({ annonceId, status: 'OPEN' }).subscribe({
+      next: view => {
+        if (this.annonce?.id !== annonceId) return;
+        const entry: DsTab = { value: 'alertes', label: 'Alertes', badge: view.alerts.length || undefined };
+        const known = this.tabs.some(t => t.value === 'alertes');
+        this.tabs = known ? this.tabs.map(t => (t.value === 'alertes' ? entry : t)) : [...this.tabs, entry];
+        if (!known && this.route.snapshot.queryParamMap?.get('onglet') === 'alertes') this.tab = 'alertes';
+      },
+      error: () => undefined,
+    });
+  }
+
   /** En ligne : ses acheteurs d'abord. Hors ligne : ce qui manque pour la publier. */
   private openTab(a: AnnonceResponse, sameListing: boolean): void {
     const asked = this.route.snapshot.queryParamMap?.get('onglet');
@@ -167,6 +190,8 @@ export class AnnonceDetailComponent implements OnInit, OnDestroy {
   printing = false;
   private printFrame: HTMLIFrameElement | null = null;
   private readonly toast = inject(DsToastService);
+  private readonly listingAlerts = inject(ListingAlertApiService);
+  private readonly features = inject(FeatureService);
 
   constructor(
     private annonceApiService: AnnonceApiService,
@@ -196,12 +221,14 @@ export class AnnonceDetailComponent implements OnInit, OnDestroy {
       next: (response) => {
         this.annonce = response;
         this.loading = false;
+        if (!same) this.tabs = this.tabs.filter(t => t.value !== 'alertes');
         this.openTab(response, same);
         this.photo = null;
         this.annonceApiService.getPublication(annonceId).subscribe({
           next: p => (this.tabs = this.tabs.map(t => (t.value === 'publication' ? { ...t, badge: p.openReports || undefined } : t))),
           error: () => undefined,
         });
+        this.loadAlerts(annonceId);
         if (!response.photos?.length) {
           this.annonceApiService.work([annonceId]).subscribe({ next: w => (this.photo = w[0]?.photo ?? null), error: () => undefined });
         }

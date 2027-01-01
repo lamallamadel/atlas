@@ -113,6 +113,10 @@
         </div>
       }
 
+      @if (tab === 'alertes') {
+        <app-annonce-listing-alerts-panel [annonceId]="annonce.id" (changed)="loadAlerts(annonce.id)" (openTab)="selectTab($event)"></app-annonce-listing-alerts-panel>
+      }
+
       @if (tab === 'publication') {
         <div class="ad-cols">
           <div class="ad-col">

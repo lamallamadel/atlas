@@ -1,0 +1,239 @@
+package com.example.backend.listingalert;
+
+import com.example.backend.agents.AgentKey;
+import com.example.backend.agents.AgentsService;
+import com.example.backend.entity.Annonce;
+import com.example.backend.entity.AuditEventEntity;
+import com.example.backend.entity.enums.AuditAction;
+import com.example.backend.entity.enums.AuditEntityType;
+import com.example.backend.repository.AnnonceRepository;
+import com.example.backend.repository.AuditEventRepository;
+import com.example.backend.security.AccessPolicy;
+import com.example.backend.security.AgencyRole;
+import com.example.backend.util.CurrentUser;
+import com.example.backend.util.TenantContext;
+import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Lecture des alertes de diffusion et geste « Ignorer » (SF-33, EX-AGT-102 et 104). Un agent lit et
+ * ignore les alertes des annonces qu'il a créées ; le manager et l'administrateur, toutes.
+ */
+@Service
+public class ListingAlertService {
+
+    static final int MAX_REASON = 300;
+    static final int MAX_LISTED = 200;
+
+    private final ListingAlertRepository alerts;
+    private final AnnonceRepository annonces;
+    private final AgentsService agents;
+    private final AuditEventRepository audit;
+
+    public ListingAlertService(
+            ListingAlertRepository alerts,
+            AnnonceRepository annonces,
+            AgentsService agents,
+            AuditEventRepository audit) {
+        this.alerts = alerts;
+        this.annonces = annonces;
+        this.agents = agents;
+        this.audit = audit;
+    }
+
+    /**
+     * {@code running} : l'agent « Diffusion des annonces » travaille, donc les contrôles se font.
+     * {@code readable} : faux quand un agent demande les alertes d'une annonce qui n'est pas la
+     * sienne ; la liste est alors vide sans que cela veuille dire « rien à signaler ».
+     */
+    public record View(boolean running, boolean readable, List<Item> alerts) {}
+
+    public record Item(
+            Long id,
+            Long annonceId,
+            String annonceTitle,
+            String kind,
+            String severity,
+            String status,
+            Map<String, Object> detail,
+            LocalDateTime detectedAt,
+            String ignoreReason,
+            LocalDateTime closedAt,
+            String closedByName) {}
+
+    public record IgnoreRequest(String reason) {}
+
+    @Transactional(readOnly = true)
+    public View list(String status, Long annonceId) {
+        String orgId = TenantContext.getOrgId();
+        boolean running = agents.running(orgId, AgentKey.SYNDICATION);
+        ListingAlertStatus wanted = status(status);
+
+        List<ListingAlert> found;
+        if (annonceId != null) {
+            Annonce annonce = annonce(orgId, annonceId);
+            if (!mine(annonce)) {
+                return new View(running, false, List.of());
+            }
+            found =
+                    alerts
+                            .findByOrgIdAndAnnonceIdOrderByDetectedAtDescIdDesc(orgId, annonceId)
+                            .stream()
+                            .filter(a -> wanted == null || a.getStatus() == wanted)
+                            .toList();
+        } else if (wanted == null) {
+            found =
+                    alerts.findByOrgIdOrderByDetectedAtDescIdDesc(
+                            orgId, PageRequest.of(0, MAX_LISTED));
+        } else {
+            found =
+                    alerts.findByOrgIdAndStatusOrderByDetectedAtDescIdDesc(
+                            orgId, wanted, PageRequest.of(0, MAX_LISTED));
+        }
+
+        Map<Long, Annonce> byId =
+                annonces
+                        .findAllById(
+                                found.stream().map(ListingAlert::getAnnonceId).distinct().toList())
+                        .stream()
+                        .filter(a -> orgId.equals(a.getOrgId()))
+                        .collect(Collectors.toMap(Annonce::getId, Function.identity()));
+        List<Item> items =
+                found.stream()
+                        .filter(a -> byId.containsKey(a.getAnnonceId()))
+                        .filter(a -> mine(byId.get(a.getAnnonceId())))
+                        .sorted(
+                                Comparator.comparing(ListingAlert::getSeverity)
+                                        .thenComparing(
+                                                ListingAlert::getDetectedAt,
+                                                Comparator.reverseOrder())
+                                        .thenComparing(
+                                                ListingAlert::getId, Comparator.reverseOrder()))
+                        .map(a -> item(a, byId.get(a.getAnnonceId())))
+                        .toList();
+        return new View(running, true, items);
+    }
+
+    /**
+     * Ignore une alerte ouverte, avec un motif (EX-AGT-102). L'annonce n'est pas touchée. Rejouer
+     * le geste sur une alerte déjà ignorée ne change rien.
+     */
+    @Transactional
+    public void ignore(Long id, IgnoreRequest body) {
+        String orgId = TenantContext.getOrgId();
+        ListingAlert alert =
+                alerts.findById(id)
+                        .filter(a -> Objects.equals(orgId, a.getOrgId()))
+                        .orElseThrow(ListingAlertService::notFound);
+        if (!mine(annonce(orgId, alert.getAnnonceId()))) {
+            throw notFound();
+        }
+        String reason = body == null || body.reason() == null ? "" : body.reason().trim();
+        if (reason.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "ALERT_REASON_REQUIRED: Indiquez un motif pour ignorer cette alerte.");
+        }
+        if (reason.length() > MAX_REASON) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "ALERT_REASON_TOO_LONG: Le motif tient en " + MAX_REASON + " caractères.");
+        }
+        if (alert.getStatus() == ListingAlertStatus.IGNORED) {
+            return;
+        }
+        if (alert.getStatus() == ListingAlertStatus.FIXED) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "ALERT_ALREADY_CLOSED: La cause de cette alerte a disparu, elle est close.");
+        }
+        String userId = CurrentUser.id().orElse("unknown");
+        String userName = CurrentUser.displayName().orElse(null);
+        alert.ignored(reason, userId, userName);
+        log(orgId, alert, reason, userId, userName);
+    }
+
+    private Annonce annonce(String orgId, Long annonceId) {
+        return annonces.findById(annonceId)
+                .filter(a -> Objects.equals(orgId, a.getOrgId()))
+                .orElseThrow(ListingAlertService::notFound);
+    }
+
+    /**
+     * Un agent n'a que les annonces qu'il a créées ; les autres rôles, toutes celles de l'agence.
+     */
+    private static boolean mine(Annonce annonce) {
+        if (AccessPolicy.currentRole() != AgencyRole.AGENT) {
+            return true;
+        }
+        return CurrentUser.id().map(id -> id.equals(annonce.getCreatedBy())).orElse(false);
+    }
+
+    private static ListingAlertStatus status(String value) {
+        if (value == null || value.isBlank()) {
+            return ListingAlertStatus.OPEN;
+        }
+        if ("ALL".equalsIgnoreCase(value.trim())) {
+            return null;
+        }
+        try {
+            return ListingAlertStatus.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_STATUS: statut attendu OPEN, FIXED, IGNORED ou ALL.");
+        }
+    }
+
+    private static Item item(ListingAlert a, Annonce annonce) {
+        return new Item(
+                a.getId(),
+                a.getAnnonceId(),
+                annonce.getTitle(),
+                a.getKind().name(),
+                a.getSeverity().name(),
+                a.getStatus().name(),
+                a.getDetail(),
+                a.getDetectedAt(),
+                a.getIgnoreReason(),
+                a.getClosedAt(),
+                a.getClosedByName());
+    }
+
+    private void log(String orgId, ListingAlert alert, String reason, String userId, String name) {
+        AuditEventEntity event = new AuditEventEntity();
+        event.setEntityType(AuditEntityType.ANNONCE);
+        event.setEntityId(alert.getAnnonceId());
+        event.setAction(AuditAction.UPDATED);
+        event.setUserId(userId);
+        event.setOrgId(orgId);
+        Map<String, Object> diff = new LinkedHashMap<>();
+        diff.put("listingAlert", alert.getId());
+        diff.put("kind", alert.getKind().name());
+        diff.put("status", ListingAlertStatus.IGNORED.name());
+        diff.put("reason", reason);
+        if (name != null) {
+            diff.put("by", name);
+        }
+        event.setDiff(diff);
+        LocalDateTime now = LocalDateTime.now();
+        event.setCreatedAt(now);
+        event.setUpdatedAt(now);
+        audit.save(event);
+    }
+
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Alerte introuvable.");
+    }
+}

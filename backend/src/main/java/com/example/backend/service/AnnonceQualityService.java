@@ -136,7 +136,7 @@ public class AnnonceQualityService {
     }
 
     /** Photos de l'annonce : URL saisies ou photos téléversées, la plus grande des deux valeurs. */
-    int photoCount(Annonce a) {
+    public int photoCount(Annonce a) {
         int urls =
                 a.getPhotos() == null
                         ? 0

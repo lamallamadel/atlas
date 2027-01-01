@@ -10,6 +10,8 @@ import {
   AnnonceResponse,
   AnnonceStatus} from '../../services/annonce-api.service';
 import { RecentNavigationService } from '../../services/recent-navigation.service';
+import { ListingAlertApiService } from '../../services/listing-alert-api.service';
+import { FeatureService } from '../../services/feature.service';
 
 @Component({
   selector: 'app-badge-status',
@@ -37,6 +39,8 @@ describe('AnnonceDetailComponent', () => {
   let component: AnnonceDetailComponent;
   let fixture: ComponentFixture<AnnonceDetailComponent>;
   let mockAnnonceApiService: AngularVitestPartialMock<AnnonceApiService>;
+  let listingAlerts: { list: Mock };
+  let syndication = true;
   let tab: string | null = null;
   let mockRouter: AngularVitestPartialMock<Router>;
   let mockActivatedRoute: {
@@ -70,6 +74,8 @@ describe('AnnonceDetailComponent', () => {
       getPublication: vi.fn().mockReturnValue(of({ openReports: 2 })),
       work: vi.fn().mockReturnValue(of([])),
       printableSheet: vi.fn().mockName('AnnonceApiService.printableSheet')};
+    listingAlerts = { list: vi.fn().mockReturnValue(of({ running: true, readable: true, alerts: [] })) };
+    syndication = true;
     mockRouter = {
       navigate: vi.fn().mockName('Router.navigate'),
       events: EMPTY};
@@ -93,7 +99,9 @@ describe('AnnonceDetailComponent', () => {
         { provide: AnnonceApiService, useValue: mockAnnonceApiService },
         { provide: Router, useValue: mockRouter },
         { provide: ActivatedRoute, useValue: mockActivatedRoute },
-        { provide: RecentNavigationService, useValue: mockRecentNavService }]}).compileComponents();
+        { provide: RecentNavigationService, useValue: mockRecentNavService },
+        { provide: ListingAlertApiService, useValue: listingAlerts },
+        { provide: FeatureService, useValue: { isEnabled: () => syndication } }]}).compileComponents();
 
     fixture = TestBed.createComponent(AnnonceDetailComponent);
     component = fixture.componentInstance;
@@ -165,6 +173,60 @@ describe('AnnonceDetailComponent', () => {
     expect(component.loading).toBe(false);
     pending.next({ ...mockAnnonce, status: AnnonceStatus.SUSPENDED });
     expect(component.tab).toBe('bien');
+  });
+
+  it('adds the alerts tab with the number of alerts to handle (SF-33, lot 3)', () => {
+    const open = { id: 31, annonceId: 1, kind: 'PHOTOS', severity: 'MEDIUM', status: 'OPEN', detectedAt: '2027-01-01T09:00:00' };
+    listingAlerts.list.mockReturnValue(of({ running: true, readable: true, alerts: [open, { ...open, id: 32 }] }));
+    mockAnnonceApiService.getById.mockReturnValue(of(mockAnnonce));
+    component.loadAnnonce();
+
+    expect(listingAlerts.list).toHaveBeenCalledWith({ annonceId: 1, status: 'OPEN' });
+    expect(component.tabs.map(t => t.value)).toEqual(['acheteurs', 'bien', 'photos', 'publication', 'alertes']);
+    expect(component.tabs.find(t => t.value === 'alertes')).toEqual({ value: 'alertes', label: 'Alertes', badge: 2 });
+    expect(component.tab).toBe('acheteurs');
+
+    // Une alerte ignorée depuis l'onglet : le chiffre suit, l'onglet ouvert ne bouge pas.
+    component.tab = 'alertes';
+    listingAlerts.list.mockReturnValue(of({ running: true, readable: true, alerts: [open] }));
+    component.loadAlerts(1);
+    expect(component.tabs.filter(t => t.value === 'alertes')).toEqual([{ value: 'alertes', label: 'Alertes', badge: 1 }]);
+    expect(component.tab).toBe('alertes');
+  });
+
+  it('shows the alerts tab without a number when nothing is to handle, and opens it from a link', () => {
+    tab = 'alertes';
+    mockAnnonceApiService.getById.mockReturnValue(of(mockAnnonce));
+    component.loadAnnonce();
+    expect(component.tabs.find(t => t.value === 'alertes')!.badge).toBeUndefined();
+    expect(component.tab).toBe('alertes');
+    tab = null;
+  });
+
+  it('has no alerts tab when the module is closed or when the server refuses', () => {
+    syndication = false;
+    mockAnnonceApiService.getById.mockReturnValue(of(mockAnnonce));
+    component.loadAnnonce();
+    expect(listingAlerts.list).not.toHaveBeenCalled();
+    expect(component.tabs.some(t => t.value === 'alertes')).toBe(false);
+
+    syndication = true;
+    listingAlerts.list.mockReturnValue(throwError(() => ({ status: 403 })));
+    component.loadAnnonce();
+    expect(listingAlerts.list).toHaveBeenCalledTimes(1);
+    expect(component.tabs.some(t => t.value === 'alertes')).toBe(false);
+  });
+
+  it('drops the alerts tab of the previous annonce when another one is opened', () => {
+    mockAnnonceApiService.getById.mockReturnValue(of(mockAnnonce));
+    component.loadAnnonce();
+    expect(component.tabs.some(t => t.value === 'alertes')).toBe(true);
+
+    listingAlerts.list.mockReturnValue(throwError(() => ({ status: 403 })));
+    mockAnnonceApiService.getById.mockReturnValue(of({ ...mockAnnonce, id: 2 }));
+    mockActivatedRoute.snapshot.paramMap.get.mockReturnValue('2');
+    component.loadAnnonce();
+    expect(component.tabs.some(t => t.value === 'alertes')).toBe(false);
   });
 
   it('keeps the tab in the address', () => {
