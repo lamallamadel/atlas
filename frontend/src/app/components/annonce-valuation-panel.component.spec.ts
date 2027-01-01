@@ -3,7 +3,8 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AnnonceValuationPanelComponent, valuationPercent } from './annonce-valuation-panel.component';
 import { Valuation, ValuationApiService, ValuationPage } from '../services/valuation-api.service';
-import { DsToastService } from '../design-system';
+import { DsDialogService, DsToastService } from '../design-system';
+import { ValuationPdfDialogComponent } from './valuation-pdf-dialog.component';
 
 const GOOD: Valuation = {
   id: 9, annonceId: 7, createdAt: '2026-12-28T10:35:00', createdByName: 'Youssef El Amrani', rulesVersion: 1,
@@ -25,13 +26,16 @@ const NONE: Valuation = {
   ...GOOD, id: 10, comparablesCount: 2, low: null, median: null, high: null, pricePerM2: null, reliability: null,
   corrections: [], comparables: GOOD.comparables.slice(1),
 };
+const PLAIN = 'Le bien est estimé entre 1\u00a0320\u00a0000 et 1\u00a0560\u00a0000 MAD, avec une médiane de 1\u00a0440\u00a0000 MAD.';
+const WITH_TEXT: Valuation = { ...GOOD, pitch: PLAIN, pitchByAi: false, pitchRejection: null };
 const CITY: Valuation = { ...GOOD, id: 11, scope: 'CITY', comparablesCount: 5, reliability: 'LOW' };
 const DEFAULTS = { category: 'Appartement', transaction: 'SALE' as const, city: 'Tanger', district: 'Malabata', surface: 100, floorBand: 'HIGH_LIFT' as const, condition: 'bon_etat' };
 
 const page = (over: Partial<ValuationPage> = {}): ValuationPage => ({ running: true, readable: true, defaults: DEFAULTS, latest: null, count: 0, ...over });
 
 describe('AnnonceValuationPanelComponent', () => {
-  let api: { page: ReturnType<typeof vi.fn>; estimate: ReturnType<typeof vi.fn> };
+  let api: { page: ReturnType<typeof vi.fn>; estimate: ReturnType<typeof vi.fn>; pdfContent: ReturnType<typeof vi.fn> };
+  let dialog: { open: ReturnType<typeof vi.fn> };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn>; info: ReturnType<typeof vi.fn> };
 
   function create(p: ValuationPage) {
@@ -52,11 +56,12 @@ describe('AnnonceValuationPanelComponent', () => {
       Array.from(tr.querySelectorAll('td')).map(td => (td.textContent ?? '').replace(/[\s\u00a0\u202f]+/g, ' ').trim()));
 
   beforeEach(() => {
-    api = { page: vi.fn(), estimate: vi.fn() };
+    api = { page: vi.fn(), estimate: vi.fn(), pdfContent: vi.fn() };
+    dialog = { open: vi.fn() };
     toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
     TestBed.configureTestingModule({
       imports: [AnnonceValuationPanelComponent],
-      providers: [provideRouter([]), { provide: ValuationApiService, useValue: api }, { provide: DsToastService, useValue: toast }],
+      providers: [provideRouter([]), { provide: ValuationApiService, useValue: api }, { provide: DsToastService, useValue: toast }, { provide: DsDialogService, useValue: dialog }],
     });
   });
 
@@ -106,6 +111,77 @@ describe('AnnonceValuationPanelComponent', () => {
     const links = Array.from(fixture.nativeElement.querySelectorAll('tbody a')) as HTMLAnchorElement[];
     expect(links.map(a => a.getAttribute('href'))).toEqual(['/pro/annonces/4']);
     expect(textOf(fixture)).toContain('Pour une annonce d’un autre annonceur, Atlas ne montre que le quartier, la surface et le prix au m².');
+  });
+
+  it('shows the text built without a model and says so', () => {
+    const fixture = create(page({ latest: WITH_TEXT, count: 1 }));
+    const text = textOf(fixture);
+
+    expect(text).toContain('Argumentaire');
+    expect(text).toContain('Texte sans IA');
+    expect(text).toContain('Le bien est estimé entre 1 320 000 et 1 560 000 MAD, avec une médiane de 1 440 000 MAD.');
+    expect(text).toContain('Texte construit par Atlas à partir du calcul, sans appel à un modèle.');
+    expect(text).not.toContain('Rédigé par l’IA');
+    expect(text).not.toContain('a été écarté');
+  });
+
+  it('says that the model wrote the text, never a figure', () => {
+    const fixture = create(page({ latest: { ...WITH_TEXT, pitch: 'Un bien bien placé à Malabata.', pitchByAi: true }, count: 1 }));
+    const text = textOf(fixture);
+
+    expect(text).toContain('Rédigé par l’IA à partir du calcul');
+    expect(text).toContain('Un bien bien placé à Malabata.');
+    expect(text).toContain('L’IA rédige le texte, jamais un chiffre : chaque montant vient du calcul.');
+    expect(text).not.toContain('Texte sans IA');
+  });
+
+  it('says why the text of the model was discarded and keeps the text without a model (CA-AGT-045)', () => {
+    const shown = (rejection: Valuation['pitchRejection']) => {
+      const fixture = create(page({ latest: { ...WITH_TEXT, pitchRejection: rejection }, count: 1 }));
+      const text = textOf(fixture);
+      expect(text).toContain('Texte sans IA');
+      expect(text).toContain('Le bien est estimé entre 1 320 000');
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [AnnonceValuationPanelComponent],
+        providers: [provideRouter([]), { provide: ValuationApiService, useValue: api }, { provide: DsToastService, useValue: toast }, { provide: DsDialogService, useValue: dialog }],
+      });
+      return text;
+    };
+
+    expect(shown('AMOUNT')).toContain('Le texte de l’IA a été écarté : il citait un montant absent du calcul. Le texte sans IA est gardé.');
+    expect(shown('ADVERTISER')).toContain('Le texte de l’IA a été écarté : il citait un autre annonceur. Le texte sans IA est gardé.');
+    expect(shown('CONTACT')).toContain('Le texte de l’IA a été écarté : il contenait un lien, une adresse ou un numéro de téléphone. Le texte sans IA est gardé.');
+    expect(shown('LENGTH')).toContain('Le texte de l’IA a été écarté : il était trop long. Le texte sans IA est gardé.');
+  });
+
+  it('opens the preview of the PDF with what the server gives for it', () => {
+    const fixture = create(page({ latest: WITH_TEXT, count: 1 }));
+    const content = { valuation: WITH_TEXT, annonceTitle: 'Appartement 3 pièces, Malabata', agency: { name: 'Agence du Détroit' } };
+    api.pdfContent.mockReturnValue(of(content));
+
+    click(fixture, 'Aperçu de l’avis de valeur en PDF');
+
+    expect(api.pdfContent).toHaveBeenCalledWith(9);
+    expect(dialog.open).toHaveBeenCalledWith(ValuationPdfDialogComponent, expect.objectContaining({ data: { content } }));
+  });
+
+  it('says so when the preview cannot be prepared, and opens nothing', () => {
+    const fixture = create(page({ latest: WITH_TEXT, count: 1 }));
+    api.pdfContent.mockReturnValue(throwError(() => ({ status: 409, error: { detail: 'VALUATION_NO_FIGURE: cette estimation n’a pas de chiffre.' } })));
+
+    click(fixture, 'Aperçu de l’avis de valeur en PDF');
+
+    expect(toast.error).toHaveBeenCalledWith('cette estimation n’a pas de chiffre.');
+    expect(dialog.open).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.opening()).toBe(false);
+  });
+
+  it('offers no PDF without a figure', () => {
+    const fixture = create(page({ latest: NONE, count: 1 }));
+
+    expect(buttons(fixture)).not.toContain('Aperçu de l’avis de valeur en PDF');
+    expect(textOf(fixture)).not.toContain('Argumentaire');
   });
 
   it('gives no figure under three comparables and offers to widen to the city (CA-AGT-042)', () => {
@@ -178,6 +254,7 @@ describe('AnnonceValuationPanelComponent', () => {
     expect(text).toContain('Dernière estimation');
     expect(text).toContain('1 440 000');
     expect(buttons(fixture)).not.toContain('Estimer ce bien');
+    expect(buttons(fixture)).not.toContain('Aperçu de l’avis de valeur en PDF');
     expect(fixture.nativeElement.querySelector('form')).toBeNull();
   });
 

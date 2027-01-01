@@ -154,22 +154,36 @@ class TenantIsolationSweepBackendE2ETest extends BaseBackendE2ETest {
         return ids;
     }
 
-    /** SF-33, lot 4 : une estimation marquée de l'agence A, sur son annonce. */
+    /**
+     * SF-33, lot 4 : une estimation marquée de l'agence A, sur son annonce, avec des chiffres, un
+     * argumentaire et un avis de valeur sorti en PDF.
+     */
     private Long seedValuation(Annonce annonce) {
         jdbc.update(
                 "INSERT INTO valuation (org_id, annonce_id, transaction_kind, city, district,"
-                        + " surface, scope, comparables_count, rules_version, created_by_name)"
-                        + " VALUES (?, ?, 'SALE', ?, ?, 80, 'DISTRICT', 0, 1, ?)",
+                        + " surface, scope, comparables_count, low, median, high, price_per_m2,"
+                        + " reliability, rules_version, pitch, created_by_name)"
+                        + " VALUES (?, ?, 'SALE', ?, ?, 80, 'DISTRICT', 5, 900000, 1000000,"
+                        + " 1100000, 12500, 'MEDIUM', 1, ?, ?)",
                 ORG_A,
                 annonce.getId(),
                 "Ville " + MARK,
                 "Quartier " + MARK,
+                "Argumentaire " + MARK,
                 "Agent " + MARK);
-        return jdbc.queryForObject(
-                "SELECT id FROM valuation WHERE org_id = ? AND annonce_id = ?",
-                Long.class,
+        Long id =
+                jdbc.queryForObject(
+                        "SELECT id FROM valuation WHERE org_id = ? AND annonce_id = ?",
+                        Long.class,
+                        ORG_A,
+                        annonce.getId());
+        jdbc.update(
+                "INSERT INTO valuation_pdf (org_id, valuation_id, created_by_name)"
+                        + " VALUES (?, ?, ?)",
                 ORG_A,
-                annonce.getId());
+                id,
+                "Agent " + MARK);
+        return id;
     }
 
     /**

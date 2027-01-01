@@ -9,5 +9,7 @@ public enum AiFunction {
     PITCH,
     CLAUSES,
     PHOTOS,
-    DESCRIPTION
+    DESCRIPTION,
+    /** Argumentaire d'une estimation (SF-33, EX-AGT-123). */
+    ESTIMATE
 }

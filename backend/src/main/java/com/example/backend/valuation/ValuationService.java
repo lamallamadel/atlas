@@ -2,6 +2,11 @@ package com.example.backend.valuation;
 
 import com.example.backend.agents.AgentKey;
 import com.example.backend.agents.AgentsService;
+import com.example.backend.ai.AiField;
+import com.example.backend.ai.AiSettings;
+import com.example.backend.brain.BrainClientService;
+import com.example.backend.branding.AgencyBrand;
+import com.example.backend.branding.AgencyBrandService;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.PropertyEntity;
 import com.example.backend.entity.enums.AnnonceStatus;
@@ -26,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -43,6 +49,11 @@ import org.springframework.web.server.ResponseStatusException;
  * : pour l'annonce d'un autre annonceur, le quartier, la surface et le prix au m², rien d'autre
  * (EX-AGT-085, R-AGT-20). Il n'y a donc rien à masquer à la lecture.
  *
+ * <p>L'argumentaire s'écrit une fois, avec l'estimation. Atlas construit toujours le texte sans IA
+ * ; quand l'agence a permis l'IA pour cet agent, un modèle en rédige un autre à partir du calcul
+ * seul, et {@link ValuationPitch#check} décide s'il est gardé (EX-AGT-087). Le modèle ne reçoit
+ * aucune annonce comparable, donc rien d'un autre annonceur.
+ *
  * <p>Un agent estime les biens de l'agence ; quand l'agence limite ses agents à leurs dossiers, il
  * n'estime que les annonces qu'il a créées.
  */
@@ -59,20 +70,33 @@ public class ValuationService {
     private final OrgScope orgScope;
     private final AgentsService agents;
     private final TeamSettingsService teamSettings;
+    private final ValuationPdfRepository pdfs;
+    private final BrainClientService brain;
+    private final AiSettings aiSettings;
+    private final AgencyBrandService brands;
 
+    @SuppressWarnings("java:S107")
     public ValuationService(
             ValuationRepository valuations,
             AnnonceRepository annonces,
             PropertyRepository properties,
             OrgScope orgScope,
             AgentsService agents,
-            TeamSettingsService teamSettings) {
+            TeamSettingsService teamSettings,
+            ValuationPdfRepository pdfs,
+            BrainClientService brain,
+            AiSettings aiSettings,
+            AgencyBrandService brands) {
         this.valuations = valuations;
         this.annonces = annonces;
         this.properties = properties;
         this.orgScope = orgScope;
         this.agents = agents;
         this.teamSettings = teamSettings;
+        this.pdfs = pdfs;
+        this.brain = brain;
+        this.aiSettings = aiSettings;
+        this.brands = brands;
     }
 
     /**
@@ -118,6 +142,11 @@ public class ValuationService {
      * {@code low}, {@code median}, {@code high}, {@code pricePerM2} et {@code reliability} sont
      * null ensemble quand il y a moins de trois comparables. {@code basis} vaut toujours {@code
      * ASKING_PRICES} : des prix affichés, pas des prix de vente (R-AGT-21).
+     *
+     * <p>{@code pitch} : l'argumentaire, null sans chiffre. {@code pitchByAi} : il a été rédigé par
+     * un modèle et a passé le garde-fou. {@code pitchRejection} : un modèle a rédigé un texte, il a
+     * été écarté et {@code pitch} est le texte sans IA ; {@code AMOUNT}, {@code ADVERTISER}, {@code
+     * CONTACT} ou {@code LENGTH}.
      */
     public record View(
             Long id,
@@ -142,7 +171,33 @@ public class ValuationService {
             String reliability,
             String basis,
             List<Map<String, Object>> corrections,
-            List<Map<String, Object>> comparables) {}
+            List<Map<String, Object>> comparables,
+            String pitch,
+            boolean pitchByAi,
+            String pitchRejection) {}
+
+    /** L'agence qui signe l'avis de valeur : son nom, son logo, ses couleurs, ses coordonnées. */
+    public record Letterhead(
+            String name,
+            String logoDataUri,
+            String brandColor,
+            String accentColor,
+            String addressLine,
+            String city,
+            String phone,
+            String email,
+            String website) {}
+
+    /**
+     * Ce dont le navigateur a besoin pour fabriquer l'avis de valeur en PDF (T-AGT-01) :
+     * l'estimation telle qu'elle est gardée, l'annonce de l'agence et son en-tête. Rien d'un autre
+     * annonceur : les comparables y sont sous leur forme réduite (EX-AGT-088).
+     */
+    public record PdfContent(View valuation, String annonceTitle, Letterhead agency) {}
+
+    /** Un PDF produit : qui, quand. */
+    public record PdfRecord(
+            Long id, Long valuationId, LocalDateTime createdAt, String createdByName) {}
 
     /**
      * Onglet « Estimation » d'une annonce. {@code running} : l'agent « Estimation du bien »
@@ -189,6 +244,92 @@ public class ValuationService {
     }
 
     /**
+     * Contenu de l'avis de valeur, pour son aperçu. Refus : 404 comme {@link #get} ; 409 {@code
+     * VALUATION_NO_FIGURE} pour une estimation sans chiffre, qui ne donne pas d'avis de valeur.
+     */
+    @Transactional(readOnly = true)
+    public PdfContent pdfContent(Long id) {
+        String orgId = TenantContext.getOrgId();
+        Valuation v = owned(orgId, id);
+        Annonce annonce = annonce(orgId, v.getAnnonceId());
+        if (!mine(orgId, annonce)) {
+            throw notFound();
+        }
+        requireFigure(v);
+        Optional<AgencyBrand> brand = brands.brand(orgId);
+        Letterhead agency =
+                brand.map(
+                                b ->
+                                        new Letterhead(
+                                                b.name(),
+                                                brands.logoDataUri(b),
+                                                b.brandColor(),
+                                                b.accentColor(),
+                                                b.addressLine(),
+                                                b.city(),
+                                                b.phone(),
+                                                b.email(),
+                                                b.website()))
+                        .orElseGet(
+                                () ->
+                                        new Letterhead(
+                                                null, null, null, null, null, null, null, null,
+                                                null));
+        return new PdfContent(view(v), annonce.getTitle(), agency);
+    }
+
+    /**
+     * Garde la trace d'un avis de valeur produit en PDF. Le fichier se fabrique dans le navigateur
+     * : cette ligne dit qui l'a sorti et quand, et sert le chiffre de la carte de l'agent IA. Refus
+     * : 404 comme {@link #get} ; 409 {@code AGENT_OFF} ; 409 {@code VALUATION_NO_FIGURE}. Rejouer
+     * la demande garde une seconde ligne : deux fichiers sont sortis.
+     */
+    @Transactional
+    public PdfRecord recordPdf(Long id) {
+        String orgId = TenantContext.getOrgId();
+        Valuation v = owned(orgId, id);
+        if (!mine(orgId, annonce(orgId, v.getAnnonceId()))) {
+            throw notFound();
+        }
+        requireRunning(orgId);
+        requireFigure(v);
+        ValuationPdf saved =
+                pdfs.save(
+                        ValuationPdf.of(
+                                orgId,
+                                v.getId(),
+                                CurrentUser.id().orElse(null),
+                                CurrentUser.displayName().orElse(null),
+                                LocalDateTime.now().truncatedTo(ChronoUnit.MICROS)));
+        return new PdfRecord(
+                saved.getId(), v.getId(), saved.getCreatedAt(), saved.getCreatedByName());
+    }
+
+    private Valuation owned(String orgId, Long id) {
+        return valuations
+                .findById(id)
+                .filter(x -> Objects.equals(orgId, x.getOrgId()))
+                .orElseThrow(ValuationService::notFound);
+    }
+
+    private static void requireFigure(Valuation v) {
+        if (v.getMedian() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "VALUATION_NO_FIGURE: cette estimation n'a pas de chiffre, elle ne donne pas"
+                            + " d'avis de valeur.");
+        }
+    }
+
+    private void requireRunning(String orgId) {
+        if (!agents.running(orgId, AgentKey.VALUATION)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "AGENT_OFF: " + AgentKey.VALUATION.label() + " est éteint pour votre agence.");
+        }
+    }
+
+    /**
      * Calcule et garde une estimation. Refus : 404 pour l'annonce d'une autre agence, ou celle d'un
      * collègue pour un agent limité à ses dossiers ; 409 {@code AGENT_OFF} quand l'agent IA ne
      * travaille pas ; 400 {@code VALUATION_INPUT} pour une donnée manquante ou inconnue.
@@ -200,11 +341,7 @@ public class ValuationService {
         if (!mine(orgId, annonce)) {
             throw notFound();
         }
-        if (!agents.running(orgId, AgentKey.VALUATION)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "AGENT_OFF: " + AgentKey.VALUATION.label() + " est éteint pour votre agence.");
-        }
+        requireRunning(orgId);
         Request r =
                 request == null
                         ? new Request(null, null, null, null, null, null, null, null)
@@ -214,7 +351,8 @@ public class ValuationService {
 
         // À la précision de la base : la réponse est celle qu'on relira.
         LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
-        List<Candidate> candidates = candidates(orgId, annonce, subject, scope, now);
+        Read read = candidates(orgId, annonce, subject, scope, now);
+        List<Candidate> candidates = read.candidates();
         ValuationRules.Result result =
                 ValuationRules.estimate(
                         new ValuationRules.Subject(
@@ -225,21 +363,105 @@ public class ValuationService {
                         scope,
                         candidates.stream().map(Candidate::comparable).toList());
 
-        Valuation saved =
-                valuations.save(
-                        Valuation.of(
-                                orgId,
-                                annonceId,
-                                subject,
-                                result,
-                                result.corrections().stream()
-                                        .map(ValuationService::correction)
-                                        .toList(),
-                                candidates.stream().map(c -> c.kept(subject.rent())).toList(),
-                                CurrentUser.id().orElse(null),
-                                CurrentUser.displayName().orElse(null),
-                                now));
-        return view(saved);
+        Valuation valuation =
+                Valuation.of(
+                        orgId,
+                        annonceId,
+                        subject,
+                        result,
+                        result.corrections().stream().map(ValuationService::correction).toList(),
+                        candidates.stream().map(c -> c.kept(subject.rent())).toList(),
+                        CurrentUser.id().orElse(null),
+                        CurrentUser.displayName().orElse(null),
+                        now);
+        writePitch(orgId, valuation, read.otherOrgs());
+        return view(valuations.save(valuation));
+    }
+
+    // ── L'argumentaire ────────────────────────────────────────────────────────
+
+    /**
+     * Écrit l'argumentaire avec l'estimation. Sans chiffre, aucun texte. Le texte sans IA est
+     * toujours construit ; celui d'un modèle ne le remplace que s'il passe le garde-fou.
+     */
+    private void writePitch(String orgId, Valuation v, Set<String> otherOrgs) {
+        ValuationPitch.Facts facts = facts(v);
+        if (facts == null) {
+            return;
+        }
+        String text = ValuationPitch.plain(facts);
+        if (!aiWrites(orgId)) {
+            v.withPitch(text, false, null);
+            return;
+        }
+        Optional<String> written = brain.writeValuationPitch(ValuationPitch.modelBody(facts));
+        if (written.isEmpty()) {
+            v.withPitch(text, false, null);
+            return;
+        }
+        Optional<ValuationPitch.Rejection> rejection =
+                ValuationPitch.check(written.get(), facts, advertiserNames(otherOrgs));
+        if (rejection.isPresent()) {
+            v.withPitch(text, false, rejection.get());
+        } else {
+            v.withPitch(written.get(), true, null);
+        }
+    }
+
+    /**
+     * L'agence a allumé l'IA pour cet agent et n'a pas coupé à l'IA la lecture de ses annonces ou
+     * de leurs prix (R-IA-08) : le calcul vient des deux.
+     */
+    private boolean aiWrites(String orgId) {
+        if (!agents.aiAllowed(orgId, AgentKey.VALUATION)) {
+            return false;
+        }
+        Set<AiField> off = aiSettings.fieldsOff();
+        return !off.contains(AiField.LISTINGS) && !off.contains(AiField.PRICE);
+    }
+
+    /** Noms des agences dont une annonce a été lue pour ce calcul : le texte n'en cite aucun. */
+    private Collection<String> advertiserNames(Set<String> otherOrgs) {
+        if (otherOrgs.isEmpty()) {
+            return List.of();
+        }
+        return orgScope.unfiltered(() -> brands.brands(otherOrgs)).values().stream()
+                .map(AgencyBrand::name)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    /** Le calcul d'une estimation, tel qu'un texte peut le citer ; null sans chiffre. */
+    static ValuationPitch.Facts facts(Valuation v) {
+        if (v.getMedian() == null) {
+            return null;
+        }
+        List<ValuationRules.Correction> corrections = new ArrayList<>();
+        for (Map<String, Object> c :
+                v.getCorrections() == null ? List.<Map<String, Object>>of() : v.getCorrections()) {
+            corrections.add(
+                    new ValuationRules.Correction(
+                            String.valueOf(c.get("code")),
+                            c.get("percent") instanceof Number n ? n.doubleValue() : 0,
+                            c.get("value") == null ? null : String.valueOf(c.get("value")),
+                            c.get("reference") instanceof Number n ? n.doubleValue() : null));
+        }
+        return new ValuationPitch.Facts(
+                "RENT".equals(v.getTransaction()),
+                v.getCategory(),
+                v.getCity(),
+                v.getDistrict(),
+                v.getScope(),
+                v.getSurface(),
+                v.getFloorBand(),
+                v.getCondition(),
+                v.getLow(),
+                v.getMedian(),
+                v.getHigh(),
+                v.getPricePerM2(),
+                v.getComparablesCount(),
+                v.getReliability(),
+                corrections);
     }
 
     // ── Le bien ───────────────────────────────────────────────────────────────
@@ -359,6 +581,12 @@ public class ValuationService {
 
     // ── Les comparables ───────────────────────────────────────────────────────
 
+    /**
+     * Ce qui a été lu pour un calcul : les annonces retenues, et les autres organisations dont une
+     * annonce de la ville a été lue.
+     */
+    private record Read(List<Candidate> candidates, Set<String> otherOrgs) {}
+
     /** Une annonce retenue : ce que le calcul en lit, et ce que l'estimation en garde. */
     private record Candidate(
             ValuationRules.Comparable comparable, boolean own, Long annonceId, String title) {
@@ -383,7 +611,7 @@ public class ValuationService {
      * mois au plus, une par bien, sans l'annonce estimée ni les autres annonces du même bien
      * (EX-AGT-081). Pour la zone « quartier », celles du quartier seulement.
      */
-    private List<Candidate> candidates(
+    private Read candidates(
             String orgId,
             Annonce subjectAnnonce,
             Subject subject,
@@ -451,7 +679,12 @@ public class ValuationService {
         out.sort(
                 Comparator.comparingDouble((Candidate c) -> c.comparable().perM2())
                         .thenComparingDouble(c -> c.comparable().surface()));
-        return out;
+        Set<String> otherOrgs =
+                city.stream()
+                        .map(Annonce::getOrgId)
+                        .filter(o -> o != null && !o.equals(orgId))
+                        .collect(Collectors.toSet());
+        return new Read(out, otherOrgs);
     }
 
     private static LocalDateTime lastTouched(Annonce a) {
@@ -566,7 +799,22 @@ public class ValuationService {
                 v.getReliability() == null ? null : v.getReliability().name(),
                 "ASKING_PRICES",
                 v.getCorrections() == null ? List.of() : v.getCorrections(),
-                v.getComparables() == null ? List.of() : v.getComparables());
+                v.getComparables() == null ? List.of() : v.getComparables(),
+                pitchOf(v),
+                v.isPitchByAi(),
+                v.getPitchRejection() == null ? null : v.getPitchRejection().name());
+    }
+
+    /**
+     * Le texte gardé. Une estimation d'avant l'argumentaire n'en a pas : son texte sans IA se
+     * reconstruit du calcul gardé, il est donc le même à chaque lecture.
+     */
+    private static String pitchOf(Valuation v) {
+        if (v.getPitch() != null) {
+            return v.getPitch();
+        }
+        ValuationPitch.Facts facts = facts(v);
+        return facts == null ? null : ValuationPitch.plain(facts);
     }
 
     private static String firstNonBlank(String a, String b) {

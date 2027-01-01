@@ -11,6 +11,7 @@ export const EVIDENCE_LEVELS: Record<EvidenceLevel, { label: string; badge: DsBa
 const FUNCTIONS: Record<string, string> = {
   ASSISTANT: 'Atlas IA', SUGGESTION: 'Suggestion au clavier', CRITERIA: 'Lecture des critères', REPLY: 'Lecture des réponses',
   PITCH: 'Messages de proposition', CLAUSES: 'Clauses du compromis', PHOTOS: 'Photos', DESCRIPTION: 'Description d’annonce',
+  ESTIMATE: 'Argumentaire d’estimation',
 };
 
 export function aiFunctionLabel(code: string): string {

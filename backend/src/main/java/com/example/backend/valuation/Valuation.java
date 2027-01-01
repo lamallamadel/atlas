@@ -99,6 +99,21 @@ public class Valuation {
     @Column(name = "comparables", updatable = false)
     private List<Map<String, Object>> comparables;
 
+    /**
+     * Argumentaire, écrit une fois avec l'estimation ; null sans chiffre, et pour une estimation
+     * d'avant le lot 4.2, dont le texte sans IA se reconstruit à la lecture.
+     */
+    @Column(name = "pitch", columnDefinition = "TEXT", updatable = false)
+    private String pitch;
+
+    @Column(name = "pitch_by_ai", nullable = false, updatable = false)
+    private boolean pitchByAi;
+
+    /** Pourquoi le texte d'un modèle a été écarté ; null quand aucun ne l'a été. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pitch_rejection", length = 20, updatable = false)
+    private ValuationPitch.Rejection pitchRejection;
+
     @Column(name = "created_by", updatable = false)
     private String createdBy;
 
@@ -149,6 +164,14 @@ public class Valuation {
         v.createdByName = createdByName;
         v.createdAt = now;
         return v;
+    }
+
+    /** À l'écriture seulement : une estimation gardée ne change plus. */
+    Valuation withPitch(String text, boolean byAi, ValuationPitch.Rejection rejection) {
+        this.pitch = text;
+        this.pitchByAi = byAi;
+        this.pitchRejection = rejection;
+        return this;
     }
 
     public Long getId() {
@@ -229,6 +252,18 @@ public class Valuation {
 
     public List<Map<String, Object>> getComparables() {
         return comparables;
+    }
+
+    public String getPitch() {
+        return pitch;
+    }
+
+    public boolean isPitchByAi() {
+        return pitchByAi;
+    }
+
+    public ValuationPitch.Rejection getPitchRejection() {
+        return pitchRejection;
     }
 
     public String getCreatedBy() {

@@ -1,3 +1,23 @@
+# Changelog — agents-ia-sf33-lot-4-2-argumentaire-pdf-2027-01-01
+
+- Onglet « Estimation » de la fiche d'annonce, nouvelle carte « Argumentaire ». Une estimation qui a un chiffre porte un texte, écrit une fois avec le calcul et gardé avec lui. Sans chiffre, aucun texte.
+- Par défaut, le texte est construit par Atlas à partir du calcul, sans appel à un modèle : la fourchette, la médiane, le prix au m², le nombre de comparables et la zone, les corrections appliquées. La carte le dit : « Texte sans IA ».
+- Quand l'agence a allumé l'IA de l'agent d'estimation, un modèle rédige le texte à partir des seuls chiffres du calcul. La carte le dit : « Rédigé par l’IA à partir du calcul », et « L’IA rédige le texte, jamais un chiffre : chaque montant vient du calcul. »
+- Le texte d'un modèle est écarté s'il cite un nombre absent du calcul, le nom d'un autre annonceur ou d'un portail d'annonces, un lien, une adresse électronique ou un numéro de téléphone, ou s'il est trop long. Le texte d'Atlas est alors gardé et la carte dit pourquoi : « Le texte de l’IA a été écarté : il citait un montant absent du calcul. Le texte sans IA est gardé. »
+- L'IA n'est pas appelée quand l'agence lui a coupé la lecture des annonces ou des prix, ni quand son quota est atteint : le texte d'Atlas est gardé, sans message d'erreur.
+- Nouveau bouton « Aperçu de l’avis de valeur en PDF ». L'aperçu montre ce que le fichier contient : le nom, le logo et la couleur de l'agence, le bien, la fourchette, le texte, les annonces comparables et la mention « Calculé sur des prix affichés, pas sur des prix de vente. », avec la fiabilité et la version des règles.
+- Dans l'avis de valeur, une annonce comparable n'a que son quartier, sa surface et son prix au m², y compris une annonce de l'agence : ni nom d'annonceur, ni référence, ni lien.
+- « Télécharger le PDF » fabrique le fichier dans le navigateur. Le serveur garde la trace de chaque téléchargement : qui, quand, pour quelle estimation. Regarder l'aperçu ne compte pas.
+- Une agence qui n'a pas de nom enregistré le lit dans l'aperçu : « Votre agence n’a pas de nom enregistré : le PDF sort sans en-tête d’agence. » Le fichier sort quand même.
+- Dans l'aperçu, les deux tableaux prennent le focus : ils défilent au clavier, sur un écran étroit comme dans la fenêtre.
+- Le bouton n'existe pas pour une estimation sans chiffre, quand l'agent d'estimation est éteint, ni pour une agence en lecture seule.
+- Agents IA, carte « Estimation du bien » : troisième chiffre, « Avis de valeur en PDF », sur 7 jours.
+- Consommation de l'IA : nouvelle ligne « Argumentaire d’estimation ».
+- Le particulier garde son repère de prix, sans texte et sans PDF. Le comptable n'a pas accès à l'avis de valeur.
+- Serveur : `GET /api/v1/valuations/{id}/pdf` (contenu de l'avis de valeur) et `POST /api/v1/valuations/{id}/pdf` (trace du téléchargement). Migration `V278` : `valuation.pitch_rejection`, table `valuation_pdf`. Service d'IA : `POST /api/match/argumentaire-estimation`.
+- Pas encore là : l'ouverture du module aux agences (les pourcentages des corrections restent à arrêter, D-AGT-21) ; l'interrupteur « Utiliser l'IA » de l'agent à l'écran (lot 7).
+- SF-33 : EX-AGT-086, 087, 088, 090, 123 ; CA-AGT-043, 044, 045, 047 ; T-AGT-01 appliquée.
+
 # Changelog — agents-ia-sf33-lot-4-estimation-calcul-onglet-2027-01-01
 
 - Fiche d'une annonce, nouvel onglet « Estimation ». Il n'existe que pour une agence dont le module de l'agent d'estimation est ouvert ; ce module reste coupé par défaut.

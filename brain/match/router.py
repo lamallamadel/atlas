@@ -154,6 +154,21 @@ async def proposition(req: PitchRequest, _: str = Depends(verify_api_key)):
     return await generate_pitch(req)
 
 
+# ---------- Argumentaire d'une estimation ----------
+
+from match.valuation_pitch import (  # noqa: E402
+    ValuationPitchRequest,
+    ValuationPitchResponse,
+    write_valuation_pitch,
+)
+
+
+@router.post("/api/match/argumentaire-estimation", response_model=ValuationPitchResponse)
+async def argumentaire_estimation(req: ValuationPitchRequest, _: str = Depends(verify_api_key)):
+    """Texte rédigé à partir du calcul, relu par le serveur d'Atlas ; aucun texte sans moteur d'IA."""
+    return await write_valuation_pitch(req)
+
+
 # ---------- Réponse du client à une proposition ----------
 
 from match.reply import ReponseRequest, ReponseResponse, analyse_reply  # noqa: E402
