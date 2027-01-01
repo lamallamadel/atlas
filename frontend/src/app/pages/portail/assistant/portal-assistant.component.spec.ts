@@ -405,6 +405,8 @@ describe('PortalAssistantComponent', () => {
     expect(text(el)).not.toContain('je transmets votre demande');
     // La fiche reste lisible : l'assistant répond encore sur elle.
     expect(button(el, 'Le prix')).toBeDefined();
+    // Le menu ne repropose pas un passage de main qui ramènerait à la même phrase.
+    expect(button(el, 'Être recontacté(e)')).toBeUndefined();
 
     button(el, 'Ouvrir le formulaire de contact').click();
     fixture.detectChanges();

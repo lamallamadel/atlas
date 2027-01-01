@@ -8,10 +8,11 @@ const ficheAgence = (api: Api, nom: string) =>
   api.send('PUT', '/api/v1/agency/identity', { name: nom, city: 'Tanger', phone: '0539000000' });
 
 /**
- * Parcours 51 — Agents IA de l'agence (SF-33, UC-AGT1 et UC-AGT2 ; CA-AGT-001, 002, 008, 061, 063).
+ * Parcours 51 — Agents IA de l'agence (SF-33, UC-AGT1 et UC-AGT2 ; CA-AGT-001, 002, 008, 061, 063 ; EX-AGT-040).
  * L'administrateur d'une agence sans réglage voit ses agents IA éteints, allume l'assistant du
  * portail, puis l'essaie comme un visiteur : en arabe sur le domaine de l'agence, puis jusqu'au
- * passage de main, qui ne crée aucun dossier. Chaque état est relu auprès du serveur.
+ * passage de main, qui ne crée aucun dossier, et règle enfin le plafond du jour de son domaine.
+ * Chaque état est relu auprès du serveur.
  */
 test('agents IA : allumer l’assistant du portail, l’essayer en arabe, passer la main sans créer de dossier', async ({ page, apiPour }) => {
   test.setTimeout(180_000);
@@ -96,6 +97,23 @@ test('agents IA : allumer l’assistant du portail, l’essayer en arabe, passer
   await expect(historique.getByRole('listitem')).toContainText('Agent IA allumé');
   await expect(historique.getByRole('listitem')).toContainText(`Par ${admin.name}`);
   await sansViolationAxe(page, 'main');
+
+  // 8. L'administrateur règle le plafond du jour de son domaine ; l'historique le garde (EX-AGT-040).
+  await page.getByRole('tab', { name: 'Réglages' }).click();
+  expect((await portail()).settings.dailyCap).toBe(200);
+  const plafond = page.getByLabel('Conversations par jour, au plus');
+  await expect(plafond).toHaveValue('200');
+  await plafond.fill('5');
+  await expect(page.getByText('Saisissez un nombre entier entre 10 et 2 000.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+  await plafond.fill('50');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Plafond du jour enregistré : 50 conversations par jour.')).toBeVisible();
+  expect((await portail()).settings.dailyCap).toBe(50);
+  await sansViolationAxe(page, 'main');
+  await page.getByRole('tab', { name: 'Historique' }).click();
+  await expect(historique.getByRole('listitem')).toHaveCount(2);
+  await expect(historique.getByRole('listitem').first()).toContainText('Plafond du jour réglé à 50 conversations');
 });
 
 /**

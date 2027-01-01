@@ -77,7 +77,7 @@ export class PortalAssistantComponent implements OnInit {
   /** Annonce ouverte ; absente sur la recherche. */
   @Input() set listing(value: Listing | null) {
     // Autre annonce : ses questions sont de nouveau proposées.
-    if (value?.id !== this.listingSig()?.id) this.asked.set([]);
+    if (value?.id !== this.listingSig()?.id) { this.asked.set([]); this.formOnly.set(false); }
     this.listingSig.set(value);
   }
   /** L'annonceur ouvre des créneaux en ligne : la visite passe par le panneau de la fiche. */
@@ -107,6 +107,8 @@ export class PortalAssistantComponent implements OnInit {
   readonly open = signal(false);
   /** Le serveur a refusé la conversation (plafond du jour, assistant éteint) : la fenêtre n'est plus proposée. */
   readonly refused = signal(false);
+  /** L'annonceur de cette annonce ne reçoit pas par l'assistant : le menu propose son formulaire de contact. */
+  readonly formOnly = signal(false);
   readonly messages = signal<Message[]>([]);
   readonly step = signal<Step>('menu');
   readonly cities = signal<string[]>([]);
@@ -322,7 +324,9 @@ export class PortalAssistantComponent implements OnInit {
   }
 
   private toContactForm(): void {
-    this.say(this.i18n.t('Pour cette annonce, utilisez le formulaire de contact de la fiche.'), undefined, true);
+    this.formOnly.set(true);
+    // Le bouton du formulaire prend la place de « Être recontacté(e) » dans le menu, et y reste.
+    this.say(this.i18n.t('Pour cette annonce, utilisez le formulaire de contact de la fiche.'));
     this.error.set('');
     this.step.set('menu');
   }
