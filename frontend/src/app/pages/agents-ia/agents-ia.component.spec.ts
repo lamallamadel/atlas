@@ -17,7 +17,7 @@ const FIGURES: Record<AgentKey, string[]> = {
 };
 const card = (key: AgentKey, p: Partial<AgentCard> = {}): AgentCard => ({
   key, name: NAMES[key], state: 'OFF', enabled: false, ai: false, blockers: [], planRequired: null,
-  figures: FIGURES[key].map((code) => ({ code, value: null })), todo: null, changedAt: null, changedByName: null, ...p,
+  figures: FIGURES[key].map((code) => ({ code, value: null })), todo: null, changedAt: null, changedByName: null, preview: key === 'PORTAL', ...p,
 });
 const view = (p: Partial<AgentsView> = {}): AgentsView => ({
   editable: true, support: false, suspended: false, readOnly: false, aiQuotaReached: false, atlasIa: true,
@@ -75,6 +75,25 @@ describe('AgentsIaComponent', () => {
     expect(cardText(1)).toContain('Cet agent IA attend : WhatsApp relié à l’agence.');
     expect(cards()[1].querySelector('a[href="/pro/parametres/integrations/whatsapp"]')!.textContent).toBe('Relier WhatsApp');
     expect(el().querySelector('a[href="/pro/parametres/agence"]')!.textContent).toBe('Ouvrir les réglages d’Atlas IA');
+  });
+
+  it('mène à la page de chaque agent IA, et à l’essai de ceux qui en ont un', () => {
+    open();
+    const links = (i: number) => [...cards()[i].querySelectorAll<HTMLAnchorElement>('.ag-actions a')].map((a) => [a.textContent!.trim(), a.getAttribute('href')]);
+    expect(links(0)).toEqual([['Essayer', '/pro/agents-ia/portal?onglet=essai'], ['Régler', '/pro/agents-ia/portal']]);
+    // Le suivi des leads n'a pas encore d'essai : il arrive avec son lot.
+    expect(links(1)).toEqual([['Régler', '/pro/agents-ia/follow_up']]);
+    expect(cards()[0].querySelector('.ag-actions a')!.getAttribute('aria-label')).toBe('Essayer Assistant du portail');
+  });
+
+  it('laisse le manager essayer et lire les réglages ; l’accès support ne lance pas l’essai', () => {
+    open(view({ editable: false }));
+    const labels = () => [...cards()[0].querySelectorAll('.ag-actions a')].map((a) => a.textContent!.trim());
+    expect(labels()).toEqual(['Essayer', 'Voir les réglages']);
+    expect(text()).toContain('vous pouvez lancer l’essai d’un agent IA');
+    TestBed.resetTestingModule();
+    open(view({ editable: false, support: true }));
+    expect(labels()).toEqual(['Voir les réglages']);
   });
 
   it('ne montre ni zéro ni « Rien à traiter » tant que le serveur ne compte pas', () => {
@@ -151,12 +170,13 @@ describe('AgentsIaComponent', () => {
     expect(text()).toContain('Forfait Essentiel · 3 utilisateurs');
   });
 
-  it('laisse le manager lire, sans interrupteur ni lien de réglage (CA-AGT-003)', () => {
+  it('laisse le manager lire, sans interrupteur ni lien vers un réglage à lever (CA-AGT-003)', () => {
     open(view({ editable: false }));
     expect(switches()).toEqual([]);
     expect(text()).toContain('Seul l’administrateur allume, éteint et règle un agent IA.');
     expect(cardText(1)).toContain('Cet agent IA attend : WhatsApp relié à l’agence.');
-    expect(el().querySelectorAll('a.ag-link').length).toBe(0);
+    // Restent les liens de lecture : l'essai de l'assistant du portail et les réglages de chaque agent IA.
+    expect([...el().querySelectorAll('a.ag-link')].map((a) => a.textContent!.trim())).toEqual(['Essayer', 'Voir les réglages', 'Voir les réglages', 'Voir les réglages', 'Voir les réglages']);
   });
 
   it('dit à l’accès support qu’il lit sans rien changer (CA-AGT-055)', () => {

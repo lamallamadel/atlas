@@ -4,7 +4,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { PortalAssistantComponent } from './portal-assistant.component';
 import { Listing } from '../../../services/portail.service';
-import { PortalAssistantConfig } from '../../../services/portal-assistant.service';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+import { PortalI18nService } from '../../../i18n/portal-i18n.service';
+import { AssistantTrial, PortalAssistantConfig } from '../../../services/portal-assistant.service';
 import { factAnswer, stepsOf } from './assistant-answers';
 import { budgetOf, cityOf, roomsOf, topicsOf, transactionOf } from './assistant-understanding';
 
@@ -315,6 +318,177 @@ describe('PortalAssistantComponent', () => {
     expect(text(el)).toContain('Aucune annonce ne correspond');
     // Sur le domaine de l'agence, la recherche complète montrerait encore toutes les agences.
     expect(button(el, 'Voir tous les résultats')).toBeUndefined();
+  });
+});
+
+/** Essai depuis l'écran Agents IA de l'espace Pro (SF-33, UC-AGT2) : la même fenêtre, sans rien envoyer. */
+describe('PortalAssistantComponent en essai', () => {
+  let httpMock: HttpTestingController;
+  const handoff = vi.fn();
+  const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
+  const button = (el: HTMLElement, label: string) =>
+    Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent!.trim() === label)!;
+  const trial = (mode: 'ATLAS' | 'AGENCY' = 'AGENCY'): AssistantTrial => ({ mode, agencyKey: 'k3m9p2qa', agencyName: 'Agence Océan', handoff });
+  /** Ce que rend `GET /api/v1/portal/annonces/{id}`. */
+  const served = (id: number, agencyKey: string) => ({
+    id, title: 'Appartement Maârif', type: 'SALE', price: 1450000, city: 'Casablanca', surface: 110, rooms: 4, agencyName: 'Agence Océan',
+    agency: { key: agencyKey, path: '/agences/x', name: 'Agence Océan', verified: true, logoUrl: null, location: null, city: 'Casablanca', phone: null, email: null, website: null },
+  });
+
+  function create(t: AssistantTrial) {
+    const fixture = TestBed.createComponent(PortalAssistantComponent);
+    fixture.componentRef.setInput('listing', null);
+    fixture.componentRef.setInput('trial', t);
+    fixture.detectChanges();
+    // La configuration du portail est lue comme partout, mais l'essai ne s'en sert pas : même éteint, il converse.
+    httpMock.expectOne('/api/v1/portal/assistant/config').flush({ enabled: false, mode: null, ai: false, agencyKey: null, agencyName: null });
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  /** Cherche sans critère de ville ni de budget, puis ouvre la première annonce trouvée dans la fenêtre. */
+  function findAndOpen(fixture: ReturnType<typeof create>, agencyKey: string, booking = false) {
+    const el: HTMLElement = fixture.nativeElement;
+    button(el, text(el).includes('Chercher un bien') ? 'Chercher un bien' : 'ابحث عن عقار').click();
+    fixture.detectChanges();
+    el.querySelectorAll<HTMLButtonElement>('.pa-chips button')[0].click();
+    fixture.detectChanges();
+    httpMock.expectOne(r => r.url === '/api/v1/portal/facets').flush({ cities: ['Casablanca'], categories: [], districts: [] });
+    fixture.detectChanges();
+    (button(el, 'Casablanca') ?? el.querySelectorAll<HTMLButtonElement>('.pa-chips button')[0]).click();
+    fixture.detectChanges();
+    const last = () => { const all = el.querySelectorAll<HTMLButtonElement>('.pa-chips button'); return all[all.length - 1]; };
+    last().click();
+    fixture.detectChanges();
+    last().click();
+    const search = httpMock.expectOne(r => r.url === '/api/v1/portal/annonces');
+    search.flush({ content: [served(42, agencyKey)], totalElements: 1 });
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('.pa-log button')!.click();
+    httpMock.expectOne('/api/v1/portal/annonces/42').flush(served(42, agencyKey));
+    httpMock.expectOne('/api/v1/portal/annonces/42/visit-slots').flush({ enabled: booking, slotMinutes: 30, days: [] });
+    fixture.detectChanges();
+    return search;
+  }
+
+  beforeEach(() => {
+    localStorage.removeItem('portal_lang');
+    handoff.mockReset();
+    handoff.mockReturnValue(of('Demande transmise par l’assistant du portail.'));
+    TestBed.configureTestingModule({
+      imports: [PortalAssistantComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpMock.verify());
+
+  it('est posée dans la page, déjà ouverte, sans bouton pour la fermer', () => {
+    const fixture = create(trial());
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.classList.contains('pa-embedded')).toBe(true);
+    expect(el.querySelector('.pa-panel')!.getAttribute('role')).toBe('region');
+    expect(text(el)).toContain('assistant automatique de Agence Océan, pas une personne');
+    expect(button(el, 'Une question ? L’assistant répond')).toBeUndefined();
+    expect(el.querySelector('.pa-close')).toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(el.querySelector('.pa-panel')).not.toBeNull();
+  });
+
+  it('ne cherche que dans les annonces de l’agence en mode domaine (CA-AGT-063)', () => {
+    const own = create(trial('AGENCY'));
+    expect(findAndOpen(own, 'k3m9p2qa').request.params.get('agency')).toBe('k3m9p2qa');
+  });
+
+  it('cherche dans toutes les annonces en mode portail commun (CA-AGT-063)', () => {
+    const common = create(trial('ATLAS'));
+    expect(text(common.nativeElement)).toContain('assistant automatique d’Atlas, pas une personne');
+    expect(findAndOpen(common, 'k3m9p2qa').request.params.has('agency')).toBe(false);
+  });
+
+  it('ouvre l’annonce trouvée dans la fenêtre, sans changer de page', () => {
+    const fixture = create(trial());
+    const el: HTMLElement = fixture.nativeElement;
+    findAndOpen(fixture, 'k3m9p2qa');
+    expect(text(el)).toContain('Essai sur l’annonce : Appartement Maârif');
+    expect(text(el)).toContain('Je réponds d’après la fiche de cette annonce');
+    expect(button(el, 'Le prix')).toBeDefined();
+    expect(button(el, 'Voir tous les résultats')).toBeUndefined();
+  });
+
+  it('essaie le passage de main sans envoyer ni nom, ni téléphone, ni e-mail, et montre le texte du dossier (CA-AGT-008)', async () => {
+    const fixture = create(trial());
+    const el: HTMLElement = fixture.nativeElement;
+    findAndOpen(fixture, 'k3m9p2qa');
+    button(el, 'Le prix').click();
+    button(el, 'Être recontacté(e)').click();
+    fixture.detectChanges();
+    expect(text(el)).toContain('Essai : vos coordonnées ne quittent pas cette page');
+    await fixture.whenStable();
+    const name = el.querySelector<HTMLInputElement>('#pa-name')!;
+    name.value = 'Karim E.'; name.dispatchEvent(new Event('input'));
+    const phone = el.querySelector<HTMLInputElement>('#pa-phone')!;
+    phone.value = '+212622334455'; phone.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    button(el, 'Transmettre ma demande').click();
+    fixture.detectChanges();
+
+    // Aucun appel au passage de main du portail : `httpMock.verify()` le confirme après le test.
+    httpMock.expectNone('/api/v1/portal/assistant/handoff');
+    expect(handoff).toHaveBeenCalledTimes(1);
+    const body = handoff.mock.calls[0][0];
+    expect(Object.keys(body).sort()).toEqual(['annonceId', 'criteria', 'steps']);
+    expect(body.annonceId).toBe(42);
+    expect(body.steps).toEqual([{ kind: 'QUESTION', annonceId: 42, topic: 'PRICE', typed: false }]);
+    expect(JSON.stringify(body)).not.toContain('Karim');
+    expect(JSON.stringify(body)).not.toContain('622334455');
+    expect(text(el)).toContain('Essai : aucun dossier n’a été créé. Voici ce que Agence Océan lirait dans le dossier :');
+    expect(text(el)).toContain('Demande transmise par l’assistant du portail.');
+    expect(text(el)).not.toContain('C’est transmis à');
+    expect(button(el, 'Fermer')).toBeUndefined();
+  });
+
+  it('n’essaie pas le passage de main sur l’annonce d’une autre agence', () => {
+    const fixture = create(trial('ATLAS'));
+    const el: HTMLElement = fixture.nativeElement;
+    findAndOpen(fixture, 'other123');
+    button(el, 'Être recontacté(e)').click();
+    fixture.detectChanges();
+    expect(text(el)).toContain('Essai : le passage de main s’essaie sur une annonce de votre agence.');
+    expect(el.querySelector('#pa-name')).toBeNull();
+    expect(handoff).not.toHaveBeenCalled();
+  });
+
+  it('dit que la réservation s’ouvrirait, sans l’ouvrir', () => {
+    const fixture = create(trial());
+    const el: HTMLElement = fixture.nativeElement;
+    let asked = 0;
+    fixture.componentInstance.visitRequested.subscribe(() => asked++);
+    findAndOpen(fixture, 'k3m9p2qa', true);
+    button(el, 'Réserver une visite').click();
+    fixture.detectChanges();
+    expect(asked).toBe(0);
+    expect(text(el)).toContain('Essai : la réservation en ligne s’ouvrirait ici. Aucune visite n’est réservée.');
+    expect(el.querySelector('.pa-panel')).not.toBeNull();
+  });
+
+  it('répond en arabe quand l’essai est en arabe (CA-AGT-063)', () => {
+    const i18n = TestBed.inject(PortalI18nService);
+    i18n.lang.set('ar');
+    i18n.active.set(true);
+    const fixture = create(trial());
+    const el: HTMLElement = fixture.nativeElement;
+    const log = text(el.querySelector('.pa-log') as HTMLElement);
+    expect(log).toMatch(/[\u0600-\u06FF]/);
+    expect(log).not.toContain('Bonjour');
+    expect(log).toContain('Agence Océan');
+    i18n.lang.set('fr');
+    i18n.active.set(false);
   });
 });
 
