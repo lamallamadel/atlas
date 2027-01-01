@@ -52,6 +52,22 @@ export interface AssistantHandoff {
   steps: AssistantStep[];
 }
 
+/** Ce que l'essai envoie au passage de main : ni nom, ni téléphone, ni e-mail. */
+export type AssistantTrialHandoff = Pick<AssistantHandoff, 'annonceId' | 'criteria' | 'steps'>;
+
+/**
+ * Essai de l'assistant depuis l'écran Agents IA (SF-33, UC-AGT2) : la fenêtre converse comme sur
+ * le portail, mais rien n'est envoyé et aucun dossier n'est créé.
+ */
+export interface AssistantTrial {
+  mode: 'ATLAS' | 'AGENCY';
+  /** L'agence qui essaie : en mode AGENCY l'assistant parle en son nom et ne cherche que chez elle. */
+  agencyKey: string;
+  agencyName: string;
+  /** Rend le texte que le serveur écrirait dans le dossier, sans rien créer. */
+  handoff(body: AssistantTrialHandoff): Observable<string>;
+}
+
 const OFF: PortalAssistantConfig = { enabled: false, mode: null, ai: false, agencyKey: null, agencyName: null };
 
 /** Assistant du portail : interrupteur et passage de main (le reste vit dans le navigateur). */

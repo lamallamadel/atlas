@@ -1,5 +1,6 @@
 import type { DsBadgeStatus, DsIconName } from '../design-system';
-import type { AgentBlocker, AgentCard, AgentKey, AgentMeter, AgentState } from '../services/agents-api.service';
+import type { DsTimelineEvent } from '../design-system';
+import type { AgentBlocker, AgentCard, AgentChange, AgentHistoryEntry, AgentKey, AgentMeter, AgentState } from '../services/agents-api.service';
 
 /** Textes de l'écran Agents IA (SF-33). Le serveur rend des codes, l'écran les dit en français. */
 
@@ -168,6 +169,37 @@ export function lastChange(card: AgentCard): string | null {
   const when = new Date(card.changedAt);
   const day = Number.isNaN(when.getTime()) ? null : spaces(DAY.format(when));
   return [card.changedByName, day].filter(Boolean).join(', ') || null;
+}
+
+/** Ce que dit chaque état, en une phrase, sur la page d'un agent IA. */
+export const AGENT_STATE_LINES: Record<AgentState, string> = {
+  ON: 'Il travaille pour votre agence, avec IA.',
+  ON_NO_AI: 'Il travaille pour votre agence, sans IA.',
+  OFF: 'Il ne fait rien tant que l’administrateur ne l’allume pas.',
+  WAITING: 'L’administrateur l’a allumé. Il démarrera seul dès que ses prérequis seront levés.',
+  BLOCKED: 'Il est à l’arrêt, quoi que l’agence ait réglé.',
+};
+
+const CHANGES: Record<AgentChange, string> = {
+  SWITCHED_ON: 'Agent IA allumé',
+  SWITCHED_OFF: 'Agent IA éteint',
+  AI_ON: 'IA allumée',
+  AI_OFF: 'IA coupée',
+};
+const MOMENT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** Lignes de l'historique pour la chronologie du design system. */
+export function historyEvents(entries: AgentHistoryEntry[]): DsTimelineEvent[] {
+  return entries.map((e) => {
+    const when = e.at ? new Date(e.at) : null;
+    return {
+      date: e.at ?? '',
+      dateDisplay: when && !Number.isNaN(when.getTime()) ? spaces(MOMENT.format(when)) : 'Date inconnue',
+      title: CHANGES[e.change] ?? e.change,
+      description: e.by ? `Par ${e.by}` : 'Par l’administrateur de l’agence',
+      variant: e.change === 'SWITCHED_ON' || e.change === 'AI_ON' ? 'marine' : 'muted',
+    };
+  });
 }
 
 /** Message du serveur après un refus, dit sans son code. */

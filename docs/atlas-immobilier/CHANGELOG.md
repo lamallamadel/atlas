@@ -1,3 +1,13 @@
+# Changelog — agents-ia-sf33-lot-1-reglages-essai-2027-01-01
+
+- Écran « Agents IA » : chaque carte ouvre la page de son agent IA (`/pro/agents-ia/{agent}`), avec trois onglets. « Réglages » : ce que fait l'agent IA, ce qu'il ne fait jamais, ce qui se passe s'il est éteint, son état, et l'interrupteur pour l'administrateur. « Essayer » : l'essai. « Historique » : les 50 derniers allumages et extinctions, avec leur auteur.
+- Essai de l'assistant du portail, pour l'administrateur et le manager : la fenêtre du portail est posée dans la page, sous le bandeau « Essai : rien n'est envoyé, aucun dossier n'est créé. ». On choisit le mode (portail commun ou domaine de l'agence) et la langue (français ou arabe), puis on converse comme un visiteur, jusqu'au passage de main.
+- L'essai n'écrit rien : ni dossier, ni message, ni consentement, ni chiffre. Les coordonnées saisies ne quittent pas le navigateur ; à la place de l'envoi, la fenêtre affiche le texte que l'agent aurait lu dans le dossier. La réservation d'une visite n'est pas ouverte.
+- Le passage de main ne s'essaie que sur une annonce publiée de l'agence. Une agence en lecture seule garde l'essai ; une agence suspendue non. L'équipe Atlas n'essaie pas, même en accès support. Les trois autres agents IA n'ont pas encore d'essai.
+- Serveur : `POST /api/v1/agents/{key}/preview` (lecture faite en POST, exemptée du garde de lecture seule) et `GET /api/v1/agents/{key}/history` ; le nom de l'auteur est gardé dans la trace d'audit de chaque allumage. Aucune migration.
+- Corrigé au passage : dans les notes de l'écran Agents IA, les liens n'avaient pas assez de contraste en thème sombre.
+- Pas encore là : le plafond et les langues de l'assistant (lot 2), l'interrupteur de l'IA et le jeu d'essai (lot 7), les chiffres sur 7 jours et le « à traiter » de chaque carte (lots 2 à 5).
+- SF-33 : EX-AGT-020 et 021 faites pour l'assistant du portail ; CA-AGT-008, 061 et 063. Parcours 51.
 # Changelog — dossiers-par-type-lot-7-financement-2027-01-01
 
 - Financement de l'acquéreur et solvabilité du locataire, derrière un module coupé par défaut (`module.dossier_finance`) : aucune agence ne les voit tant que le module ne lui est pas ouvert, et il ne s'ouvre qu'après l'avis du juriste (loi 09-08). Décision D15 de SF-03.
