@@ -218,6 +218,12 @@
   padding-block: var(--ds-space-12) var(--ds-space-6);
 }
 
+/* Petit écran : le bouton de l'assistant du portail tient toute la largeur, en bas. Le pied de page
+   lui laisse la place, pour que sa dernière ligne reste lisible. */
+@media (max-width: 480px) {
+  body:has(app-portal-assistant .pa-launcher) .pub-footer { padding-block-end: var(--ds-space-20); }
+}
+
 .pub-footer-grid {
   display: grid;
   grid-template-columns: 2fr 1fr 1fr 1fr;

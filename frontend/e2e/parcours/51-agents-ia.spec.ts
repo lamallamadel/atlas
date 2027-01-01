@@ -136,6 +136,6 @@ test('agents IA : le manager lit et essaie, sans allumer', async ({ page, apiPou
   await page.getByRole('link', { name: 'Voir les réglages de Assistant du portail' }).click();
   await expect(page.getByText('Seul l’administrateur règle un agent IA. Vous lisez ses réglages et vous pouvez lancer l’essai.')).toBeVisible();
   await page.getByRole('tab', { name: 'Essayer' }).click();
-  await expect(page.getByRole('region', { name: 'Assistant Atlas' }).getByText('assistant automatique d’Atlas, pas une personne')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Assistant du portail' }).getByText('assistant automatique d’Atlas, pas une personne')).toBeVisible();
   expect((await apiPour(admin).get('/api/v1/agents')).agents.find((a: any) => a.key === 'PORTAL').enabled).toBe(true);
 });

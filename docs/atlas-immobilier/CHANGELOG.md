@@ -11,6 +11,17 @@
 - Aide : la page « Dossiers » décrit les deux cartes, en français et en arabe.
 - SF-03 : EX-CRM-070 à 075 faites, R-CRM-20 à 22 tenues, CA-CRM-33 à 38. Parcours 52, et un contrôle ajouté au parcours 06.
 - Pas encore là : montrer l'estimation révisée au propriétaire (décision à prendre) ; le net vendeur d'un mandat papier ou verbal, faute d'honoraires enregistrés ; le workflow propre au mandat de location (question Q5).
+# Changelog — agents-ia-sf33-lot-2-accueil-en-tete-2027-01-01
+
+- L'assistant du portail est présent dès l'accueil. Le visiteur y lance une recherche, ouvre une annonce trouvée, et retrouve l'assistant sur la fiche avec « Être recontacté(e) ».
+- Sur le domaine propre d'une agence, où sa page tient lieu d'accueil, cette page porte l'assistant de l'agence. Sur le portail commun, la page d'une agence ne le porte pas.
+- L'en-tête de la fenêtre dit qui parle : « Assistant du portail », ou « Assistant de [agence] » sur le domaine d'une agence, suivi de « automatique, sans IA ». « avec IA » s'affichera quand le serveur le dira (lot 7). « Assistant Atlas » n'est plus écrit.
+- Sans annonce ouverte, une phrase qui nomme un bien (« appartement à Tanger ») lance la recherche, et la ville dite n'est pas redemandée. Avant, l'assistant répondait d'ouvrir une annonce.
+- Corrigé au passage, vu dans un navigateur : la fenêtre passait sous le bandeau de l'accueil ; à 390 px, le bouton de l'assistant cachait la dernière ligne du pied de page.
+- Aucun changement côté serveur, aucune migration. L'assistant reste éteint tant que `atlas.portal-assistant.enabled` ne l'ouvre pas.
+- Pas encore là : « Être recontacté(e) » visible à chaque étape, l'accord qui nomme l'agence, les doublons, le signalement depuis la conversation (suite de la demande 2.2) ; les langues, l'arabe relu et le parcours Playwright (2.3).
+- SF-33 : EX-AGT-041 et 045 faites ; CA-AGT-020 pour l'accueil et l'en-tête.
+
 # Changelog — agents-ia-sf33-lot-2-assistant-par-agence-2027-01-01
 
 - Assistant du portail, agence par agence. Sur le portail commun, l'assistant ne transmet un visiteur qu'à une agence qui a allumé son assistant. Sinon, ses annonces restent citées et la fenêtre dit « Pour cette annonce, utilisez le formulaire de contact de la fiche. », avec le bouton « Ouvrir le formulaire de contact » ; aucune coordonnée n'est demandée. Une annonce de particulier reçoit toujours.

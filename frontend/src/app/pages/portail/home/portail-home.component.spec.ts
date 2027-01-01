@@ -70,6 +70,42 @@ describe('PortailHomeComponent', () => {
     expect(el.querySelector('.ph-city-card')).toBeNull();
   });
 
+  // SF-33, EX-AGT-041 : l'assistant du portail est présent sur l'accueil.
+  describe('assistant du portail', () => {
+    const LAUNCHER = 'Une question ? L’assistant répond';
+    const button = (el: HTMLElement, label: string) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent!.trim() === label);
+
+    function home(assistant: object) {
+      const fixture = TestBed.createComponent(PortailHomeComponent);
+      fixture.detectChanges();
+      httpMock.expectOne('/api/v1/portal/assistant/config').flush(assistant);
+      httpMock.match(r => !r.url.includes('/assistant/')).forEach(r => r.flush({ content: [], totalElements: 0, totalPages: 0, cities: [] }));
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it("propose l'assistant, qui aide à chercher parmi les annonces du portail", () => {
+      const fixture = home({ enabled: true, mode: 'ATLAS', ai: false, agencyKey: null, agencyName: null });
+      const el = fixture.nativeElement as HTMLElement;
+      button(el, LAUNCHER)!.click();
+      // La conversation ouverte depuis l'accueil est comptée comme les autres.
+      httpMock.expectOne('/api/v1/portal/assistant/conversations').flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+
+      expect(el.querySelector('[role="dialog"] h2')!.textContent!.trim()).toBe('Assistant du portail');
+      expect(text(el)).toContain('Je vous aide à trouver un bien parmi les annonces publiées sur Atlas.');
+      // Aucune annonce n'est ouverte : l'assistant propose de chercher, pas d'être recontacté.
+      expect(button(el, 'Chercher un bien')).toBeDefined();
+      expect(button(el, 'Être recontacté(e)')).toBeUndefined();
+    });
+
+    it("ne montre rien tant que le serveur garde l'assistant fermé", () => {
+      const fixture = home({ enabled: false, mode: null, ai: false, agencyKey: null, agencyName: null });
+      expect(button(fixture.nativeElement, LAUNCHER)).toBeUndefined();
+    });
+  });
+
   it('chaque annonce est un vrai lien, sans faux bouton', () => {
     const fixture = TestBed.createComponent(PortailHomeComponent);
     fixture.componentInstance.recentListings = [{ id: 12, title: 'Riad en médina', price: 900000, tx: 'vente', zone: 'Médina', city: 'Tanger', surface: 120, imgs: [] } as never];
