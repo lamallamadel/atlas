@@ -112,8 +112,61 @@ public class DossierMandateSheetService {
         this.entityManager = entityManager;
     }
 
+    /**
+     * Ce qu'un dossier de mandat rapproche : son mandat signé sur Atlas, le bien confié et les
+     * annonces de l'agence pour ce bien, celle du dossier en premier. La fiche et la carte « Prix
+     * et conditions » (EX-CRM-070) lisent le même rapprochement.
+     */
+    public record Context(
+            Dossier dossier,
+            String caseType,
+            MandateEntity signed,
+            OpportunityEntity opportunity,
+            PropertyEntity property,
+            Annonce own,
+            List<Annonce> listings) {}
+
     @Transactional(readOnly = true)
     public Sheet sheet(Long dossierId) {
+        Context c = context(dossierId);
+        MandateEntity signed = c.signed();
+        Map<Long, Annonce> found = new LinkedHashMap<>();
+        c.listings().forEach(a -> found.put(a.getId(), a));
+        List<Listing> listings = new ArrayList<>();
+        Long matchAnnonceId = null;
+        for (Annonce a : found.values()) {
+            AnnonceStatus status = AnnonceStatus.normalize(a.getStatus());
+            listings.add(
+                    new Listing(
+                            a.getId(),
+                            a.getTitle(),
+                            status == null ? null : status.name(),
+                            a.getPrice(),
+                            a.getCurrency()));
+            if (matchAnnonceId == null && status == AnnonceStatus.PUBLISHED) {
+                matchAnnonceId = a.getId();
+            }
+        }
+
+        // R-PROP-02 : l'adresse et le titre foncier du bien d'un propriétaire ne se lisent que tant
+        // que le mandat est en attente de signature ou en cours.
+        boolean exact =
+                signed == null
+                        || MandateMarketplaceService.LIVE_MANDATE.contains(signed.getStatus());
+        return new Sheet(
+                good(c.property(), c.own(), exact),
+                mandate(signed, c.opportunity(), c.property()),
+                listings,
+                visits(found.keySet()),
+                signed == null
+                        ? 0
+                        : offers.findByMandateIdOrderByCreatedAtDesc(signed.getId()).size(),
+                matchAnnonceId);
+    }
+
+    /** 404 hors de l'agence ou du périmètre de l'agent, 409 si le dossier n'est pas un mandat. */
+    @Transactional(readOnly = true)
+    public Context context(Long dossierId) {
         String orgId = TenantContext.getOrgId();
         if (orgId == null) {
             throw new IllegalStateException("Organization ID not found in context");
@@ -173,36 +226,8 @@ public class DossierMandateSheetService {
                     .filter(a -> orgId.equals(a.getOrgId()))
                     .forEach(a -> found.putIfAbsent(a.getId(), a));
         }
-        List<Listing> listings = new ArrayList<>();
-        Long matchAnnonceId = null;
-        for (Annonce a : found.values()) {
-            AnnonceStatus status = AnnonceStatus.normalize(a.getStatus());
-            listings.add(
-                    new Listing(
-                            a.getId(),
-                            a.getTitle(),
-                            status == null ? null : status.name(),
-                            a.getPrice(),
-                            a.getCurrency()));
-            if (matchAnnonceId == null && status == AnnonceStatus.PUBLISHED) {
-                matchAnnonceId = a.getId();
-            }
-        }
-
-        // R-PROP-02 : l'adresse et le titre foncier du bien d'un propriétaire ne se lisent que tant
-        // que le mandat est en attente de signature ou en cours.
-        boolean exact =
-                signed == null
-                        || MandateMarketplaceService.LIVE_MANDATE.contains(signed.getStatus());
-        return new Sheet(
-                good(property, own, exact),
-                mandate(signed, opportunity, property),
-                listings,
-                visits(found.keySet()),
-                signed == null
-                        ? 0
-                        : offers.findByMandateIdOrderByCreatedAtDesc(signed.getId()).size(),
-                matchAnnonceId);
+        return new Context(
+                dossier, caseType, signed, opportunity, property, own, List.copyOf(found.values()));
     }
 
     /** Le bien, ou à défaut ce que l'annonce du dossier en dit. */

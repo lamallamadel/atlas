@@ -33,5 +33,7 @@ public enum ActivityType {
     /** Financement ou solvabilité renseigné ou modifié ; la ligne ne porte aucun montant. */
     FINANCE_UPDATED,
     /** Financement ou solvabilité effacé (SF-03 EX-CRM-067). */
-    FINANCE_ERASED
+    FINANCE_ERASED,
+    /** Estimation de l'agence ou conditions de location d'un mandat modifiées (EX-CRM-074). */
+    MANDATE_TERMS_UPDATED
 }

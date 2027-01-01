@@ -114,6 +114,23 @@ test('propriétaire : demande de mandat, proposition, acceptation, mandat', asyn
   await expect(diffusion.getByRole('definition')).toHaveText(['0', '1']);
   // Sans annonce en ligne, la carte des clients dit quoi faire au lieu de rester vide (CA-CRM-20).
   await expect(agencePage.getByRole('region', { name: 'Acquéreurs pour ce bien' })).toContainText('Publiez d’abord l’annonce');
+  // Prix et positionnement (SF-03 EX-CRM-070 à 072) : le prix demandé, le net vendeur sur les honoraires
+  // du mandat, et l'estimation de la proposition que le propriétaire a acceptée.
+  const prix = agencePage.getByRole('region', { name: 'Prix et positionnement' });
+  await expect(prix).toContainText(/Prix demandé\s*1\s400\s000 MAD/);
+  await expect(prix).toContainText(/Net vendeur\s*1\s365\s000 MAD/);
+  await expect(prix).toContainText(/Après 35\s000 MAD d’honoraires à sa charge, hors impôts et frais de notaire\./);
+  await expect(prix).toContainText(/Estimation de l’agence\s*1\s350\s000 MAD à 1\s450\s000 MAD/);
+  await expect(prix).toContainText('Celle de la proposition que le propriétaire a acceptée.');
+  await expect(prix.getByRole('progressbar', { name: 'Prix demandé sur l’estimation haute : 96,6 %' })).toBeVisible();
+  // L'agence revoit son estimation dans le dossier : le propriétaire ne la lit nulle part (R-CRM-21).
+  await agence.send('PUT', `/api/v1/dossiers/${cote.dossierId}/mandate-terms`, { estimateLow: 1_287_000, estimateHigh: 1_393_000 });
+  expect((await agence.get(`/api/v1/dossiers/${cote.dossierId}/mandate-terms`)).pricing).toMatchObject({ estimateSource: 'DOSSIER', position: 'ABOVE' });
+  const vuParLeProprietaire = JSON.stringify([
+    await owner.get('/api/v1/owner/mandates'), await owner.get(`/api/v1/owner/mandates/${mandat.id}`),
+    await owner.get(`/api/v1/owner/mandate-requests/${demandeId}`), await owner.get(`/api/v1/owner/properties/${bien.id}`),
+  ]);
+  expect(vuParLeProprietaire).not.toMatch(/1287000|1393000/);
   const feuille = await agence.get(`/api/v1/dossiers/${cote.dossierId}/mandate-sheet`);
   expect(feuille).toMatchObject({ offers: 1, matchAnnonceId: null, mandate: { origin: 'ATLAS', mandateType: 'EXCLUSIVE' } });
   await sansViolationAxe(agencePage, 'main');

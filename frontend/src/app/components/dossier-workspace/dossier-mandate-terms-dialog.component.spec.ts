@@ -1,0 +1,145 @@
+import { TestBed } from '@angular/core/testing';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+import { DossierMandateTermsApiService, DossierMandateTermsView } from '../../services/dossier-mandate-terms-api.service';
+import { DossierMandateTermsDialogComponent } from './dossier-mandate-terms-dialog.component';
+
+const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const labels = (el: HTMLElement) => [...el.querySelectorAll('label')].map(text);
+
+const SALE: DossierMandateTermsView = {
+  dossierId: 12, kind: 'SALE', price: 2450000, priceSource: 'LISTING', currency: 'MAD', listingId: 7, conditions: null,
+  pricing: { estimateLow: null, estimateHigh: null, estimateSource: null, priceOnHighPercent: null, position: null, gapPercent: null,
+    marketGap: null, marketWellAbove: false, updatedAt: null, updatedBy: null },
+};
+const RENT: DossierMandateTermsView = {
+  dossierId: 12, kind: 'RENT', price: 8500, priceSource: 'LISTING', currency: 'MAD', listingId: 7, pricing: null,
+  conditions: { editable: true, monthlyCharges: null, chargesIncluded: null, depositMonths: null, depositAmount: null, minLeaseMonths: null, availableFrom: null },
+};
+const SAVED = { ...SALE, dossierId: 12 };
+
+describe('DossierMandateTermsDialogComponent (SF-03 EX-CRM-070 et 073)', () => {
+  function create(terms: DossierMandateTermsView, save = vi.fn(() => of(SAVED))) {
+    const ref = { close: vi.fn() };
+    TestBed.configureTestingModule({
+      imports: [DossierMandateTermsDialogComponent],
+      providers: [
+        { provide: DIALOG_DATA, useValue: { dossierId: 12, terms } },
+        { provide: DialogRef, useValue: ref },
+        { provide: DossierMandateTermsApiService, useValue: { save } },
+      ],
+    });
+    const fixture = TestBed.createComponent(DossierMandateTermsDialogComponent);
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement, c: fixture.componentInstance, ref, save };
+  }
+
+  it('vente : une fourchette, et rien d’autre ne part', () => {
+    const { el, c, ref, save } = create(SALE);
+    expect(labels(el)).toEqual(['Estimation basse (MAD)', 'Estimation haute (MAD)']);
+    expect(text(el)).toContain('L’estimation saisie ici reste dans le dossier : le propriétaire ne la voit pas.');
+    c.estimateLow = 2317000;
+    c.estimateHigh = '2583000';
+    c.save();
+    expect(save).toHaveBeenCalledWith(12, { estimateLow: 2317000, estimateHigh: 2583000 });
+    expect(ref.close).toHaveBeenCalledWith(SAVED);
+  });
+
+  it('vente : l’estimation affichée est reprise ; les deux champs vidés la retirent', () => {
+    const { c, save } = create({ ...SALE, pricing: { ...SALE.pricing!, estimateLow: 2317000, estimateHigh: 2583000, estimateSource: 'PROPOSAL' } });
+    expect([c.estimateLow, c.estimateHigh]).toEqual([2317000, 2583000]);
+    c.estimateLow = '';
+    c.estimateHigh = null;
+    c.save();
+    expect(save).toHaveBeenCalledWith(12, { estimateLow: null, estimateHigh: null });
+  });
+
+  it('vente : une borne seule, un montant nul ou une fourchette à l’envers ne partent pas', () => {
+    const { fixture, el, c, save } = create(SALE);
+    c.estimateLow = 2317000;
+    c.save();
+    fixture.detectChanges();
+    expect(text(el)).toContain('Indiquez aussi l’estimation haute.');
+    c.estimateLow = 0;
+    c.estimateHigh = 2583000;
+    c.save();
+    expect(c.errors()).toEqual({ estimateLow: 'L’estimation basse doit être un montant positif.' });
+    c.estimateLow = 2600000;
+    c.save();
+    expect(c.errors()).toEqual({ estimateHigh: 'L’estimation haute ne peut pas être sous l’estimation basse.' });
+    c.estimateLow = null;
+    c.save();
+    expect(c.errors()).toEqual({ estimateLow: 'Indiquez aussi l’estimation basse.' });
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('location : les champs de l’annonce, avec ses libellés ; une valeur vide part vide', () => {
+    const { el, c, save } = create(RENT);
+    expect(labels(el)).toEqual(['Charges mensuelles (MAD)', 'Charges comprises', 'Dépôt de garantie (mois)', 'Durée minimale (mois)', 'Disponible à partir du']);
+    expect(text(el)).toContain('Ces conditions sont celles de l’annonce du bien : elles s’affichent aussi sur le portail.');
+    c.monthlyCharges = '500';
+    c.chargesIncluded = 'no';
+    c.depositMonths = 2;
+    c.availableFrom = '2027-01-20';
+    c.save();
+    expect(save).toHaveBeenCalledWith(12, { monthlyCharges: 500, chargesIncluded: false, depositMonths: 2, minLeaseMonths: null, availableFrom: '2027-01-20' });
+  });
+
+  it('location : les conditions lues sont reprises', () => {
+    const { c } = create({ ...RENT, conditions: { editable: true, monthlyCharges: 500, chargesIncluded: true, depositMonths: 2, depositAmount: 17000, minLeaseMonths: 12, availableFrom: '2027-01-20' } });
+    expect([c.monthlyCharges, c.chargesIncluded, c.depositMonths, c.minLeaseMonths, c.availableFrom]).toEqual([500, 'yes', 2, 12, '2027-01-20']);
+  });
+
+  it('location : des mois hors bornes ou des charges négatives ne partent pas', () => {
+    const { c, save } = create(RENT);
+    c.monthlyCharges = -1;
+    c.depositMonths = 13;
+    c.minLeaseMonths = 0;
+    c.save();
+    expect(c.errors()).toEqual({
+      monthlyCharges: 'Les charges ne peuvent pas être négatives.',
+      depositMonths: 'Le dépôt de garantie se compte en mois entiers, de 0 à 12.',
+      minLeaseMonths: 'La durée minimale se compte en mois entiers, de 1 à 120.',
+    });
+    c.monthlyCharges = 0;
+    c.depositMonths = 1.5;
+    c.minLeaseMonths = 121;
+    c.save();
+    expect(Object.keys(c.errors())).toEqual(['depositMonths', 'minLeaseMonths']);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('Entrée dans un champ enregistre ; un second appui pendant l’envoi ne rejoue rien', () => {
+    const { el, c, save } = create(SALE, vi.fn(() => of(SAVED)));
+    c.estimateLow = 2317000;
+    c.estimateHigh = 2583000;
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    el.querySelector('input')!.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(save).toHaveBeenCalledTimes(1);
+    c.saving.set(true);
+    c.save();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('refus du serveur : son message s’affiche, la fenêtre reste ouverte', () => {
+    const save = vi.fn(() => throwError(() => ({ error: { detail: 'L’annonce du bien est archivée : elle ne se modifie plus.' } })));
+    const { fixture, el, c, ref } = create(RENT, save as never);
+    c.depositMonths = 2;
+    c.save();
+    fixture.detectChanges();
+    expect(text(el.querySelector('[role="alert"]'))).toBe('L’annonce du bien est archivée : elle ne se modifie plus.');
+    expect(ref.close).not.toHaveBeenCalled();
+    expect(c.saving()).toBe(false);
+  });
+
+  it('erreur sans message : la fenêtre dit ce qui a échoué', () => {
+    const { fixture, el, c } = create(SALE, vi.fn(() => throwError(() => ({}))) as never);
+    c.estimateLow = 1;
+    c.estimateHigh = 2;
+    c.save();
+    fixture.detectChanges();
+    expect(text(el.querySelector('[role="alert"]'))).toBe('Estimation de l’agence : l’enregistrement a échoué.');
+  });
+});
