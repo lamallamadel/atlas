@@ -94,6 +94,10 @@ atlas:
   # n'est pas déclarée à la CNDP (SF-33, T-AGT-02), est ouverte aux visiteurs des parcours.
   portal-assistant:
     enabled: true
+  # Parcours 55 : le contrôle de nuit de la diffusion (SF-33, EX-AGT-101) passe toutes les cinq
+  # secondes, pour qu'un parcours voie ses alertes sans attendre 3 h 30. Il n'a pas d'autre entrée.
+  listing-alerts:
+    night-cron: "*/5 * * * * *"
   # Parcours 42 : faux serveur LiveKit local (e2e/parcours/faux-livekit.ts, port 8094).
   video:
     url: ${LIVEKIT_URL:ws://localhost:8094}

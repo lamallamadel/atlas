@@ -6,109 +6,118 @@
     </ng-container>
   </ds-page-header>
 
-  <div class="pro-bar">
-    <ds-filter-bar label="des annonces" [filters]="scopes()" [activeFilter]="scope()" [searchValue]="search" searchPlaceholder="Ville, quartier, n° ou titre"
-      (filterChange)="onScope($event)" (searchChange)="onSearch($event)"></ds-filter-bar>
-    <div class="pro-tools">
-      <button type="button" class="pro-tool" [attr.aria-expanded]="panelOpen()" aria-controls="pro-filters" (click)="panelOpen.set(!panelOpen())">
-        <ds-icon name="filter" [size]="16" aria-hidden="true"></ds-icon>{{ active.length ? 'Filtres (' + active.length + ')' : 'Filtres' }}
-      </button>
-      <div class="pro-view" role="group" aria-label="Affichage">
-        <button type="button" [attr.aria-pressed]="view() === 'list'" (click)="setView('list')"><ds-icon name="menu" [size]="16" aria-hidden="true"></ds-icon>Liste</button>
-        <button type="button" [attr.aria-pressed]="view() === 'cards'" (click)="setView('cards')"><ds-icon name="image" [size]="16" aria-hidden="true"></ds-icon>Cartes</button>
+  @if (tabs().length) {
+    <ds-tabs label="Annonces" [tabs]="tabs()" [activeTab]="onAlerts() ? 'alertes' : 'toutes'" (tabChange)="selectTab($event)"></ds-tabs>
+  }
+
+  @if (onAlerts()) {
+    <app-listing-alerts-list [view]="alerts()" [failed]="alertsFailed()" [direction]="direction" [admin]="admin"
+      (changed)="onAlertsChanged()" (reload)="loadAlerts()"></app-listing-alerts-list>
+  } @else {
+    <div class="pro-bar">
+      <ds-filter-bar label="des annonces" [filters]="scopes()" [activeFilter]="scope()" [searchValue]="search" searchPlaceholder="Ville, quartier, n° ou titre"
+        (filterChange)="onScope($event)" (searchChange)="onSearch($event)"></ds-filter-bar>
+      <div class="pro-tools">
+        <button type="button" class="pro-tool" [attr.aria-expanded]="panelOpen()" aria-controls="pro-filters" (click)="panelOpen.set(!panelOpen())">
+          <ds-icon name="filter" [size]="16" aria-hidden="true"></ds-icon>{{ active.length ? 'Filtres (' + active.length + ')' : 'Filtres' }}
+        </button>
+        <div class="pro-view" role="group" aria-label="Affichage">
+          <button type="button" [attr.aria-pressed]="view() === 'list'" (click)="setView('list')"><ds-icon name="menu" [size]="16" aria-hidden="true"></ds-icon>Liste</button>
+          <button type="button" [attr.aria-pressed]="view() === 'cards'" (click)="setView('cards')"><ds-icon name="image" [size]="16" aria-hidden="true"></ds-icon>Cartes</button>
+        </div>
       </div>
     </div>
-  </div>
 
-  @if (panelOpen()) {
-    <div class="pro-filters" id="pro-filters" role="group" aria-label="Filtres">
-      <ds-select label="Ville" [options]="cityOptions()" [(ngModel)]="filters.city" (ngModelChange)="apply()"></ds-select>
-      <ds-select label="Type" [options]="typeOptions" [(ngModel)]="filters.type" (ngModelChange)="apply()"></ds-select>
-      <ds-select label="Catégorie" [options]="categoryOptions" [(ngModel)]="filters.category" (ngModelChange)="apply()"></ds-select>
-      <ds-input label="Pièces, au moins" type="number" placeholder="Indifférent" [(ngModel)]="filters.roomsMin" (ngModelChange)="apply()"></ds-input>
-      <ds-input label="Prix minimum (MAD)" type="number" placeholder="0" [(ngModel)]="filters.priceMin" (ngModelChange)="apply()"></ds-input>
-      <ds-input label="Prix maximum (MAD)" type="number" placeholder="Sans limite" [(ngModel)]="filters.priceMax" (ngModelChange)="apply()"></ds-input>
-    </div>
-  }
-  @if (active.length) {
-    <div class="pro-active">
-      <ul aria-label="Filtres actifs">
-        @for (f of active; track f.key) {
-          <li><button type="button" class="pro-chip" [attr.aria-label]="'Retirer le filtre ' + f.label" (click)="remove(f.key)">{{ f.label }}<ds-icon name="close" [size]="12" aria-hidden="true"></ds-icon></button></li>
-        }
-      </ul>
-      <button type="button" class="pro-tool" (click)="reset()">Tout effacer</button>
-    </div>
-  }
-
-  @if (failed()) {
-    <div class="pro-failed" role="alert">
-      <p>Les annonces n’ont pas pu être chargées.</p>
-      <ds-button variant="ghost" size="sm" (dsClick)="load()">Réessayer</ds-button>
-    </div>
-  } @else if (!page()) {
-    <ds-skeleton variant="rect" width="100%" height="420px" [animate]="true"></ds-skeleton>
-  } @else if (!annonces().length) {
-    @if (narrowed) {
-      <ds-empty-state icon="search" title="Aucune annonce ne correspond" description="Changez la recherche ou les filtres."></ds-empty-state>
-      <div class="pro-center"><ds-button variant="ghost" size="md" (dsClick)="clearAll()">Voir toutes les annonces</ds-button></div>
-    } @else {
-      <ds-empty-state icon="home" title="Aucune annonce" description="Ajoutez votre premier bien pour recevoir des demandes."></ds-empty-state>
-      <div class="pro-center"><ds-button appWriteAction variant="marine" size="md" prefixIcon="plus" (dsClick)="create()">Nouvelle annonce</ds-button></div>
+    @if (panelOpen()) {
+      <div class="pro-filters" id="pro-filters" role="group" aria-label="Filtres">
+        <ds-select label="Ville" [options]="cityOptions()" [(ngModel)]="filters.city" (ngModelChange)="apply()"></ds-select>
+        <ds-select label="Type" [options]="typeOptions" [(ngModel)]="filters.type" (ngModelChange)="apply()"></ds-select>
+        <ds-select label="Catégorie" [options]="categoryOptions" [(ngModel)]="filters.category" (ngModelChange)="apply()"></ds-select>
+        <ds-input label="Pièces, au moins" type="number" placeholder="Indifférent" [(ngModel)]="filters.roomsMin" (ngModelChange)="apply()"></ds-input>
+        <ds-input label="Prix minimum (MAD)" type="number" placeholder="0" [(ngModel)]="filters.priceMin" (ngModelChange)="apply()"></ds-input>
+        <ds-input label="Prix maximum (MAD)" type="number" placeholder="Sans limite" [(ngModel)]="filters.priceMax" (ngModelChange)="apply()"></ds-input>
+      </div>
     }
-  } @else if (view() === 'list') {
-    <div class="pro-split" [class.pro-split--wide]="wide()" [class.pro-busy]="loading()">
-      <ds-card [pad]="false" elevation="xs">
-        <ul class="pro-rows" aria-label="Liste des annonces">
-          @for (a of annonces(); track a.id) {
-            <li>
-              <button type="button" class="pro-row" [class.pro-row--on]="wide() && selectedIs(a)"
-                [attr.aria-pressed]="wide() ? selectedIs(a) : null" (click)="choose(a)">
-                <app-listing-thumb class="pro-row__photo" [url]="a.photos?.[0]" [media]="work()[a.id]?.photo"></app-listing-thumb>
-                <span class="pro-row__main">
-                  <strong>{{ a.title }}</strong>
-                  <span class="pro-muted">{{ place(a) }}</span>
-                  @if (a.toCheck) { <app-annonce-ai-badges [annonce]="a"></app-annonce-ai-badges> }
-                </span>
-                <strong class="pro-row__info">{{ price(a) }}</strong>
-                <span class="pro-row__status"><ds-badge [status]="badge(a.status)" size="sm" [showDot]="false">{{ statusLabel(a.status) }}</ds-badge></span>
-                <span class="pro-row__work"><strong>{{ buyers(a) }}</strong><span class="pro-muted">{{ todo(a) }}</span></span>
-              </button>
-            </li>
+    @if (active.length) {
+      <div class="pro-active">
+        <ul aria-label="Filtres actifs">
+          @for (f of active; track f.key) {
+            <li><button type="button" class="pro-chip" [attr.aria-label]="'Retirer le filtre ' + f.label" (click)="remove(f.key)">{{ f.label }}<ds-icon name="close" [size]="12" aria-hidden="true"></ds-icon></button></li>
           }
         </ul>
-      </ds-card>
-      @if (wide() && selected(); as s) {
-        <app-listing-preview class="an-preview" [annonce]="s" [work]="work()[s.id]"></app-listing-preview>
-      }
-    </div>
-  } @else {
-    <ul class="an-cards" [class.pro-busy]="loading()" aria-label="Cartes des annonces">
-      @for (a of annonces(); track a.id) {
-        <li class="an-card">
-          <div class="an-card__photo">
-            <app-listing-thumb class="an-card__img" [url]="a.photos?.[0]" [media]="work()[a.id]?.photo"></app-listing-thumb>
-            <ds-badge class="an-card__status" [status]="badge(a.status)" size="sm" [showDot]="false">{{ statusLabel(a.status) }}</ds-badge>
-          </div>
-          <div class="an-card__body">
-            <strong class="an-card__price">{{ price(a) }}</strong>
-            <a class="an-card__title" [routerLink]="['/pro/annonces', a.id]">{{ a.title }}</a>
-            <span class="pro-muted">{{ place(a) }}</span>
-            @if (a.toCheck) { <app-annonce-ai-badges [annonce]="a"></app-annonce-ai-badges> }
-            <span class="an-card__work"><strong>{{ buyers(a) }}</strong><span class="pro-muted">{{ todo(a) }}</span></span>
-          </div>
-        </li>
-      }
-    </ul>
-  }
+        <button type="button" class="pro-tool" (click)="reset()">Tout effacer</button>
+      </div>
+    }
 
-  @if (page(); as p) {
-    @if (p.totalPages > 1) {
-      <nav class="pro-pages" aria-label="Pages">
-        <ds-button variant="ghost" size="sm" prefixIcon="chevron-left" [disabled]="p.first || loading()" (dsClick)="goTo(-1)">Précédent</ds-button>
-        <span>Page {{ p.number + 1 }} sur {{ p.totalPages }}</span>
-        <ds-button variant="ghost" size="sm" [disabled]="p.last || loading()" (dsClick)="goTo(1)">Suivant</ds-button>
-      </nav>
+    @if (failed()) {
+      <div class="pro-failed" role="alert">
+        <p>Les annonces n’ont pas pu être chargées.</p>
+        <ds-button variant="ghost" size="sm" (dsClick)="load()">Réessayer</ds-button>
+      </div>
+    } @else if (!page()) {
+      <ds-skeleton variant="rect" width="100%" height="420px" [animate]="true"></ds-skeleton>
+    } @else if (!annonces().length) {
+      @if (narrowed) {
+        <ds-empty-state icon="search" title="Aucune annonce ne correspond" description="Changez la recherche ou les filtres."></ds-empty-state>
+        <div class="pro-center"><ds-button variant="ghost" size="md" (dsClick)="clearAll()">Voir toutes les annonces</ds-button></div>
+      } @else {
+        <ds-empty-state icon="home" title="Aucune annonce" description="Ajoutez votre premier bien pour recevoir des demandes."></ds-empty-state>
+        <div class="pro-center"><ds-button appWriteAction variant="marine" size="md" prefixIcon="plus" (dsClick)="create()">Nouvelle annonce</ds-button></div>
+      }
+    } @else if (view() === 'list') {
+      <div class="pro-split" [class.pro-split--wide]="wide()" [class.pro-busy]="loading()">
+        <ds-card [pad]="false" elevation="xs">
+          <ul class="pro-rows" aria-label="Liste des annonces">
+            @for (a of annonces(); track a.id) {
+              <li>
+                <button type="button" class="pro-row" [class.pro-row--on]="wide() && selectedIs(a)"
+                  [attr.aria-pressed]="wide() ? selectedIs(a) : null" (click)="choose(a)">
+                  <app-listing-thumb class="pro-row__photo" [url]="a.photos?.[0]" [media]="work()[a.id]?.photo"></app-listing-thumb>
+                  <span class="pro-row__main">
+                    <strong>{{ a.title }}</strong>
+                    <span class="pro-muted">{{ place(a) }}</span>
+                    @if (a.toCheck) { <app-annonce-ai-badges [annonce]="a"></app-annonce-ai-badges> }
+                  </span>
+                  <strong class="pro-row__info">{{ price(a) }}</strong>
+                  <span class="pro-row__status"><ds-badge [status]="badge(a.status)" size="sm" [showDot]="false">{{ statusLabel(a.status) }}</ds-badge></span>
+                  <span class="pro-row__work"><strong>{{ buyers(a) }}</strong><span class="pro-muted">{{ todo(a) }}</span></span>
+                </button>
+              </li>
+            }
+          </ul>
+        </ds-card>
+        @if (wide() && selected(); as s) {
+          <app-listing-preview class="an-preview" [annonce]="s" [work]="work()[s.id]"></app-listing-preview>
+        }
+      </div>
+    } @else {
+      <ul class="an-cards" [class.pro-busy]="loading()" aria-label="Cartes des annonces">
+        @for (a of annonces(); track a.id) {
+          <li class="an-card">
+            <div class="an-card__photo">
+              <app-listing-thumb class="an-card__img" [url]="a.photos?.[0]" [media]="work()[a.id]?.photo"></app-listing-thumb>
+              <ds-badge class="an-card__status" [status]="badge(a.status)" size="sm" [showDot]="false">{{ statusLabel(a.status) }}</ds-badge>
+            </div>
+            <div class="an-card__body">
+              <strong class="an-card__price">{{ price(a) }}</strong>
+              <a class="an-card__title" [routerLink]="['/pro/annonces', a.id]">{{ a.title }}</a>
+              <span class="pro-muted">{{ place(a) }}</span>
+              @if (a.toCheck) { <app-annonce-ai-badges [annonce]="a"></app-annonce-ai-badges> }
+              <span class="an-card__work"><strong>{{ buyers(a) }}</strong><span class="pro-muted">{{ todo(a) }}</span></span>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (page(); as p) {
+      @if (p.totalPages > 1) {
+        <nav class="pro-pages" aria-label="Pages">
+          <ds-button variant="ghost" size="sm" prefixIcon="chevron-left" [disabled]="p.first || loading()" (dsClick)="goTo(-1)">Précédent</ds-button>
+          <span>Page {{ p.number + 1 }} sur {{ p.totalPages }}</span>
+          <ds-button variant="ghost" size="sm" [disabled]="p.last || loading()" (dsClick)="goTo(1)">Suivant</ds-button>
+        </nav>
+      }
     }
   }
 </div>

@@ -37,6 +37,7 @@ public class FeedPublicationService {
     private final String publicBaseUrl;
 
     private final SuspendedOrganizations suspended;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public FeedPublicationService(
             IntegrationFeedRepository feeds,
@@ -44,7 +45,9 @@ public class FeedPublicationService {
             EntityManager em,
             @Value("${atlas.visits.zone:Africa/Casablanca}") String zone,
             @Value("${atlas.consent.public-base-url:http://localhost:4200}") String publicBaseUrl,
-            SuspendedOrganizations suspended) {
+            SuspendedOrganizations suspended,
+            org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.suspended = suspended;
         this.feeds = feeds;
         this.syndication = syndication;
@@ -88,6 +91,11 @@ public class FeedPublicationService {
         feed.setLastFetchedAt(LocalDateTime.now());
         feed.setFetchCount(feed.getFetchCount() + 1);
         feeds.save(feed);
+        if (feed.getUserId() == null && feed.getKind() != Kind.ICAL) {
+            // Le flux de l'agence est lu : son alerte « flux non lu » n'a plus de cause (SF-33).
+            events.publishEvent(
+                    new com.example.backend.listingalert.FeedRead(feed.getOrgId(), feed.getKind()));
+        }
         return Optional.of(content);
     }
 

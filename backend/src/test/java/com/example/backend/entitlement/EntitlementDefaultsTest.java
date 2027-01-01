@@ -34,12 +34,11 @@ class EntitlementDefaultsTest {
         props.putAll(yaml.getObject());
         assertThat(props.getProperty("atlas.features.off-by-default"))
                 .contains("module.coop_habitat", "module.meeting")
-                // SF-33, EX-AGT-120 : chaque agent IA a sa clé, coupée par défaut.
-                .contains(
-                        "module.agent.portal",
-                        "module.agent.follow_up",
-                        "module.agent.valuation",
-                        "module.agent.syndication")
+                // SF-33, EX-AGT-120 : chaque agent IA a sa clé, coupée tant que son lot n'est pas
+                // livré.
+                .contains("module.agent.portal", "module.agent.follow_up", "module.agent.valuation")
+                // Lot 3 livré : la diffusion des annonces est ouverte aux agences.
+                .doesNotContain("module.agent.syndication")
                 // SF-03, R-CRM-19 : financement et solvabilité, fermés tant que le juriste n'a pas
                 // validé.
                 .contains("module.dossier_finance")

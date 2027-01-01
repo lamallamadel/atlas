@@ -14,6 +14,7 @@ import com.example.backend.entity.OrganizationSettings;
 import com.example.backend.entity.enums.AuditAction;
 import com.example.backend.entity.enums.AuditEntityType;
 import com.example.backend.entity.enums.TemplateStatus;
+import com.example.backend.listingalert.ListingAlertFigures;
 import com.example.backend.messagequota.MessageQuotaService;
 import com.example.backend.platform.SuspendedOrganizations;
 import com.example.backend.portal.assistant.PortalAssistantDays;
@@ -202,6 +203,7 @@ public class AgentsService {
     private final AuditEventRepository audit;
     private final OrganizationRepository organizations;
     private final PortalAssistantDays portalDays;
+    private final ListingAlertFigures listingAlerts;
 
     public AgentsService(
             OrganizationSettingsRepository settings,
@@ -216,8 +218,10 @@ public class AgentsService {
             WhatsAppTemplateRepository templates,
             AuditEventRepository audit,
             OrganizationRepository organizations,
-            PortalAssistantDays portalDays) {
+            PortalAssistantDays portalDays,
+            ListingAlertFigures listingAlerts) {
         this.portalDays = portalDays;
+        this.listingAlerts = listingAlerts;
         this.settings = settings;
         this.entitlements = entitlements;
         this.agencyPlan = agencyPlan;
@@ -670,7 +674,7 @@ public class AgentsService {
                 status.blockers(),
                 planRequired,
                 figures(key, agency.orgId()),
-                null,
+                todo(key, status, agency.orgId()),
                 s.changedAt(),
                 s.changedByName(),
                 AgentPreviewService.available(key),
@@ -684,8 +688,18 @@ public class AgentsService {
      * <p>Assistant du portail (lot 2) : fenêtres ouvertes sur le domaine de l'agence et visiteurs
      * qui lui ont été transmis, d'où qu'ils viennent, sur 7 jours. « Devenus visite » attend la
      * marque du dossier d'un visiteur transmis.
+     *
+     * <p>Diffusion des annonces (lot 3) : annonces contrôlées au moins une fois, alertes ouvertes
+     * et alertes closes parce que leur cause a disparu, sur 7 jours.
      */
     private List<Figure> figures(AgentKey key, String orgId) {
+        if (key == AgentKey.SYNDICATION) {
+            ListingAlertFigures.Week week = listingAlerts.week(orgId);
+            return List.of(
+                    new Figure("LISTINGS_CHECKED", week.checked()),
+                    new Figure("ALERTS_OPEN", week.opened()),
+                    new Figure("ALERTS_FIXED", week.fixed()));
+        }
         if (key != AgentKey.PORTAL) {
             return FIGURES.get(key).stream().map(code -> new Figure(code, null)).toList();
         }
@@ -694,6 +708,17 @@ public class AgentsService {
                 new Figure("CONVERSATIONS", week.conversations()),
                 new Figure("HANDOFFS", week.handoffs()),
                 new Figure("HANDOFF_VISITS", null));
+    }
+
+    /**
+     * Ce qu'il reste à traiter, pour un agent IA qui travaille ; null = pas compté. Diffusion des
+     * annonces : les alertes ouvertes de l'agence.
+     */
+    private Integer todo(AgentKey key, Status status, String orgId) {
+        if (key != AgentKey.SYNDICATION || !status.state().running()) {
+            return null;
+        }
+        return (int) Math.min(Integer.MAX_VALUE, listingAlerts.open(orgId));
     }
 
     private Consumption consumption(String orgId, Agency agency) {

@@ -120,6 +120,29 @@ describe('AgentsIaComponent', () => {
     expect(cardText(1)).toContain('Rien à traiter');
   });
 
+  it('mène aux alertes de diffusion quand il en reste à traiter, et à rien quand il n’en reste pas (EX-AGT-105)', () => {
+    open(view({
+      agents: [card('FOLLOW_UP', { state: 'ON', enabled: true, ai: true, todo: 3 }), card('SYNDICATION', {
+        state: 'ON_NO_AI', enabled: true, todo: 2,
+        figures: [{ code: 'LISTINGS_CHECKED', value: 14 }, { code: 'ALERTS_OPEN', value: 2 }, { code: 'ALERTS_FIXED', value: 5 }],
+      })],
+    }));
+    expect([...cards()[1].querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Annonces contrôlées', 'Alertes ouvertes', 'Alertes corrigées']);
+    expect([...cards()[1].querySelectorAll('dd')].map((d) => d.textContent)).toEqual(['14', '2', '5']);
+    expect(cardText(1)).toContain('2 À traiter : alertes de diffusion');
+    const link = [...cards()[1].querySelectorAll('a')].find((a) => a.textContent!.trim() === 'Voir les alertes')!;
+    expect(link.getAttribute('href')).toBe('/pro/annonces?onglet=alertes');
+    expect(link.getAttribute('aria-label')).toBe('Voir les alertes : Diffusion des annonces');
+    // Le suivi des leads n'a pas de page qui liste ce qui attend : pas de lien inventé.
+    expect([...cards()[0].querySelectorAll('a')].map((a) => a.textContent!.trim())).not.toContain('Voir les alertes');
+  });
+
+  it('ne propose pas « Voir les alertes » quand rien n’attend', () => {
+    open(view({ agents: [card('SYNDICATION', { state: 'ON_NO_AI', enabled: true, todo: 0 })] }));
+    expect(cardText(0)).toContain('Rien à traiter');
+    expect(cardText(0)).not.toContain('Voir les alertes');
+  });
+
   it('allume sans demander, dit « en attente » quand un prérequis manque, et relit l’écran (CA-AGT-002)', () => {
     open();
     flip(1);

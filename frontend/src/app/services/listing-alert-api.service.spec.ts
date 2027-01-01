@@ -6,6 +6,8 @@ import {
   ListingAlert,
   ListingAlertApiService,
   ListingAlertKind,
+  listingAlertAction,
+  listingAlertDate,
   listingAlertText,
 } from './listing-alert-api.service';
 
@@ -91,8 +93,33 @@ describe('listingAlertText', () => {
     expect(many.body).toBe('Mubawab : la description, la catégorie et la surface ; Avito : la description.');
   });
 
-  it('falls back on the name of the kind for a finding without its own sentence', () => {
-    expect(listingAlertText(alert('FEED_STALE', null)).title).toBe('Flux non lu');
+  it('falls back on the kind itself for a finding this screen does not know yet', () => {
+    expect(listingAlertText(alert('LATER' as ListingAlertKind, null))).toEqual({ title: 'LATER', body: '' });
+  });
+
+  // CA-AGT-065 : d'un flux, l'écran dit la date de sa dernière lecture par le portail, rien d'autre.
+  it('says which portal stopped reading the feed, and when it last read it', () => {
+    const read = listingAlertText({
+      ...alert('FEED_STALE', { portal: 'AVITO', lastFetchedAt: '2026-12-26T09:40:00', hours: 48 }), annonceId: null, portal: 'AVITO',
+    });
+    expect(read.title).toBe('Avito n’a pas lu votre flux depuis 48 heures.');
+    expect(plain(read.body)).toBe('Dernière lecture : sam. 26 déc. 2026 à 09:40.');
+
+    const never = listingAlertText({ ...alert('FEED_STALE', { portal: 'MUBAWAB', lastFetchedAt: null, hours: 48 }), annonceId: null, portal: 'MUBAWAB' });
+    expect(never.title).toBe('Mubawab n’a pas lu votre flux depuis 48 heures.');
+    expect(never.body).toBe('Il ne l’a encore jamais lu.');
+  });
+
+  it('says that a property sold or let is still published', () => {
+    const t = listingAlertText(alert('SOLD_STILL_PUBLISHED', { dossierId: 12 }));
+    expect(t.title).toBe('Ce bien est vendu ou loué et son annonce est encore publiée.');
+    expect(t.body).toBe('Un dossier gagné a été conclu sur cette annonce.');
+  });
+
+  it('says since when a published annonce has received no request', () => {
+    const t = listingAlertText(alert('NO_REQUEST_30D', { publishedAt: '2026-11-12', days: 30 }));
+    expect(t.title).toBe('Aucune demande depuis 30 jours.');
+    expect(plain(t.body)).toBe('Publiée le 12 nov. 2026.');
   });
 
   // CA-AGT-065 : Atlas ne sait pas si un portail a repris l'annonce, aucune phrase ne le dit.
@@ -104,9 +131,42 @@ describe('listingAlertText', () => {
         alert('PHOTOS', { count: 0, min: 3 }),
         alert('DUPLICATE', { annonceId: 2, title: 'T' }),
         alert('MISSING_FIELD', { portals: [{ portal: 'MUBAWAB', fields: ['SURFACE'] }, { portal: 'AVITO', fields: ['TITLE'] }] }),
+        alert('FEED_STALE', { portal: 'AVITO', lastFetchedAt: '2026-12-26T09:40:00', hours: 48 }),
+        alert('FEED_STALE', { portal: 'MUBAWAB', lastFetchedAt: null, hours: 48 }),
+        alert('SOLD_STILL_PUBLISHED', { dossierId: 12 }),
+        alert('NO_REQUEST_30D', { publishedAt: '2026-11-12', days: 30 }),
       ].flatMap(a => [listingAlertText(a).title, listingAlertText(a).body]),
     ].join(' ').toLowerCase();
     expect(texts).not.toMatch(/publiée? sur/);
-    expect(texts).not.toMatch(/refus|exig/);
+    expect(texts).not.toMatch(/refus|exig|accept|en ligne sur/);
+  });
+});
+
+describe('listingAlertDate', () => {
+  it('writes the day and the time, or the day alone', () => {
+    expect(plain(listingAlertDate('2026-12-26T09:40:00'))).toBe('sam. 26 déc. 2026 à 09:40');
+    expect(plain(listingAlertDate('2026-11-12', false))).toBe('12 nov. 2026');
+  });
+
+  it('writes nothing for a date missing or unreadable', () => {
+    expect(listingAlertDate(null)).toBe('');
+    expect(listingAlertDate(undefined)).toBe('');
+    expect(listingAlertDate('hier')).toBe('');
+  });
+});
+
+describe('listingAlertAction', () => {
+  it('offers one action per kind: correct, unpublish, or check the feed', () => {
+    expect(listingAlertAction(alert('SOLD_STILL_PUBLISHED', { dossierId: 12 }))).toEqual({ label: 'Dépublier', unpublish: true, write: true });
+    expect(listingAlertAction(alert('PRICE_OUTLIER', null))).toEqual({ label: 'Corriger le prix', link: ['/pro/annonces', 7, 'edit'], write: true });
+    expect(listingAlertAction(alert('MISSING_FIELD', null))).toEqual({ label: 'Corriger', link: ['/pro/annonces', 7, 'edit'], write: true });
+    expect(listingAlertAction(alert('PHOTOS', null))).toEqual({ label: 'Ajouter des photos', tab: 'photos', write: true });
+    expect(listingAlertAction(alert('DUPLICATE', { annonceId: 4 }))).toEqual({ label: 'Comparer', link: ['/pro/annonces', 4] });
+    expect(listingAlertAction(alert('DUPLICATE', null))).toBeNull();
+    expect(listingAlertAction(alert('NO_REQUEST_30D', null))).toEqual({ label: 'Revoir l’annonce', link: ['/pro/annonces', 7, 'edit'], write: true });
+  });
+
+  it('sends a feed alert, which has no annonce, to the page of the feeds', () => {
+    expect(listingAlertAction({ ...alert('FEED_STALE', null), annonceId: null })).toEqual({ label: 'Vérifier le flux', link: ['/pro/parametres/integrations'] });
   });
 });

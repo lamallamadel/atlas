@@ -6,6 +6,12 @@ import { AnnoncesComponent, TO_CHECK } from './annonces.component';
 import { AnnonceApiService, AnnonceResponse, ListingWork } from '../../services/annonce-api.service';
 import { AnnonceBuyerMatchesApiService } from '../../services/annonce-buyer-matches-api.service';
 import { AnnonceMediaApiService } from '../../services/annonce-media-api.service';
+import { AuthService } from '../../services/auth.service';
+import { FeatureService } from '../../services/feature.service';
+import { ListingAlert, ListingAlertApiService, ListingAlertView } from '../../services/listing-alert-api.service';
+import { ListingAlertUnpublishService } from '../../services/listing-alert-unpublish.service';
+import { TeamApiService } from '../../services/team-api.service';
+import { DsDialogService, DsToastService } from '../../design-system';
 
 const VIEW_KEY = 'atlas.annonces.affichage';
 const annonce = (id: number, o: Partial<AnnonceResponse> = {}) =>
@@ -14,12 +20,30 @@ const pageOf = (content: AnnonceResponse[], o = {}) =>
   ({ content, totalElements: content.length, totalPages: 1, number: 0, first: true, last: true, ...o });
 const work = (annonceId: number, o: Partial<ListingWork> = {}): ListingWork => ({ annonceId, buyers: 0, toNotify: 0, repliesToHandle: 0, ...o });
 
+const SOLD: ListingAlert = {
+  id: 1, annonceId: 2012, annonceTitle: 'Duplex 4 pièces, Marshan', annonceCreatedBy: 'u-agent', kind: 'SOLD_STILL_PUBLISHED', severity: 'HIGH',
+  status: 'OPEN', detectedAt: '2027-01-01T03:30:00', detail: { dossierId: 12 },
+};
+const FEED: ListingAlert = {
+  id: 2, annonceId: null, portal: 'AVITO', kind: 'FEED_STALE', severity: 'HIGH', status: 'OPEN', detectedAt: '2027-01-01T03:30:00',
+  detail: { portal: 'AVITO', lastFetchedAt: '2026-12-26T09:40:00', hours: 48 },
+};
+const alertsView = (alerts: ListingAlert[], over: Partial<ListingAlertView> = {}): ListingAlertView => ({
+  running: true, readable: true, alerts,
+  feeds: [{ portal: 'MUBAWAB', lastFetchedAt: '2026-12-28T08:12:00', stale: false }, { portal: 'AVITO', lastFetchedAt: '2026-12-26T09:40:00', stale: true }],
+  ...over,
+});
+
 describe('AnnoncesComponent', () => {
   let fixture: ComponentFixture<AnnoncesComponent>;
   let component: AnnoncesComponent;
   let wide: boolean;
+  let roles: string[];
+  let moduleOpen: boolean;
   const api = { list: vi.fn(), work: vi.fn(), getDistinctCities: vi.fn() };
   const buyers = { list: vi.fn() };
+  const alerts = { list: vi.fn(), ignore: vi.fn() };
+  const unpublisher = { unpublish: vi.fn() };
   const text = () => (fixture.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ');
   const all = (selector: string) => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(selector));
   const button = (label: string) => all('button').find(b => b.textContent!.trim().startsWith(label))!;
@@ -28,7 +52,10 @@ describe('AnnoncesComponent', () => {
   beforeEach(async () => {
     localStorage.removeItem(VIEW_KEY);
     wide = true;
+    roles = ['ADMIN'];
+    moduleOpen = true;
     vi.resetAllMocks();
+    alerts.list.mockReturnValue(of(alertsView([])));
     api.list.mockImplementation((p: { size?: number }) =>
       of(p.size === 1 ? pageOf([], { totalElements: 2 }) : pageOf([annonce(1), annonce(2, { status: 'DRAFT' as never, toCheck: true, duplicateStatut: 'DOUBLON_CERTAIN', duplicateOfId: 1 })])));
     api.work.mockReturnValue(of([work(1, { buyers: 5, repliesToHandle: 2 }), work(2)]));
@@ -42,6 +69,13 @@ describe('AnnoncesComponent', () => {
         { provide: AnnonceBuyerMatchesApiService, useValue: buyers },
         { provide: AnnonceMediaApiService, useValue: { content: vi.fn().mockReturnValue(of(new Blob())) } },
         { provide: BreakpointObserver, useValue: { observe: () => of({ matches: wide }) } },
+        { provide: ListingAlertApiService, useValue: alerts },
+        { provide: ListingAlertUnpublishService, useValue: unpublisher },
+        { provide: AuthService, useValue: { hasRole: (r: string) => roles.includes(r) } },
+        { provide: FeatureService, useValue: { isEnabled: () => moduleOpen } },
+        { provide: TeamApiService, useValue: { members: () => of([{ userId: 'u-agent', name: 'Salma Idrissi' }]) } },
+        { provide: DsDialogService, useValue: { open: vi.fn() } },
+        { provide: DsToastService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();
   });
@@ -164,5 +198,84 @@ describe('AnnoncesComponent', () => {
     button('Réessayer').click();
     fixture.detectChanges();
     expect(all('.pro-row')).toHaveLength(1);
+  });
+
+  describe('alertes de diffusion (SF-33, lot 3)', () => {
+    const tabLabels = () => all('[role="tab"]').map(t => t.textContent!.replace(/\s+/g, ' ').trim());
+    const tab = (label: string) => all('[role="tab"]').find(t => t.textContent!.trim().startsWith(label))!;
+    /** Arrive par un lien qui demande l'onglet des alertes. */
+    const startOnAlerts = async () => {
+      await TestBed.inject(Router).navigateByUrl('/?onglet=alertes');
+      start();
+    };
+
+    it('adds a tab with the number of alerts to handle, and keeps the listings first', () => {
+      alerts.list.mockReturnValue(of(alertsView([SOLD, FEED])));
+      start();
+      expect(alerts.list).toHaveBeenCalledWith({ status: 'OPEN' });
+      expect(tabLabels()).toEqual(['Toutes les annonces', 'Alertes de diffusion 2']);
+      expect(tab('Toutes les annonces').getAttribute('aria-selected')).toBe('true');
+      expect(all('.pro-row')).toHaveLength(2);
+      expect(all('app-listing-alerts-list')).toHaveLength(0);
+    });
+
+    it('opens the alerts from a link, and keeps the tab in the address', async () => {
+      alerts.list.mockReturnValue(of(alertsView([SOLD, FEED])));
+      await startOnAlerts();
+      expect(tab('Alertes de diffusion').getAttribute('aria-selected')).toBe('true');
+      expect(all('.pro-row')).toHaveLength(0);
+      expect(text()).toContain('Ce bien est vendu ou loué et son annonce est encore publiée.');
+
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      tab('Toutes les annonces').click();
+      fixture.detectChanges();
+      expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { onglet: null }, queryParamsHandling: 'merge' }));
+      expect(all('.pro-row')).toHaveLength(2);
+
+      tab('Alertes de diffusion').click();
+      expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { onglet: 'alertes' } }));
+    });
+
+    it('shows no tab when the module is closed for the agency, and asks the server nothing', async () => {
+      moduleOpen = false;
+      await startOnAlerts();
+      expect(alerts.list).not.toHaveBeenCalled();
+      expect(tabLabels()).toEqual([]);
+      expect(all('.pro-row')).toHaveLength(2);
+    });
+
+    it('shows no tab when the server refuses the list', async () => {
+      alerts.list.mockReturnValue(throwError(() => ({ status: 403 })));
+      await startOnAlerts();
+      expect(tabLabels()).toEqual([]);
+      expect(all('.pro-row')).toHaveLength(2);
+    });
+
+    it('offers to retry when the alerts cannot be read', async () => {
+      alerts.list.mockReturnValue(throwError(() => ({ status: 500 })));
+      await startOnAlerts();
+      expect(text()).toContain('Les alertes de diffusion n’ont pas pu être chargées.');
+      alerts.list.mockReturnValue(of(alertsView([SOLD])));
+      button('Réessayer').click();
+      fixture.detectChanges();
+      expect(text()).toContain('Duplex 4 pièces, Marshan');
+    });
+
+    it('reads the alerts and the listings again once an annonce is unpublished', async () => {
+      alerts.list.mockReturnValue(of(alertsView([SOLD])));
+      await startOnAlerts();
+      const listed = api.list.mock.calls.length;
+      unpublisher.unpublish.mockReturnValue(of(true));
+      alerts.list.mockReturnValue(of(alertsView([])));
+
+      button('Dépublier').click();
+      fixture.detectChanges();
+
+      expect(unpublisher.unpublish).toHaveBeenCalledWith(SOLD);
+      expect(alerts.list).toHaveBeenCalledTimes(2);
+      expect(api.list.mock.calls.length).toBe(listed + 1);
+      expect(tabLabels()).toEqual(['Toutes les annonces', 'Alertes de diffusion']);
+      expect(text()).toContain('Aucune alerte de diffusion');
+    });
   });
 });

@@ -1,3 +1,19 @@
+# Changelog — agents-ia-sf33-lot-3-controle-nuit-liste-carte-2027-01-01
+
+- « Mes annonces », nouvel onglet « Alertes de diffusion », avec le nombre d'alertes à traiter. Il liste les alertes de l'agence, les plus graves d'abord : le constat, l'annonce, son agent, la nature, et un bouton qui mène à la correction. Un agent y trouve les alertes de ses annonces ; le manager et l'administrateur, toutes.
+- En tête de la liste, « Dernière lecture des flux » : la date à laquelle Mubawab et Avito ont lu le flux de l'agence, ou « Pas encore lu ». L'écran ne dit rien d'autre de ce que le portail en a fait.
+- Chaque nuit, quand l'agent de diffusion est allumé, Atlas relève trois constats de plus. « [Portail] n’a pas lu votre flux depuis 48 heures. » « Ce bien est vendu ou loué et son annonce est encore publiée. » « Aucune demande depuis 30 jours. » Il repasse aussi sur chaque annonce publiée : un prix devenu hors fourchette parce que ses voisines ont changé est signalé.
+- Bien vendu ou loué : l'annonce signalée est celle choisie à « Conclure la vente ». Un acheteur entré par une annonce et qui en achète une autre ne fait signaler que la seconde.
+- Nouveau bouton « Dépublier » sur cette alerte, dans la liste et sur la fiche. Il demande confirmation, suspend l'annonce, qui sort du prochain flux vers Mubawab et Avito et peut être republiée. L'alerte se clôt.
+- Notification « Alerte de diffusion grave », dans Atlas, une fois par alerte : à l'agent de l'annonce, aux administrateurs et aux managers. Elle mène à l'alerte.
+- L'alerte d'un flux non lu se clôt dès que le portail relit le flux.
+- Agents IA, carte « Diffusion des annonces » : trois chiffres sur 7 jours (« Annonces contrôlées », « Alertes ouvertes », « Alertes corrigées »), le nombre d'alertes à traiter et le lien « Voir les alertes ». Sa page de réglages dit ce que l'agent contrôle, à chaque enregistrement et chaque nuit.
+- Le module de l'agent de diffusion est ouvert à toutes les agences. La carte reste éteinte tant que l'administrateur ne l'allume pas.
+- Aucune alerte ne modifie ni ne dépublie une annonce d'elle-même.
+- Serveur : `GET /api/v1/listing-alerts` rend aussi `feeds` (dernière lecture de chaque flux) ; contrôle de nuit à 3 h 30. Migration `V276` : alerte de flux sans annonce, table `listing_check`.
+- Pas encore là : le seuil de prix arrêté (D-AGT-17), les cases « Flux surveillés » de la maquette, le détail de chaque chiffre de la carte.
+- SF-33 : EX-AGT-101 et 105 faites ; CA-AGT-049, 065.
+
 # Changelog — agents-ia-sf33-lot-3-alertes-diffusion-2027-01-01
 
 - Fiche d'une annonce, nouvel onglet « Alertes », avec le nombre d'alertes à traiter. Il n'existe que pour une agence dont le module de l'agent de diffusion est ouvert.

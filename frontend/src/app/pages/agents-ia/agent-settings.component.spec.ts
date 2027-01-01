@@ -87,6 +87,24 @@ describe('AgentSettingsComponent', () => {
     expect(text()).not.toContain('Fenêtre d’essai');
   });
 
+  it('dit ce que contrôle la diffusion des annonces, quand, et ce qu’elle ne fait pas (R-AGT-22)', () => {
+    open('syndication', null, view({ agents: [card('SYNDICATION', { state: 'ON_NO_AI', enabled: true })] }));
+    expect(text()).toContain('Ce qu’il contrôle');
+    const facts = [...el().querySelectorAll('#ag-checks ~ dl div')].map((d) => [d.querySelector('dt')!.textContent, d.querySelector('dd')!.textContent]);
+    expect(facts.map((x) => x[0])).toEqual(['À chaque enregistrement d’une annonce publiée', 'Chaque nuit', 'Ce qu’il ne fait pas']);
+    expect(facts[1][1]).toBe('Flux non lu depuis 48 heures, bien vendu ou loué encore publié, annonce sans demande depuis 30 jours');
+    expect(facts[2][1]).toBe('Aucune alerte ne modifie ni ne dépublie une annonce');
+    // Le seuil de prix n'est pas arrêté (D-AGT-17) : aucun pourcentage à l'écran.
+    expect(facts[0][1]).not.toMatch(/\d+ ?%/);
+    const link = [...el().querySelectorAll('a')].find((a) => a.textContent!.trim() === 'Voir les alertes')!;
+    expect(link.getAttribute('href')).toBe('/pro/annonces?onglet=alertes');
+  });
+
+  it('ne montre pas « Ce qu’il contrôle » pour un agent IA qui ne contrôle rien', () => {
+    open('portal');
+    expect(text()).not.toContain('Ce qu’il contrôle');
+  });
+
   it('laisse le manager lire et lancer l’essai, sans interrupteur (CA-AGT-003)', () => {
     open('portal', 'essai', view({ editable: false }));
     expect(toggle()).toBeNull();
