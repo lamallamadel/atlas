@@ -197,7 +197,22 @@ public final class DataInvariants {
                                     + " appartient à l'agence de son dossier (SF-03, R-CRM-15)",
                             "SELECT s.id FROM dossier_piece_seen s JOIN dossier d ON d.id ="
                                     + " s.dossier_id WHERE s.org_id <> d.org_id OR s.seen_by_name IS"
-                                    + " NULL OR TRIM(s.seen_by_name) = ''"));
+                                    + " NULL OR TRIM(s.seen_by_name) = ''"),
+                    new Rule(
+                            "financement-solvabilite-coherent",
+                            "une ligne de financement appartient à l'agence de son dossier, ne"
+                                    + " porte aucun montant négatif, n'est pas vide et ne mêle pas"
+                                    + " financement et solvabilité (SF-03, EX-CRM-064)",
+                            "SELECT f.id FROM dossier_finance f JOIN dossier d ON d.id ="
+                                    + " f.dossier_id WHERE f.org_id <> d.org_id OR f.down_payment <"
+                                    + " 0 OR f.loan_amount < 0 OR f.monthly_net_income < 0 OR"
+                                    + " ((f.down_payment IS NOT NULL OR f.loan_amount IS NOT NULL"
+                                    + " OR f.bank_agreement IS NOT NULL) AND (f.employment_status"
+                                    + " IS NOT NULL OR f.occupation IS NOT NULL OR"
+                                    + " f.monthly_net_income IS NOT NULL)) OR (f.down_payment IS"
+                                    + " NULL AND f.loan_amount IS NULL AND f.bank_agreement IS"
+                                    + " NULL AND f.employment_status IS NULL AND f.occupation IS"
+                                    + " NULL AND f.monthly_net_income IS NULL)"));
 
     private final JdbcTemplate jdbc;
 

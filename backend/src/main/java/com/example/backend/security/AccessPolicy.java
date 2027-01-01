@@ -92,6 +92,25 @@ public final class AccessPolicy {
                 || CurrentUser.id().filter(id -> id.equals(createdBy)).isPresent();
     }
 
+    /**
+     * Financement d'un acquéreur, solvabilité d'un locataire (SF-03 R-CRM-17) : l'agent à qui le
+     * dossier est attribué, un manager ou l'administrateur de l'agence. Ni le comptable, ni un
+     * collègue, ni l'équipe Atlas, même en accès support. Un dossier à attribuer n'a pas d'agent :
+     * seuls les managers et l'administrateur lisent alors ces données.
+     */
+    public static boolean canSeeDossierFinance(String assignedTo) {
+        if (CurrentUser.hasAnyRole("SUPER_ADMIN")) {
+            return false;
+        }
+        AgencyRole role = currentRole();
+        if (role == AgencyRole.ADMIN || role == AgencyRole.MANAGER) {
+            return true;
+        }
+        return role == AgencyRole.AGENT
+                && assignedTo != null
+                && CurrentUser.id().filter(assignedTo::equals).isPresent();
+    }
+
     /** Réassigner un dossier à un autre agent (ou le remettre à attribuer). */
     public static boolean canAssign() {
         return isManagerOrAdmin();

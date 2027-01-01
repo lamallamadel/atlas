@@ -454,7 +454,20 @@ class DossierPiecesBackendE2ETest extends BaseBackendE2ETest {
         assertThat(eight).isEqualTo(two);
     }
 
+    /**
+     * Requêtes de l'appel. Le compteur est celui de tout le serveur : une tâche de fond (relance
+     * des webhooks, notifications) qui passe pendant la mesure s'y ajoute. Elle ne peut qu'ajouter,
+     * jamais retrancher : la plus petite de trois mesures est celle de l'appel seul.
+     */
     private long statements(List<Long> ids) throws Exception {
+        long least = Long.MAX_VALUE;
+        for (int i = 0; i < 3; i++) {
+            least = Math.min(least, statementsOnce(ids));
+        }
+        return least;
+    }
+
+    private long statementsOnce(List<Long> ids) throws Exception {
         fresh();
         Statistics stats = em.unwrap(Session.class).getSessionFactory().getStatistics();
         stats.setStatisticsEnabled(true);
