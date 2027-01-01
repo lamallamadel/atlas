@@ -375,6 +375,19 @@ export class PortailService {
   }
 
   searchAnnonces(state: FilterState): Observable<{ content: Listing[], totalElements: number }> {
+    return this.annoncesAt('/api/v1/portal/annonces', state);
+  }
+
+  /**
+   * Recherche de l'assistant du portail (SF-33, EX-AGT-034) : mêmes critères et même ordre que
+   * la recherche du portail. Sur le domaine d'une agence, le serveur ne rend que ses annonces,
+   * quoi que l'écran envoie.
+   */
+  assistantAnnonces(state: FilterState): Observable<{ content: Listing[], totalElements: number }> {
+    return this.annoncesAt('/api/v1/portal/assistant/annonces', state);
+  }
+
+  private annoncesAt(url: string, state: FilterState): Observable<{ content: Listing[], totalElements: number }> {
     let params = new HttpParams()
       .set('page', (state.page - 1).toString())
       .set('size', this.PAGE_SIZE.toString());
@@ -398,7 +411,7 @@ export class PortailService {
     if (state.agence) params = params.set('agency', state.agence);
     params = params.set('sort', PortailService.SORTS[state.sort] ?? 'id,desc');
 
-    return this.http.get<any>('/api/v1/portal/annonces', { params }).pipe(
+    return this.http.get<any>(url, { params }).pipe(
       map((res: any) => ({
         content: (res.content ?? []).map((item: any) => this.mapToListing(item)),
         totalElements: res.totalElements ?? 0,

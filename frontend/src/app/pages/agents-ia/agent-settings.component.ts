@@ -4,11 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, catchError, combineLatest, map, of, startWith, switchMap, tap } from 'rxjs';
 import {
-  DsBadgeComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsSelectComponent, DsSkeletonComponent, DsSwitchComponent, DsTab,
-  DsTabsComponent, DsTimelineEvent, PageHeaderComponent, TimelineComponent,
+  DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsInputComponent, DsSelectComponent, DsSkeletonComponent,
+  DsSwitchComponent, DsTab, DsTabsComponent, DsTimelineEvent, DsToastService, PageHeaderComponent, TimelineComponent,
 } from '../../design-system';
-import { AgentCard, AgentKey, AgentsApiService, AgentsView, agentOfPath, agentPath } from '../../services/agents-api.service';
-import { AGENT_STATES, AGENT_STATE_LINES, AGENT_TEXTS, agentNotes, hardBlocked, historyEvents, lastChange } from '../../utils/agents-view';
+import { AgentCard, AgentKey, AgentsApiService, AgentsView, DAILY_CAP_MAX, DAILY_CAP_MIN, agentOfPath, agentPath } from '../../services/agents-api.service';
+import { AGENT_STATES, AGENT_STATE_LINES, AGENT_TEXTS, agentNotes, agentRefusal, hardBlocked, historyEvents, lastChange } from '../../utils/agents-view';
 import { AgentPortalTrialComponent } from './agent-portal-trial.component';
 import { AgentSwitchService } from './agent-switch.service';
 import { AGENT_STYLES } from './agents-ia.styles';
@@ -18,16 +18,16 @@ type Tab = 'reglages' | 'essai' | 'historique';
 /**
  * Page d'un agent IA (SF-33) : ses réglages, son essai (UC-AGT2) et son historique.
  * L'administrateur allume et éteint ; le manager lit et lance l'essai ; l'accès support lit.
- * Au lot 1, un agent IA ne se règle que par son interrupteur : le plafond, les langues et
- * l'interrupteur de l'IA arrivent avec le lot de chaque agent IA, le jeu d'essai avec le lot 7.
+ * L'assistant du portail a son plafond du jour (lot 2) ; les langues et l'interrupteur de l'IA
+ * arrivent avec le lot de chaque agent IA, le jeu d'essai avec le lot 7.
  */
 @Component({
   selector: 'app-agent-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule, RouterLink, DsBadgeComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsSelectComponent, DsSkeletonComponent,
-    DsSwitchComponent, DsTabsComponent, PageHeaderComponent, TimelineComponent, AgentPortalTrialComponent,
+    FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsInputComponent,
+    DsSelectComponent, DsSkeletonComponent, DsSwitchComponent, DsTabsComponent, PageHeaderComponent, TimelineComponent, AgentPortalTrialComponent,
   ],
   template: `
     <div class="pro-page ds-form-stack">
@@ -119,9 +119,30 @@ type Tab = 'reglages' | 'essai' | 'historique';
                 </dl>
               </section>
             </ds-card>
-            <div class="ag-note" role="note">
-              <p>Pour l’instant, cet agent IA se règle par son interrupteur. Son plafond, ses langues et l’interrupteur de l’IA arrivent avec la suite des agents IA.</p>
-            </div>
+            @if (c.key === 'PORTAL' && c.settings.dailyCap !== undefined) {
+              <ds-card>
+                <section class="ag-section" aria-labelledby="ag-domain">
+                  <h2 class="ag-h2" id="ag-domain">Sur votre domaine</h2>
+                  <p>Sur votre domaine, l’assistant parle au nom de votre agence et ne cite que vos annonces. Éteint, il disparaît de votre domaine ; sur le portail commun, vos annonces restent citées et le visiteur est envoyé vers le formulaire de contact de la fiche.</p>
+                  <form class="ag-cap" (ngSubmit)="saveCap(c)">
+                    <div class="ag-cap__field">
+                      <ds-input label="Conversations par jour, au plus" type="number" name="dailyCap" [ngModel]="cap(c)" (ngModelChange)="capDraft.set($event)" [disabled]="!v.editable || capSaving()" [error]="capError(c)"></ds-input>
+                      <p class="pro-muted">Au-delà, la fenêtre n’est plus proposée ; le formulaire de contact reste.</p>
+                    </div>
+                    @if (v.editable) {
+                      <ds-button variant="marine" size="md" nativeType="submit" [loading]="capSaving()" [disabled]="!capChanged(c) || !!capError(c)">Enregistrer</ds-button>
+                    }
+                  </form>
+                </section>
+              </ds-card>
+              <div class="ag-note" role="note">
+                <p>Les langues et l’interrupteur de l’IA de cet agent IA arrivent avec la suite des agents IA.</p>
+              </div>
+            } @else {
+              <div class="ag-note" role="note">
+                <p>Pour l’instant, cet agent IA se règle par son interrupteur. Ses réglages et l’interrupteur de l’IA arrivent avec la suite des agents IA.</p>
+              </div>
+            }
           }
         }
       } @else {
@@ -132,6 +153,10 @@ type Tab = 'reglages' | 'essai' | 'historique';
   `,
   styles: [AGENT_STYLES, `
     .ag-link--button { border: 0; background: none; font: inherit; cursor: pointer; }
+    .ag-cap { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ds-space-3) var(--ds-space-4); }
+    .ag-cap__field { flex: 1 1 260px; max-width: 360px; display: grid; gap: var(--ds-space-1); }
+    .ag-cap__field p { margin: 0; font-size: 13px; line-height: 1.5; }
+    .ag-cap ds-button { margin-top: 26px; }
   `],
 })
 export class AgentSettingsComponent {
@@ -139,6 +164,7 @@ export class AgentSettingsComponent {
   private readonly switches = inject(AgentSwitchService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly toasts = inject(DsToastService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyed = inject(DestroyRef);
   private readonly refresh = new Subject<void>();
@@ -172,6 +198,10 @@ export class AgentSettingsComponent {
     return this.tabs().some((x) => x.value === t) ? (t as Tab) : 'reglages';
   });
   readonly others = computed(() => (this.view()?.agents ?? []).map((a) => ({ value: a.key, label: a.name })));
+
+  /** Plafond du jour en cours de saisie ; `undefined` tant que l'administrateur n'a rien saisi. */
+  readonly capDraft = signal<number | string | null | undefined>(undefined);
+  readonly capSaving = signal(false);
 
   /** `null` tant que l'historique charge. */
   readonly history = signal<DsTimelineEvent[] | null>(null);
@@ -217,6 +247,7 @@ export class AgentSettingsComponent {
   }
 
   pick(key: AgentKey): void {
+    this.capDraft.set(undefined);
     if (key !== this.key()) void this.router.navigate(['/pro/agents-ia', agentPath(key)]);
   }
 
@@ -229,6 +260,50 @@ export class AgentSettingsComponent {
       .subscribe({
         next: (rows) => { if (key === this.key()) this.history.set(historyEvents(rows)); },
         error: () => this.historyFailed.set(true),
+      });
+  }
+
+  /** Valeur du champ : la saisie en cours, sinon le plafond enregistré. */
+  cap(card: AgentCard): number | string | null {
+    const draft = this.capDraft();
+    return draft === undefined ? (card.settings.dailyCap ?? null) : draft;
+  }
+
+  /** La saisie, si c'est un nombre entier dans les bornes ; sinon `null`. */
+  private capAsked(card: AgentCard): number | null {
+    const raw = this.cap(card);
+    const n = typeof raw === 'number' ? raw : Number(String(raw ?? '').trim() || NaN);
+    return Number.isInteger(n) && n >= DAILY_CAP_MIN && n <= DAILY_CAP_MAX ? n : null;
+  }
+
+  capError(card: AgentCard): string | null {
+    if (this.capDraft() === undefined || this.capAsked(card) !== null) return null;
+    return 'Saisissez un nombre entier entre 10 et 2\u202f000.';
+  }
+
+  capChanged(card: AgentCard): boolean {
+    const asked = this.capAsked(card);
+    return asked !== null && asked !== card.settings.dailyCap;
+  }
+
+  saveCap(card: AgentCard): void {
+    const asked = this.capAsked(card);
+    if (asked === null || asked === card.settings.dailyCap || this.capSaving()) return;
+    this.capSaving.set(true);
+    this.api
+      .configure(card.key, { dailyCap: asked })
+      .pipe(takeUntilDestroyed(this.destroyed))
+      .subscribe({
+        next: () => {
+          this.capSaving.set(false);
+          this.capDraft.set(undefined);
+          this.toasts.success(`Plafond du jour enregistré : ${asked} conversations par jour.`);
+          this.reload();
+        },
+        error: (e) => {
+          this.capSaving.set(false);
+          this.toasts.error(agentRefusal(e));
+        },
       });
   }
 

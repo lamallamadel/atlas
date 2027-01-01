@@ -388,4 +388,4 @@
 </div>
 
 <!-- Assistant du portail (lot 1, sans IA) : coupé tant que le serveur ne l'ouvre pas. -->
-<app-portal-assistant [listing]="listing" [canBookOnline]="canBookOnline" (visitRequested)="openLeadModal('visite')"></app-portal-assistant>
+<app-portal-assistant [listing]="listing" [canBookOnline]="canBookOnline" (visitRequested)="openLeadModal('visite')" (contactFormRequested)="openLeadModal('message')"></app-portal-assistant>

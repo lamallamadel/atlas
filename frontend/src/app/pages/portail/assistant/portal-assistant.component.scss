@@ -113,6 +113,7 @@
 .pa-link-meta { grid-column: 1 / -1; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
 
 .pa-chips { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+.pa-cta { margin-top: var(--ds-space-2); }
 .pa-chip {
   min-height: 36px;
   padding: var(--ds-space-1) var(--ds-space-3);
