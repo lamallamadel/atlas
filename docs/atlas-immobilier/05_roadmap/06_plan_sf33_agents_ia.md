@@ -104,6 +104,9 @@ Le lot 5 tient aussi compte de la limite de messages marketing par personne, qui
 | Avant le lot 2 | D-AGT-18 (nom de l'assistant) | En-tête de la fenêtre (EX-AGT-045) |
 | Avant le lot 3 | D-AGT-17, seuil de prix aberrant | Alerte `PRICE_OUTLIER` |
 | Avant le lot 4 | D-AGT-13 (annonces de particuliers dans les comparables) | Requête des comparables |
+| Avant la première demande du lot 4.3 | D-AGT-25 (jusqu'où aligner le repère de prix) | Lecture commune des comparables, alerte `PRICE_OUTLIER`, carte des prix du portail |
+| Avant la deuxième demande du lot 4.3 | D-AGT-22 (ce que lit le particulier), D-AGT-23 (estimer depuis la demande de mandat) | Migration de `valuation`, routes de la bourse aux mandats, proposition, espace du particulier |
+| Avant la troisième demande du lot 4.3 | D-AGT-21 (pourcentages), D-AGT-09 (niveau Agence pour l'estimation), D-AGT-13 (annonces de particuliers), D-AGT-14 (agence en essai), D-AGT-24 (pilotes ou tout le monde) | Version des règles, `PlanFeatures`, ligne `off-by-default` de `application.yml` |
 | Avant le lot 5 | D-AGT-07 (prospection), D-AGT-11 (plan ou campagne), D-AGT-16 (mots d'arrêt), D-AGT-19 (heures d'envoi), D-AGT-20 (clause de Meta) | Étapes `OTHER_LISTINGS`, exclusion de campagne, « stop », calcul des échéances |
 | Avant le lot 6 | D-AGT-17, seuil de neutralité | `#plateforme/ecart/superadmin` |
 | Avant le lot 7 | D-AGT-08 (conservation), D-AGT-15 (budget du mois) | Purge de `portal_conversation`, `#plateforme/budget/superadmin` |
@@ -120,6 +123,8 @@ D-AGT-01 à 04 sont décidées et appliquées telles quelles.
 | T-AGT-04 | Quand ouvrir chaque clé de module ? | Les quatre clés naissent au lot 1, coupées. Chaque clé n'est ouverte à une agence qu'après la livraison de son agent IA. D'ici là, l'écran ne montre que les cartes ouvertes : c'est la vue `#agents/module1/admin`. | Lot 1 |
 | T-AGT-05 | Quel numéro de migration ? | Le premier libre à la fusion (correction n° 2). | Chaque lot |
 | T-AGT-06 | Quelle organisation porte le mode `ATLAS` ? | Celle de `atlas.portal.platform-org-id`, déjà utilisée pour les alertes de la plateforme. | Lot 2 |
+| T-AGT-07 | Comment garder l'estimation d'un bien qui n'a pas d'annonce ? | `valuation.annonce_id` facultatif, colonne `mandate_request_id`, contrainte « l'un ou l'autre ». Le lien vers la demande est un simple identifiant, vidé quand la demande disparaît : la demande appartient au particulier, pas à l'agence. | Lot 4.3, deuxième demande |
+| T-AGT-08 | Comment garantir que le repère de prix et l'estimation lisent les mêmes annonces ? | Une seule lecture des comparables, sortie de `ValuationService.candidates` et appelée par `PriceReferenceService`. | Lot 4.3, première demande |
 
 ## 6. Ordonnancement
 
@@ -159,6 +164,7 @@ L'ordre nominal est celui des numéros : 0, 1, 2, 3, 4, 5, 6, 7, 8. Trois règle
 | 2 | Assistant du portail, suite sans IA | 5 à 8 | 11 à 17 | Relecture de l'arabe (2.3 seulement) |
 | 3 | Diffusion | 5 à 8 | 16 à 25 | Personne |
 | 4 | Estimation | 6 à 9 | 22 à 34 | Personne ; T-AGT-01 |
+| 4.3 | Estimation : cas du particulier, ouverture du module | 3,5 à 5,5 | Ajouté le 2027-01-01, hors du cumul de départ | D-AGT-21 à 25, D-AGT-09, 13, 14 |
 | 5 | Suivi des leads | 8 à 12 | 30 à 46 | Meta, avocat |
 | 6 | Volet plateforme | 3 à 5 | 33 à 51 | Personne |
 | 7 | IA du portail, jeu d'essai | 8 à 12 | 41 à 63 | CNDP, annexe IA, clé européenne |
@@ -285,7 +291,64 @@ Chaque lot se termine par les contrôles communs du § 8. Les lignes « Fini qua
 - **Fini quand.** La réponse faite à l'agence A et le PDF ne contiennent ni le nom, ni la référence, ni le lien, ni l'identifiant d'une annonce de B ; une estimation relue le lendemain est identique, même si un comparable a été retiré.
 - **Avancement au 2027-01-01, 4.1.** Écrite. Serveur : migration `V277` (`valuation` : le bien confirmé, la zone, les chiffres, la fiabilité, la version des règles, les corrections et les comparables en JSON ; chiffres et fiabilité nuls ensemble sous trois comparables, fiabilité liée à la zone, même agence que l'annonce par clé étrangère composée, suppression avec l'annonce) ; paquet `valuation/` : `ValuationRules` (règles pures, version 1 : quartiles du prix au m², corrections de surface, d'étage et d'état, fiabilité, arrondis), `ValuationService` (comparables lus hors du filtre d'agence puis réduits : annonces publiées de même type et de même transaction, en dirhams, de 12 mois au plus, une par bien, l'annonce de l'agence d'abord ; une annonce d'un autre annonceur ne garde que le quartier, la surface et le prix au m², dans la réponse comme dans la base ; agent limité à « mes dossiers »), `ValuationController` (`GET` et `POST /api/v1/annonces/{id}/valuations`, `GET /api/v1/valuations/{id}`), `ValuationFigures` ; `AgentsService` rend « Estimations » et « Sans chiffre » sur 7 jours. Écran : onglet « Estimation » de `annonce-detail.component`, `annonce-valuation-panel.component` (formulaire « Le bien » prérempli depuis l'annonce, fourchette, prix au m², fiabilité, « Corrections appliquées », tableau des comparables avec « Votre agence » et « Autre annonceur », mention sur les prix affichés, état sans chiffre et « Élargir à la ville », note quand l'agent est éteint, note pour l'agent devant l'annonce d'un collègue) ; bloc « Calcul » des réglages de l'agent IA ; l'onglet n'existe pas quand le module est coupé. Tests : `ValuationBackendE2ETest` (12), `ValuationRulesTest` (9), une estimation marquée dans le balayage d'isolement entre agences, trois fichiers Vitest, parcours 56 (clair, sombre, 390 px). La règle « chiffres nuls ensemble » est une contrainte de la table, prouvée par un test qui tente l'écriture. La route `GET /api/v1/annonces/{id}/valuations` s'ajoute à celles du plan : l'écran en a besoin pour la dernière estimation et le préremplissage.
 - **Avancement au 2027-01-01, 4.2.** Écrite. Service d'IA : `match/valuation_pitch.py` et `POST /api/match/argumentaire-estimation` (le modèle reçoit les seuls chiffres du calcul et la consigne de n'en écrire aucun autre). Serveur : migration `V278` (`valuation.pitch_rejection`, contrainte qui lie le texte au chiffre et interdit un texte écarté « rédigé par l'IA », table `valuation_pdf` liée à l'estimation par clé étrangère composée) ; `AiFunction.ESTIMATE` ; `ValuationPitch` (règles pures : texte d'Atlas, corps envoyé au modèle, garde-fou qui refuse tout nombre absent du calcul, un montant en toutes lettres, le nom d'une autre agence lue pour le calcul ou d'un portail, un lien, une adresse électronique, un téléphone, un texte trop long) ; `ValuationService` (texte écrit une fois avec le calcul ; IA appelée seulement si l'agence a allumé l'IA de l'agent et n'a coupé ni « Annonces » ni « Prix » ; texte d'Atlas recalculé à la lecture pour une estimation antérieure) ; `GET /api/v1/valuations/{id}/pdf` (contenu de l'avis : estimation masquée, titre de l'annonce, en-tête de l'agence) et `POST /api/v1/valuations/{id}/pdf` (trace du téléchargement) ; `AgentsService` rend « Avis de valeur en PDF » sur 7 jours. Écran : carte « Argumentaire » du panneau d'estimation (« Texte sans IA » ou « Rédigé par l’IA à partir du calcul », motif quand le texte de l'IA a été écarté), bouton « Aperçu de l’avis de valeur en PDF », `valuation-pdf-dialog.component` (aperçu fait du même objet que le fichier), `utils/valuation-pdf.ts` (contenu de l'avis, réduction au Latin-1), `valuation-pdf.service.ts` (`jspdf` et `jspdf-autotable` : logo, couleur de l'agence, fourchette, texte, comparables, mention) ; libellé « Argumentaire d’estimation » dans la consommation de l'IA. Tests : `ValuationPitchBackendE2ETest` (14), `ValuationPitchTest` (11), `test_valuation_pitch.py`, estimation chiffrée, argumentaire et trace de PDF marqués dans le balayage d'isolement, quatre fichiers Vitest, parcours 56 étendu (argumentaire, aperçu en clair, en sombre et à 390 px, fichier téléchargé et relu, chiffre de la carte). Le parcours a fait corriger deux défauts avant la demande de fusion : une agence sans nom enregistré faisait échouer la fabrication du fichier (l'aperçu le dit maintenant et le fichier sort sans en-tête d'agence) ; l'aperçu défilait sans pouvoir être atteint au clavier (les deux tableaux prennent le focus). Deux routes `/pdf` au lieu d'une : la lecture sert l'aperçu sans gonfler le chiffre, l'écriture compte le téléchargement.
-- **Reste après le lot 4.** Ouverture de `module.agent.valuation` (une ligne de `application.yml`), liée à D-AGT-21 (pourcentages des corrections) ; D-AGT-13 (annonces de particuliers dans les comparables : elles y sont, réduites comme celles d'une autre agence) ; interrupteur « Utiliser l'IA » et jeu d'essai de l'agent (EX-AGT-023, lot 7) : d'ici là, l'IA de l'argumentaire ne s'allume que par l'API ; T-AGT-01 à confirmer.
+- **Reste après le lot 4.** Repris dans le lot 4.3 ci-dessous : cas du particulier, ouverture de `module.agent.valuation`, D-AGT-21 et D-AGT-13. Restent hors du lot 4.3 : l'interrupteur « Utiliser l'IA » et le jeu d'essai de l'agent (EX-AGT-023, lot 7), d'ici là l'IA de l'argumentaire ne s'allume que par l'API ; T-AGT-01 à confirmer.
+
+### Lot 4.3 — Estimation : cas du particulier et ouverture du module (3,5 à 5,5 jours)
+
+Préparé le 2027-01-01, après lecture du dépôt au commit `29fc621`. Rien n'est codé.
+
+- **But.** Qu'un particulier et l'agence qui lui répond ne lisent pas deux fourchettes pour le même bien ; que l'agence chiffre le bien d'un particulier avant le rendez-vous de mandat, sans attendre une annonce ; que l'estimation soit ouverte aux agences, avec un retour arrière sans perte.
+- **Exigences.** EX-AGT-091 à 099 ; EX-AGT-082, 085, 089 et 090 restent vraies.
+- **Règles.** R-AGT-29, R-AGT-30, R-AGT-31 ; R-AGT-20, R-AGT-23, R-IA-01.
+- **Critères.** CA-AGT-066 à 074.
+- **Ce que le dépôt fait aujourd'hui.**
+  - Le particulier lit un repère de prix (`GET /api/v1/owner/properties/{id}/price-reference`, carte « Repère de prix » et fenêtre de demande de mandat) : quartiles des prix affichés, quartier puis ville à partir de trois annonces, sans IA, sans PDF. Il reçoit 403 sur les routes d'estimation (CA-AGT-047, fait).
+  - Ce repère et l'estimation ne lisent pas les mêmes annonces : quartier de l'annonce, ancienneté de 12 mois, devise, orthographes du type de bien (SF-33, écarts connus).
+  - Dans la bourse aux mandats, l'agence saisit à la main « Estimation basse » et « Estimation haute » de sa proposition ; le particulier les lit sans mention. L'estimation d'Atlas exige une annonce (`valuation.annonce_id`).
+  - Les annonces de particuliers sont dans les comparables, réduites comme celles d'une autre agence ; aucun test ne le vérifie, et le nom d'un particulier n'est pas dans la liste des noms refusés à l'IA.
+  - Le module est coupé par la liste `atlas.features.off-by-default` ; l'estimation est au niveau Agence dans `PlanFeatures` ; une agence en essai a toutes les fonctions ; l'agent IA est éteint tant que l'administrateur ne l'allume pas.
+- **Maquette.** `frontend/design-system-source/agents-ia.html` ne montre pas la demande de mandat. À ajouter avant la deuxième demande, avec les composants existants (`ds-fact-list`, `ds-badge`, `ds-button`, `ds-input`) : la réponse de l'agence à une demande de mandat avec le bloc d'estimation, dans les états `normal`, `insuffisant`, `eteint` et `forfait` ; la proposition lue par le particulier, avec et sans la mention du calcul. Rôles : `admin`, `manager`, `agent`, `comptable` (refus), `owner`, `support`.
+- **Demande 4.3.1 — Une seule lecture des comparables (1 à 1,5 jour).** N'attend que D-AGT-25.
+  - Serveur : lecture commune des comparables (T-AGT-08), appelée par `ValuationService` et par `PriceReferenceService.compute` et `districtReferenceFor` ; le repère de prix garde son repli sur la ville, ses arrondis et sa forme de réponse. Noms des particuliers lus pour le calcul ajoutés à la liste du garde-fou de l'argumentaire.
+  - Écran : aucun changement de texte ; les montants de certains repères changent.
+  - Tests : CA-AGT-069 et 070 ; `DemoSeedBackendE2ETest`, `ListingAlertBackendE2ETest` et `ListingAlertNightBackendE2ETest` relus, puisque l'alerte de prix passe par la même lecture.
+- **Demande 4.3.2 — Estimer le bien d'une demande de mandat (2 à 3 jours).** Attend D-AGT-22 et 23.
+  - Serveur : migration au premier numéro libre (T-AGT-07, `V279` aujourd'hui) ; `GET` et `POST /api/v1/marketplace/requests/{id}/valuations`, sous `module.agent.valuation` et `module.mandate_marketplace` ; le droit de lire la demande est celui de la bourse aux mandats ; la proposition dit si sa fourchette vient du calcul ; le lien vers la demande se vide quand elle disparaît.
+  - Écran : bloc « Estimation » dans `marketplace-answer.component`, bouton « Reprendre la fourchette » ; mention sous la fourchette dans `owner-request.component` et `owner-accept-dialog.component` ; textes du portail ajoutés aux fichiers de langue s'ils passent par l'espace du particulier.
+  - Tests : nouveau `ValuationMandateRequestBackendE2ETest` (autorisé puis relu, corps refusé 400, comptable et particulier 403, autre agence 404, lecture seule 402, module coupé 403, agent IA éteint 409, deux demandes identiques gardent deux estimations ; « agent limité à ses dossiers » : à trancher au démarrage, selon que la demande ou la proposition porte un agent attitré ; sans objet, le cas s'écrit en commentaire) ; règle d'invariant « une annonce ou une demande » avec le test qui prouve qu'elle détecte ; routes ajoutées au balayage d'isolement ; specs Vitest des trois composants ; parcours 57 (l'agence estime et envoie, le particulier lit la proposition, état relu par l'API, axe en clair et en sombre, 390 px).
+- **Demande 4.3.3 — Ouverture (0,5 à 1 jour).** Attend D-AGT-21, 09, 13, 14 et 24.
+  - Serveur : `module.agent.valuation` retiré de la liste de `application.yml` ; `EntitlementDefaultsTest` mis à jour ; version 2 des règles si D-AGT-21 change un pourcentage (CA-AGT-074).
+  - Tests : CA-AGT-071, 072, 073.
+  - Documents : SF-33 (lot 4.3 fait, T-AGT-04 appliquée à l'estimation), SF-08, registre des changements, journal.
+
+**Frontières par acteur.**
+
+| Acteur | Ce qu'il peut faire | Ce qu'il ne lit jamais | Vérifié par |
+|---|---|---|---|
+| Administrateur de l'agence (`ADMIN`) | Allume l'agent IA ; estime une annonce ou une demande de mandat lisible par l'agence ; reprend la fourchette dans la proposition ; télécharge l'avis de valeur | Le nom, la référence, le lien ou l'identifiant de l'annonce d'un autre annonceur, agence ou particulier | CA-AGT-043, 066, 070 |
+| Manager (`MANAGER`) | Comme l'administrateur, sans allumer ni régler | Idem | CA-AGT-003, 066 |
+| Agent (`AGENT`) | Estime ses annonces, et les demandes de mandat que l'agence peut lire (proposition, à vérifier au démarrage) | Idem ; l'estimation de l'annonce d'un collègue quand « mes dossiers » s'applique | CA-AGT-066, test du lot 4.1 |
+| Comptable (`ACCOUNTANT`) | Rien | Tout : 403 | CA-AGT-058, 066 |
+| Particulier (`OWNER`) | Lit son repère de prix ; lit la fourchette des propositions qu'il reçoit | Les comparables, la fiabilité, l'argumentaire, l'avis de valeur, l'identifiant de l'estimation ; 403 sur les routes d'estimation | CA-AGT-047, 068 |
+| Autre agence | Estime la même demande de son côté si elle peut la lire | L'estimation de l'agence A : 404 ; une demande directe adressée à A : 404 | CA-AGT-066 |
+| Équipe Atlas (`SUPER_ADMIN`) | Ouvre ou coupe le module, pour tout le serveur ou pour une agence ; n'allume jamais l'agent IA d'une agence | Les estimations d'une agence hors accès support | CA-AGT-055, 071, 073 |
+| Accès support | Lit l'estimation et le contenu de l'avis de valeur ; toute écriture répond 403 | — | CA-AGT-055 |
+| Modérateur, visiteur, client | Rien de l'estimation ; la carte des prix du portail ne change pas | Tout | CA-AGT-058 |
+| Agence en lecture seule ou suspendue | Lecture seule : relit ses estimations, 402 sur le calcul ; suspendue : tout est refusé | — | CA-AGT-059, test du lot 4.1 |
+
+Ce qui passe d'une organisation à l'autre : les annonces publiées, lues pour le calcul et réduites au quartier, à la surface et au prix au m² ; le bien d'une demande de mandat, copié dans l'estimation de l'agence sans le nom, les coordonnées ni le titre foncier du particulier ; la fourchette, du calcul de l'agence à la proposition lue par le particulier, sur un clic d'un membre.
+
+**Ouverture du module, pas à pas.**
+
+1. Arrêter D-AGT-21, D-AGT-09, D-AGT-13, D-AGT-14 et D-AGT-24 ; confirmer T-AGT-01.
+2. Pilotes : l'équipe Atlas ouvre le module à deux ou trois agences dans la console (une ligne `feature_flag` par agence, sans déploiement). L'administrateur de chacune allume l'agent IA. Compter 30 secondes avant que l'ouverture se voie.
+3. Une semaine de lecture : part des estimations sans chiffre, argumentaires écartés (`pitch_rejection`), avis de valeur téléchargés, ligne « Argumentaire d’estimation » de la consommation d'IA.
+4. Ouverture par défaut : la demande 4.3.3. Vérifier d'abord si le serveur de production définit `ATLAS_FEATURES_OFF_BY_DEFAULT` : elle remplace la liste, il faut alors en retirer la clé aussi.
+5. Ce que voit une agence après l'ouverture : la carte « Estimation du bien » à l'état Éteint, ou à l'arrêt avec « Agence » au niveau Essentiel ; l'onglet « Estimation » de la fiche d'annonce, qui dit que l'agent IA est éteint ; aucun calcul et aucun appel à un modèle tant que l'administrateur n'a rien allumé.
+6. Retour arrière : remettre la clé dans `ATLAS_FEATURES_OFF_BY_DEFAULT` (sans nouvelle version du code), ou couper le module pour une agence dans la console. Les routes répondent 403 `FEATURE_DISABLED`, la carte et l'onglet disparaissent, les estimations et la trace des PDF restent (CA-AGT-073).
+
+- **Fini quand.** Le repère de prix d'un particulier et l'estimation d'une agence rendent les mêmes montants pour le même bien sans correction ; l'agence A estime le bien d'une demande de mandat et le particulier ne lit que la fourchette et la mention ; une agence sans ligne `feature_flag` a le module ouvert et l'agent IA éteint ; une agence au niveau Essentiel reçoit 403 `PLAN_UPGRADE_REQUIRED` ; module coupé puis rouvert, rien n'a été perdu.
+- **Hors du lot.** L'interrupteur « Utiliser l'IA » et le jeu d'essai (lot 7) ; l'entrée « Estimer » depuis la fiche d'un bien de l'agence sans annonce ; des listes pour la ville et le quartier ; un PDF en arabe ; la carte des prix du portail (D-AGT-25).
 
 ### Lot 5 — Suivi des leads : plan, validation, arrêts, « stop » (8 à 12 jours)
 
@@ -443,7 +506,7 @@ Un lot est fini quand ses critères CA-AGT passent, que ces contrôles sont vert
 | `support` | `SUPER_ADMIN` en accès support | Lecture seule, 60 minutes, motif écrit ; toute écriture répond 403 | CA-AGT-055 |
 | `superadmin` | `SUPER_ADMIN` | Pilote le portail commun ; volumes et coûts seulement ; n'allume jamais l'agent IA d'une agence | CA-AGT-053, 054, 055 |
 | `moderateur` | `MODERATOR` | Reçoit les signalements venus de la conversation | CA-AGT-023 |
-| `owner` | `OWNER` | Visiteurs transmis sur ses annonces ; repère de prix seul | CA-AGT-047 |
+| `owner` | `OWNER` | Visiteurs transmis sur ses annonces ; repère de prix seul ; au lot 4.3, la fourchette des propositions reçues, sans comparables ni avis de valeur | CA-AGT-047, 068 |
 | `visiteur` | aucun compte | Converse, demande à être recontacté, arrête par « stop » | Parcours 50, CA-AGT-035 |
 | `client` | aucun compte | Reçoit les étapes du plan ; pas d'assistant dans son espace | Parcours 52 |
 
