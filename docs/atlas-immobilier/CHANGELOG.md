@@ -1,3 +1,17 @@
+# Changelog — agents-ia-sf33-lot-2-badge-signalement-2027-01-01
+
+- Assistant du portail : après son bonjour, il dit « Cette annonce porte le badge « Vérifié Atlas » : Atlas a vérifié l’annonceur. » quand Atlas a vérifié l'agence qui publie l'annonce. Jamais pour une annonce de particulier ni pour une agence non vérifiée ; « Annonce vérifiée » et « Bien vérifié » ne suffisent pas.
+- Dans les résultats d'une recherche faite par l'assistant, « Vérifié Atlas » est écrit sur les annonces qui portent le badge.
+- Au-dessus du formulaire « Être recontacté(e) » de la fenêtre : « Ne payez rien avant d’avoir visité le bien. »
+- Nouveau choix « Signaler cette annonce » dans le menu de l'annonce. Le visiteur choisit un motif, les mêmes que sur la fiche, et envoie ; « signaler » ou « arnaque » écrits dans la saisie ouvrent le même choix. La fenêtre confirme : « Signalement envoyé à l’équipe de modération d’Atlas. Merci. »
+- Le signalement ne porte que le motif : rien de la conversation ne l'accompagne, et l'annonceur n'en lit rien si le visiteur demande ensuite à être recontacté.
+- Plateforme, « Annonces signalées » : chaque signalement dit « Venu de la conversation » ou « Venu de la fiche ». L'agence lit la même mention dans l'onglet « Publication » de son annonce.
+- En essai depuis l'écran Agents IA, aucun signalement n'est envoyé ; la fenêtre le dit.
+- En arabe aussi, de droite à gauche.
+- Serveur : `POST /api/v1/portal/annonces/{id}/reports` accepte `origin` (`LISTING` par défaut, `ASSISTANT`) ; une autre valeur est refusée (400 `ORIGIN_INVALID`). Migration `V273` : colonne `annonce_report.origin`.
+- Pas encore là : les motifs de la maquette (annonce trompeuse, bien déjà vendu ou loué, demande d'argent avant la visite), qui changeraient la nomenclature pour la fiche aussi ; le rappel « Ne payez rien… » dans le formulaire de contact de la fiche ; les langues du réglage, l'arabe relu et le parcours Playwright (2.3).
+- SF-33 : EX-AGT-046 et 114 faites ; CA-AGT-023.
+
 # Changelog — agents-ia-sf33-lot-2-doublons-2027-01-01
 
 - Assistant du portail : une seconde demande du même visiteur sur la même annonce complète son dossier ouvert, au lieu d'en créer un autre. Le visiteur est reconnu par son téléphone, sous n'importe quelle écriture (`06…`, `+212…`), sinon par son e-mail, dans l'agence de l'annonce seulement. Un dossier gagné ou perdu n'est pas rouvert : la demande ouvre un nouveau dossier.
