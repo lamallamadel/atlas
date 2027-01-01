@@ -1,3 +1,15 @@
+# Changelog — dossiers-par-type-lot-7-financement-2027-01-01
+
+- Financement de l'acquéreur et solvabilité du locataire, derrière un module coupé par défaut (`module.dossier_finance`) : aucune agence ne les voit tant que le module ne lui est pas ouvert, et il ne s'ouvre qu'après l'avis du juriste (loi 09-08). Décision D15 de SF-03.
+- Dossier d'achat : apport, crédit envisagé, accord de principe de la banque. Le serveur calcule la part de l'apport dans le budget du projet et ce qui manque pour le couvrir. Dossier de location : situation professionnelle, profession, revenu mensuel net. Le serveur calcule le taux d'effort (loyer du projet sur revenu net) et dit s'il dépasse le seuil de l'agence. Rien ne bloque une étape.
+- Fiche du dossier : carte « Financement » ou « Solvabilité » sous « Son projet ». Les montants sont masqués à l'ouverture ; « Afficher » les montre avec une jauge et une phrase de lecture, « Masquer » les retire. « Modifier » et « Effacer » (avec confirmation) sont sur la carte révélée.
+- Accès : l'agent à qui le dossier est attribué, les managers et l'administrateur. Un agent collègue voit que la carte est renseignée, par qui et quand, sans montant (403 `FINANCE_RESTRICTED` à la lecture). Le comptable et l'équipe Atlas n'y ont pas accès.
+- Traces : chaque affichage des montants écrit une consultation dans le journal de l'agence. L'historique du dossier dit « … a mis à jour le financement » ou « … a effacé la solvabilité ». Aucune trace ne porte un montant.
+- Règles des dossiers : pour le type Location, l'administrateur règle le seuil du taux d'effort, de 10 à 60 %, 33 % par défaut.
+- Serveur : `GET /api/v1/dossiers/{id}/finance/state`, `GET`, `PUT`, `DELETE /api/v1/dossiers/{id}/finance`, `GET`, `PUT /api/v1/dossier-finance/settings`. Migration V270 : table `dossier_finance`, une ligne au plus par dossier, supprimée avec lui. Les montants ne figurent ni dans la fiche du dossier, ni dans la liste, ni dans les exports, ni dans l'API publique ; un test échoue si un autre paquet du serveur lit cette table.
+- Déploiement : un serveur qui définit `ATLAS_FEATURES_OFF_BY_DEFAULT` doit y ajouter `module.dossier_finance` avant la mise en production, car la variable remplace la liste par défaut ; sinon le module s'ouvre à toutes les agences. La migration V270 se passe à la main, comme les autres (ADR 0007).
+- Pas encore là : l'avis du juriste sur la finalité, la durée de conservation et l'effacement à la clôture (question Q6 de SF-03) ; le chiffrement de ces colonnes en base ; le financement dans l'aperçu de la liste, volontairement absent ; le paragraphe du centre d'aide, à écrire quand le module s'ouvrira.
+
 # Changelog — agents-ia-sf33-lot-1-ecran-2026-12-31
 
 - Nouvel écran « Agents IA » (`/pro/agents-ia`, menu Administration, palette de commandes) pour l'administrateur et le manager d'une agence : une carte par agent IA (assistant du portail, suivi des leads, estimation du bien, diffusion des annonces) avec son état, ce qu'il fait et ne fait jamais, ce qu'il attend et le lien pour le lever, plus la consommation du mois (requêtes d'IA, messages) et une carte Atlas IA.
