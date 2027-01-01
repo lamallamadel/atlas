@@ -4,6 +4,7 @@ import com.example.backend.ai.AiSettings;
 import com.example.backend.assistant.AssistantSettings;
 import com.example.backend.billing.AgencyPlan;
 import com.example.backend.billing.PlanFeatures;
+import com.example.backend.billing.SubscriptionAccess;
 import com.example.backend.billing.SubscriptionService;
 import com.example.backend.entitlement.EntitlementService;
 import com.example.backend.entitlement.Feature;
@@ -167,6 +168,7 @@ public class AgentsService {
             String orgId,
             boolean suspended,
             boolean readOnly,
+            boolean trial,
             boolean aiAvailable,
             AssistantSettings.Usage aiUsage) {
 
@@ -292,8 +294,9 @@ public class AgentsService {
 
     /**
      * L'agent IA peut appeler un modèle : il travaille, l'administrateur a demandé l'IA, l'agence a
-     * accepté l'annexe IA et le quota d'IA du mois n'est pas atteint (EX-AGT-124). Faux, l'agent IA
-     * continue sans IA.
+     * accepté l'annexe IA et le quota d'IA du mois n'est pas atteint (EX-AGT-124). Pour
+     * l'estimation du bien, l'agence n'est plus en essai (EX-AGT-128). Faux, l'agent IA continue
+     * sans IA.
      */
     @Transactional(readOnly = true)
     public boolean aiAllowed(String orgId, AgentKey key) {
@@ -592,10 +595,12 @@ public class AgentsService {
     // ------------------------------------------------------------------ état
 
     private Agency agency(String orgId) {
+        SubscriptionAccess access = subscriptions.access(orgId);
         return new Agency(
                 orgId,
                 suspended.isSuspended(orgId),
-                !subscriptions.access(orgId).canWrite(),
+                !access.canWrite(),
+                access.state() == SubscriptionAccess.State.TRIAL,
                 aiSettings.available(orgId),
                 assistantSettings.usage(orgId));
     }
@@ -659,6 +664,10 @@ public class AgentsService {
         }
         if (agency.aiQuotaReached()) {
             aiOnly.add(AgentBlocker.AI_QUOTA);
+        }
+        if (key == AgentKey.VALUATION && agency.trial()) {
+            // D-AGT-14, pour l'estimation seulement : l'essai donne le calcul, pas le modèle.
+            aiOnly.add(AgentBlocker.AI_TRIAL);
         }
         return new Status(aiOnly.isEmpty() ? AgentState.ON : AgentState.ON_NO_AI, aiOnly);
     }

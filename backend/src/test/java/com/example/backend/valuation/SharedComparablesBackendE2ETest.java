@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.billing.Plan;
 import com.example.backend.brain.BrainClientService;
 import com.example.backend.dto.AnnonceCreateRequest;
 import com.example.backend.entitlement.Feature;
@@ -27,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,6 +61,14 @@ class SharedComparablesBackendE2ETest extends BaseBackendE2ETest {
     @PersistenceContext private EntityManager entityManager;
 
     @MockitoBean private BrainClientService brain;
+
+    /**
+     * Le niveau d'une agence est gardé 30 secondes en mémoire, hors transaction : retour à l'essai.
+     */
+    @AfterEach
+    void backToTheTrial() {
+        agencies.active(A);
+    }
 
     @BeforeEach
     void agenciesAndAnOwner() throws Exception {
@@ -320,6 +330,8 @@ class SharedComparablesBackendE2ETest extends BaseBackendE2ETest {
         rival(flat("Maârif", 100, 1_000_000));
         rival(flat("Maârif", 100, 1_500_000));
 
+        // L'IA de l'estimation n'est pas donnée pendant l'essai (EX-AGT-128) : l'agence paie.
+        agencies.paying(A, Plan.AGENCE);
         agencies.aiOn(A);
         fresh();
         mockMvc.perform(

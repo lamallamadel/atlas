@@ -228,6 +228,20 @@ describe('AgentsIaComponent', () => {
     expect(cards()[0].querySelector('a[href="/pro/parametres/agence"]')!.textContent).toBe('Lire l’annexe IA');
   });
 
+  it('dit qu’une agence en essai estime sans IA, avec le lien vers les forfaits pour l’administrateur seulement', () => {
+    open(view({ agents: [card('VALUATION', { state: 'ON_NO_AI', enabled: true, ai: true, blockers: ['AI_TRIAL'] })] }));
+    expect(cardText(0)).toContain('Allumé sans IA');
+    expect(cardText(0)).toContain('Pendant l’essai, cet agent IA marche sans IA : l’argumentaire est le texte d’Atlas.');
+    expect(cardText(0)).not.toContain('Cet agent IA attend');
+    expect(cards()[0].querySelector('a[href="/pro/parametres/abonnement"]')!.textContent).toBe('Voir les forfaits');
+    expect(switches()[0].disabled).toBe(false);
+
+    TestBed.resetTestingModule();
+    open(view({ editable: false, agents: [card('VALUATION', { state: 'ON_NO_AI', enabled: true, ai: true, blockers: ['AI_TRIAL'] })] }));
+    expect(cardText(0)).toContain('Pendant l’essai, cet agent IA marche sans IA');
+    expect(cards()[0].querySelector('a[href="/pro/parametres/abonnement"]')).toBeNull();
+  });
+
   it('dit l’échec du chargement et recommence', () => {
     open(null);
     expect(el().querySelector('[aria-busy="true"]')).not.toBeNull();
