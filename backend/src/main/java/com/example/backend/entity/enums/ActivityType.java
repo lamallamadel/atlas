@@ -29,5 +29,9 @@ public enum ActivityType {
     /** Pièce attendue déclarée « vue sur place » par l'agent (SF-03 EX-CRM-059). */
     PIECE_SEEN_ON_SITE,
     /** Mention « vue sur place » retirée d'une pièce attendue (SF-03 EX-CRM-059). */
-    PIECE_SEEN_REMOVED
+    PIECE_SEEN_REMOVED,
+    /** Financement ou solvabilité renseigné ou modifié ; la ligne ne porte aucun montant. */
+    FINANCE_UPDATED,
+    /** Financement ou solvabilité effacé (SF-03 EX-CRM-067). */
+    FINANCE_ERASED
 }

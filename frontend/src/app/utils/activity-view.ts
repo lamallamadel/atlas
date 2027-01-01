@@ -32,6 +32,7 @@ const TITLE: Record<string, string> = {
   APPOINTMENT_MOVED_IN_CALENDAR: 'Rendez-vous déplacé depuis l’agenda', APPOINTMENT_REMOVED_IN_CALENDAR: 'Rendez-vous retiré de l’agenda : à confirmer',
   CONSENT_GRANTED: 'Accord donné', CONSENT_REVOKED: 'Accord retiré', CONSENT_RENEWED: 'Accord renouvelé',
   PIECE_SEEN_ON_SITE: 'Pièce vue sur place', PIECE_SEEN_REMOVED: 'Mention « vue sur place » retirée',
+  FINANCE_UPDATED: 'Financement ou solvabilité mis à jour', FINANCE_ERASED: 'Financement ou solvabilité effacé',
 };
 const CHANNEL: Record<string, string> = { WHATSAPP: 'WhatsApp', EMAIL: 'e-mail', SMS: 'SMS', PHONE: 'téléphone', CHAT: 'espace client', IN_APP: 'Atlas' };
 const PURPOSE: Record<string, string> = { MARKETING: 'prospection', TRANSACTIONNEL: 'suivi du dossier', PROFILING: 'profilage' };

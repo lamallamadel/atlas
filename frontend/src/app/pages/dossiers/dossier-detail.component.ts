@@ -44,6 +44,7 @@ import { formatAnnoncePrice } from '../../utils/annonce-format';
 import { DossierTypeChoiceComponent } from '../../components/dossier-workspace/dossier-type-choice.component';
 import { DossierMandateClientsComponent, DossierMandateComponent, mandateSeeker } from '../../components/dossier-workspace/dossier-mandate.component';
 import { DossierPiecesComponent } from '../../components/dossier-workspace/dossier-pieces.component';
+import { DossierFinanceComponent } from '../../components/dossier-workspace/dossier-finance.component';
 import { TaskFormDialogComponent } from '../../components/task-form-dialog.component';
 import { TaskApiService, TaskResponse } from '../../services/task-api.service';
 import { initials } from '../../utils/people-view';
@@ -118,7 +119,7 @@ export interface DiffChange {
         DemoAgencyCardComponent,
         DossierNextActionsComponent,
         DossierTypeChoiceComponent,
-        DossierMandateComponent, DossierPiecesComponent,
+        DossierMandateComponent, DossierPiecesComponent, DossierFinanceComponent,
         DossierMandateClientsComponent,
         DossierConversionScoreComponent,
         DossierCallsComponent,

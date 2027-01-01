@@ -7,9 +7,10 @@ import java.util.Optional;
  * Catalogue des modules d'une agence (spec {@code 05_feature_flags_plans.md}). Les clés {@code
  * core.*} sont le socle : toujours actives. Les autres sont activées par défaut, sauf celles que
  * liste {@code atlas.features.off-by-default} (Coop habitat, Atlas Meeting, les quatre agents IA de
- * SF-33 ; l'API publique en est sortie avec SF-20, lot 3.5, EX-API-017) ; le super-admin les active
- * ou les désactive agence par agence (table {@code feature_flag}). Celles marquées {@code enforced}
- * sont bloquées côté API ({@link RequiresFeature}) quand elles sont désactivées.
+ * SF-33, le financement et la solvabilité des dossiers ; l'API publique en est sortie avec SF-20,
+ * lot 3.5, EX-API-017) ; le super-admin les active ou les désactive agence par agence (table {@code
+ * feature_flag}). Celles marquées {@code enforced} sont bloquées côté API ({@link RequiresFeature})
+ * quand elles sont désactivées.
  */
 public enum Feature {
     CORE_IDENTITY("core.identity", "Identité et rôles", false),
@@ -37,6 +38,15 @@ public enum Feature {
     MODULE_CONVERSION_SCORE(
             "module.conversion_score", "Chances de conclure (modèle de conversion)", true),
     MODULE_MEETING("module.meeting", "Atlas Meeting : réunions d'équipe et absences", true),
+    /**
+     * Financement de l'acquéreur et solvabilité du locataire (SF-03 EX-CRM-064 à 069) : données
+     * personnelles financières, coupées par défaut ({@code atlas.features.off-by-default}) tant que
+     * la finalité et la durée de conservation ne sont pas validées (loi 09-08).
+     */
+    MODULE_DOSSIER_FINANCE(
+            "module.dossier_finance",
+            "Financement de l'acquéreur et solvabilité du locataire",
+            true),
     /**
      * Agents IA (SF-33) : une clé par agent IA, coupée par défaut ({@code
      * atlas.features.off-by-default}). L'équipe Atlas ouvre le module ; seul l'administrateur de

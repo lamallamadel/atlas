@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -6,6 +7,7 @@ import { vi } from 'vitest';
 import { WorkflowRulesComponent } from './workflow-rules.component';
 import { WorkflowApiService, WorkflowDefinition } from '../../services/workflow-api.service';
 import { DossierPieceApiService } from '../../services/dossier-piece-api.service';
+import { FeatureService } from '../../services/feature.service';
 
 const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
@@ -45,7 +47,9 @@ function setup(versions: WorkflowDefinition[] = [], over: Record<string, unknown
   };
   TestBed.configureTestingModule({ imports: [WorkflowRulesComponent], providers: [provideRouter([]), { provide: WorkflowApiService, useValue: api },
     // Les pièces attendues ont leurs propres tests (piece-rules.component.spec.ts).
-    { provide: DossierPieceApiService, useValue: { rules: () => of([]) } }] });
+    { provide: DossierPieceApiService, useValue: { rules: () => of([]) } },
+    // Le seuil du taux d'effort a les siens (effort-threshold-rule.component.spec.ts) : module éteint ici.
+    { provide: FeatureService, useValue: { ready: signal(true), load: () => undefined, isEnabled: () => false } }] });
   const fixture = TestBed.createComponent(WorkflowRulesComponent);
   fixture.detectChanges();
   return { fixture, api, el: fixture.nativeElement as HTMLElement };
