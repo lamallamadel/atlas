@@ -17,7 +17,8 @@ const FIGURES: Record<AgentKey, string[]> = {
 };
 const card = (key: AgentKey, p: Partial<AgentCard> = {}): AgentCard => ({
   key, name: NAMES[key], state: 'OFF', enabled: false, ai: false, blockers: [], planRequired: null,
-  figures: FIGURES[key].map((code) => ({ code, value: null })), todo: null, changedAt: null, changedByName: null, preview: key === 'PORTAL', ...p,
+  figures: FIGURES[key].map((code) => ({ code, value: null })), todo: null, changedAt: null, changedByName: null, preview: key === 'PORTAL',
+  settings: key === 'PORTAL' ? { dailyCap: 200 } : {}, ...p,
 });
 const view = (p: Partial<AgentsView> = {}): AgentsView => ({
   editable: true, support: false, suspended: false, readOnly: false, aiQuotaReached: false, atlasIa: true,

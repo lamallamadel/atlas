@@ -17,7 +17,8 @@ class TrialStubComponent {}
 const NAMES: Record<AgentKey, string> = { PORTAL: 'Assistant du portail', FOLLOW_UP: 'Suivi des leads', VALUATION: 'Estimation du bien', SYNDICATION: 'Diffusion des annonces' };
 const card = (key: AgentKey, p: Partial<AgentCard> = {}): AgentCard => ({
   key, name: NAMES[key], state: 'OFF', enabled: false, ai: false, blockers: [], planRequired: null,
-  figures: [], todo: null, changedAt: null, changedByName: null, preview: key === 'PORTAL', ...p,
+  figures: [], todo: null, changedAt: null, changedByName: null, preview: key === 'PORTAL',
+  settings: key === 'PORTAL' ? { dailyCap: 200 } : {}, ...p,
 });
 const view = (p: Partial<AgentsView> = {}): AgentsView => ({
   editable: true, support: false, suspended: false, readOnly: false, aiQuotaReached: false, atlasIa: true,
@@ -69,14 +70,18 @@ describe('AgentSettingsComponent', () => {
     expect(tabs()).toEqual(['Réglages', 'Essayer', 'Historique']);
     expect(text()).toContain('Ce que fait cet agent IA');
     expect(text()).toContain('Non utilisée : les textes viennent des modèles');
-    // Lot 1 : un agent IA ne se règle que par son interrupteur, et l'écran le dit.
-    expect(text()).toContain('Pour l’instant, cet agent IA se règle par son interrupteur.');
+    // L'assistant du portail a son plafond du jour ; le reste de ses réglages arrive ensuite.
+    expect(text()).toContain('Sur votre domaine');
+    expect(text()).toContain('Les langues et l’interrupteur de l’IA de cet agent IA arrivent avec la suite des agents IA.');
     expect(text()).not.toContain('Jeu d’essai');
   });
 
   it('ne propose pas l’essai d’un agent IA qui n’en a pas encore', () => {
     open('follow_up', 'essai');
     expect(tabs()).toEqual(['Réglages', 'Historique']);
+    // Un agent IA sans réglage propre ne se règle encore que par son interrupteur, et l'écran le dit.
+    expect(text()).toContain('Pour l’instant, cet agent IA se règle par son interrupteur.');
+    expect(text()).not.toContain('Sur votre domaine');
     // L'adresse demande un onglet absent : on reste sur les réglages.
     expect(text()).toContain('Ce que fait cet agent IA');
     expect(text()).not.toContain('Fenêtre d’essai');
@@ -126,16 +131,91 @@ describe('AgentSettingsComponent', () => {
     expect(toggle()!.checked).toBe(true);
   });
 
+  const cap = () => el().querySelector<HTMLInputElement>('.ag-cap input')!;
+  const save = () => [...el().querySelectorAll<HTMLButtonElement>('.ag-cap button')].find((b) => b.textContent!.trim() === 'Enregistrer');
+  /** Le champ du design system en contient un autre : la valeur y arrive en deux temps. */
+  async function settle() {
+    for (let i = 0; i < 2; i++) { await f.whenStable(); f.detectChanges(); }
+  }
+  async function typeCap(value: string) {
+    await settle();
+    cap().value = value;
+    cap().dispatchEvent(new Event('input'));
+    f.detectChanges();
+    await settle();
+  }
+
+  it('laisse l’administrateur régler le plafond du jour de l’assistant du portail (EX-AGT-040)', async () => {
+    open('portal');
+    await settle();
+    expect(el().querySelector('.ag-cap label')!.textContent).toContain('Conversations par jour, au plus');
+    expect(text()).toContain('Au-delà, la fenêtre n’est plus proposée ; le formulaire de contact reste.');
+    expect(cap().value).toBe('200');
+    // Rien à enregistrer tant que la valeur est celle du serveur.
+    expect(save()!.disabled).toBe(true);
+
+    await typeCap('150');
+    expect(save()!.disabled).toBe(false);
+    save()!.click();
+    f.detectChanges();
+    const put = http.expectOne({ method: 'PUT', url: '/api/v1/agents/portal' });
+    // Seul le réglage part : l'interrupteur n'est pas touché.
+    expect(put.request.body).toEqual({ settings: { dailyCap: 150 } });
+    put.flush(card('PORTAL', { settings: { dailyCap: 150 } }));
+    expect(toasts.success).toHaveBeenCalledWith('Plafond du jour enregistré : 150 conversations par jour.');
+    load().flush(view({ agents: [card('PORTAL', { settings: { dailyCap: 150 } })] }));
+    f.detectChanges();
+    await settle();
+    expect(cap().value).toBe('150');
+    expect(save()!.disabled).toBe(true);
+  });
+
+  it('n’envoie pas un plafond hors bornes ou non entier', async () => {
+    open('portal');
+    for (const wrong of ['9', '2001', '12.5', '']) {
+      await typeCap(wrong);
+      expect(text()).toContain('Saisissez un nombre entier entre 10 et 2 000.');
+      expect(save()!.disabled).toBe(true);
+    }
+    el().querySelector<HTMLFormElement>('.ag-cap')!.dispatchEvent(new Event('submit'));
+    f.detectChanges();
+    http.expectNone({ method: 'PUT', url: '/api/v1/agents/portal' });
+    await typeCap('10');
+    expect(text()).not.toContain('Saisissez un nombre entier');
+    expect(save()!.disabled).toBe(false);
+  });
+
+  it('dit le refus du serveur et garde la saisie', async () => {
+    open('portal');
+    await typeCap('300');
+    save()!.click();
+    http.expectOne({ method: 'PUT', url: '/api/v1/agents/portal' }).flush(
+      { detail: 'SUBSCRIPTION_READ_ONLY: abonnement en lecture seule.' }, { status: 402, statusText: 'Payment Required' });
+    f.detectChanges();
+    expect(toasts.error).toHaveBeenCalledWith('Votre abonnement est en lecture seule : les agents IA sont à l’arrêt.');
+    expect(cap().value).toBe('300');
+  });
+
+  it('montre le plafond au manager et à l’accès support, sans le laisser le changer', async () => {
+    open('portal', null, view({ editable: false }));
+    await settle();
+    expect(cap().value).toBe('200');
+    expect(cap().disabled).toBe(true);
+    expect(save()).toBeUndefined();
+  });
+
   it('lit l’historique à l’ouverture de son onglet, du plus récent au plus ancien', () => {
     open('portal', 'historique');
     http.expectOne({ method: 'GET', url: '/api/v1/agents/portal/history' }).flush([
       { at: '2026-12-31T10:05:00Z', change: 'SWITCHED_OFF', by: 'Salma B.' },
       { at: '2026-12-30T09:00:00Z', change: 'SWITCHED_ON', by: null },
+      { at: '2026-12-29T09:00:00Z', change: 'DAILY_CAP', by: 'Salma B.', value: '150' },
     ]);
     f.detectChanges();
     expect(text()).toContain('Allumages, extinctions et réglages');
     const titles = [...el().querySelectorAll('ds-timeline li')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
-    expect(titles.length).toBe(2);
+    expect(titles.length).toBe(3);
+    expect(titles[2]).toContain('Plafond du jour réglé à 150 conversations');
     expect(titles[0]).toContain('Agent IA éteint');
     expect(titles[0]).toContain('Par Salma B.');
     expect(titles[0]).toContain('31 décembre 2026');

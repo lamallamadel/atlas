@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, of, shareReplay } from 'rxjs';
+import { Observable, catchError, map, of, shareReplay, tap } from 'rxjs';
 
 /** Réponse de `GET /api/v1/portal/assistant/config`. */
 export interface PortalAssistantConfig {
@@ -70,11 +70,18 @@ export interface AssistantTrial {
 
 const OFF: PortalAssistantConfig = { enabled: false, mode: null, ai: false, agencyKey: null, agencyName: null };
 
-/** Assistant du portail : interrupteur et passage de main (le reste vit dans le navigateur). */
+/** L'ouverture d'une fenêtre : acceptée, ou refusée par le serveur (plafond du jour atteint, assistant éteint). */
+export type AssistantOpening = 'OPEN' | 'REFUSED';
+
+/**
+ * Assistant du portail : interrupteur, ouverture comptée, recherche bornée par le serveur
+ * (`PortailService.assistantAnnonces`) et passage de main. La conversation vit dans le navigateur.
+ */
 @Injectable({ providedIn: 'root' })
 export class PortalAssistantService {
   private readonly http = inject(HttpClient);
   private config$?: Observable<PortalAssistantConfig>;
+  private opening$?: Observable<AssistantOpening>;
 
   /** Une seule question par visite ; sans réponse, l'assistant reste fermé. */
   config(): Observable<PortalAssistantConfig> {
@@ -83,6 +90,34 @@ export class PortalAssistantService {
       shareReplay(1),
     );
     return this.config$;
+  }
+
+  /**
+   * Compte la conversation, une seule fois par visite (SF-33, EX-AGT-040). Un refus du serveur
+   * vaut pour toute la visite ; une panne ne ferme pas la fenêtre et sera retentée.
+   */
+  open(): Observable<AssistantOpening> {
+    this.opening$ ??= this.http.post<void>('/api/v1/portal/assistant/conversations', null).pipe(
+      map((): AssistantOpening => 'OPEN'),
+      catchError((e) => {
+        const refused = [404, 409, 429].includes(e?.status);
+        return of<AssistantOpening>(refused ? 'REFUSED' : 'OPEN').pipe(tap(() => { if (!refused) this.opening$ = undefined; }));
+      }),
+      shareReplay(1),
+    );
+    return this.opening$;
+  }
+
+  /**
+   * L'annonceur de cette annonce reçoit-il des visiteurs de l'assistant ? Sinon, la fenêtre
+   * renvoie au formulaire de contact de la fiche (SF-33, EX-AGT-039). Une panne ne ferme rien :
+   * le passage de main dira lui-même son refus.
+   */
+  handoffOpen(annonceId: number): Observable<boolean> {
+    return this.http.get<{ open: boolean }>(`/api/v1/portal/assistant/annonces/${annonceId}/handoff`).pipe(
+      map((r) => !!r?.open),
+      catchError((e) => of(![404, 409].includes(e?.status))),
+    );
   }
 
   handoff(body: AssistantHandoff): Observable<{ status: string; agency?: string }> {

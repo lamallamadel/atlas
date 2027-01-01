@@ -1,4 +1,4 @@
-@if (config()?.enabled) {
+@if (config()?.enabled && (open() || !refused())) {
   @if (!open() && !trialSig()) {
     <button type="button" class="at-btn at-btn-primary pa-launcher" aria-haspopup="dialog" (click)="openPanel()">
       {{ 'Une question ? L’assistant répond' | t }}
@@ -50,6 +50,11 @@
                     </li>
                   }
                 </ul>
+              }
+              @if (m.cta) {
+                <div class="pa-chips pa-cta">
+                  <button type="button" class="pa-chip pa-main" (click)="contactForm()">{{ 'Ouvrir le formulaire de contact' | t }}</button>
+                </div>
               }
             </li>
           }
@@ -170,6 +175,7 @@
         }
       </div>
 
+      @if (!refused()) {
       <form class="pa-composer" (ngSubmit)="send()">
         <label class="pa-sr" for="pa-question">{{ 'Votre message' | t }}</label>
         <textarea #composer id="pa-question" name="question" rows="1" maxlength="600" [placeholder]="'Écrivez votre message…' | t"
@@ -178,6 +184,7 @@
           <ds-icon name="send" [size]="20" aria-hidden="true"></ds-icon>
         </button>
       </form>
+      }
     </section>
   }
 }

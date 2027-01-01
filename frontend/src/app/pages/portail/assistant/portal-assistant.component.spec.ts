@@ -39,8 +39,18 @@ describe('PortalAssistantComponent', () => {
     return fixture;
   }
 
+  const OPENING = '/api/v1/portal/assistant/conversations';
+
+  /** Ouvre la fenêtre ; le serveur compte la conversation, une seule fois par visite. */
   function openPanel(fixture: ReturnType<typeof create>) {
     button(fixture.nativeElement, 'Une question ? L’assistant répond').click();
+    httpMock.match(OPENING).forEach(r => r.flush(null, { status: 204, statusText: 'No Content' }));
+    fixture.detectChanges();
+  }
+
+  /** Le serveur dit si l'annonceur reçoit les visiteurs de l'assistant. */
+  function receives(fixture: ReturnType<typeof create>, open = true, annonceId = 42) {
+    httpMock.expectOne(`/api/v1/portal/assistant/annonces/${annonceId}/handoff`).flush({ open });
     fixture.detectChanges();
   }
 
@@ -104,6 +114,7 @@ describe('PortalAssistantComponent', () => {
     expect(button(el, 'Le prix').closest('.pa-thread')).not.toBeNull();
     button(el, 'Être recontacté(e)').click();
     fixture.detectChanges();
+    receives(fixture);
     free();
     await type(fixture, 'Je préfère le soir');
     expect(text(el)).toContain('votre message partira avec votre demande');
@@ -145,7 +156,8 @@ describe('PortalAssistantComponent', () => {
     expect(text(el)).toContain('Je n’ai pas compris ce montant');
     await type(fixture, '1,5 million');
     await type(fixture, 'trois');
-    const search = httpMock.expectOne(r => r.url === '/api/v1/portal/annonces');
+    // La recherche de l'assistant a sa route : le serveur la borne au domaine servi.
+    const search = httpMock.expectOne(r => r.url === '/api/v1/portal/assistant/annonces');
     expect(search.request.params.get('city')).toBe('Tanger');
     expect(search.request.params.get('type')).toBe('SALE');
     expect([...search.request.params.keys()].map(k => search.request.params.get(k))).toContain('1500000');
@@ -176,6 +188,9 @@ describe('PortalAssistantComponent', () => {
     button(el, 'Le prix').click();
     button(el, 'Être recontacté(e)').click();
     fixture.detectChanges();
+    // Rien n'est demandé au visiteur tant que le serveur n'a pas dit que l'annonceur le reçoit.
+    expect(el.querySelector('#pa-name')).toBeNull();
+    receives(fixture);
     expect(text(el)).toContain('seront transmises à Agence Océan');
     // Les champs d'un formulaire s'enregistrent après le premier rendu.
     await fixture.whenStable();
@@ -250,6 +265,7 @@ describe('PortalAssistantComponent', () => {
     fixture.detectChanges();
     // Demande de visite écrite, sans réservation en ligne : le formulaire s'ouvre.
     await type(fixture, 'Je voudrais visiter samedi');
+    receives(fixture);
     await type(fixture, 'Plutôt le matin');
 
     const body = await handBody(fixture);
@@ -279,6 +295,7 @@ describe('PortalAssistantComponent', () => {
     button(el, 'Surface et pièces').click();
     button(el, 'Réserver une visite').click();
     fixture.detectChanges();
+    receives(fixture, true, 77);
 
     const body = await handBody(fixture);
     expect(body.annonceId).toBe(77);
@@ -309,8 +326,9 @@ describe('PortalAssistantComponent', () => {
     button(el, 'Sans limite').click();
     fixture.detectChanges();
     button(el, 'Peu importe').click();
-    const search = httpMock.expectOne(r => r.url === '/api/v1/portal/annonces');
-    expect(search.request.params.get('agency')).toBe('other123');
+    // CA-AGT-013 : l'écran ne passe aucun filtre d'agence, c'est le serveur qui borne la recherche.
+    const search = httpMock.expectOne(r => r.url === '/api/v1/portal/assistant/annonces');
+    expect(search.request.params.has('agency')).toBe(false);
     expect(search.request.params.get('type')).toBe('RENT');
     expect(search.request.params.get('city')).toBe('Rabat');
     search.flush({ content: [], totalElements: 0 });
@@ -318,6 +336,110 @@ describe('PortalAssistantComponent', () => {
     expect(text(el)).toContain('Aucune annonce ne correspond');
     // Sur le domaine de l'agence, la recherche complète montrerait encore toutes les agences.
     expect(button(el, 'Voir tous les résultats')).toBeUndefined();
+  });
+
+  it('counts the conversation once per visit, at the first opening', () => {
+    const fixture = create(ATLAS);
+    button(fixture.nativeElement, 'Une question ? L’assistant répond').click();
+    const opening = httpMock.expectOne(OPENING);
+    expect(opening.request.method).toBe('POST');
+    expect(opening.request.body).toBeNull();
+    opening.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Fermer l’assistant"]')!.click();
+    fixture.detectChanges();
+    button(fixture.nativeElement, 'Une question ? L’assistant répond').click();
+    fixture.detectChanges();
+    httpMock.expectNone(OPENING);
+    expect(fixture.nativeElement.querySelector('#pa-question')).not.toBeNull();
+  });
+
+  it('stops offering the window once the server refuses the conversation (CA-AGT-019)', () => {
+    const fixture = create(ATLAS);
+    const el: HTMLElement = fixture.nativeElement;
+    let asked = 0;
+    fixture.componentInstance.contactFormRequested.subscribe(() => asked++);
+    button(el, 'Une question ? L’assistant répond').click();
+    httpMock.expectOne(OPENING).flush(
+      { detail: 'ASSISTANT_DAILY_CAP: le nombre de conversations du jour est atteint.' },
+      { status: 429, statusText: 'Too Many Requests' },
+    );
+    fixture.detectChanges();
+
+    expect(text(el)).toContain('L’assistant n’est plus disponible aujourd’hui');
+    expect(text(el)).not.toContain('pas une personne');
+    // Plus de saisie ni de choix : il reste le formulaire de contact de la fiche.
+    expect(el.querySelector('#pa-question')).toBeNull();
+    expect(button(el, 'Le prix')).toBeUndefined();
+    button(el, 'Ouvrir le formulaire de contact').click();
+    fixture.detectChanges();
+    expect(asked).toBe(1);
+    expect(el.querySelector('.pa-panel')).toBeNull();
+    expect(button(el, 'Une question ? L’assistant répond')).toBeUndefined();
+  });
+
+  it('keeps the window open when the opening could not be counted', () => {
+    const fixture = create(ATLAS);
+    const el: HTMLElement = fixture.nativeElement;
+    button(el, 'Une question ? L’assistant répond').click();
+    httpMock.expectOne(OPENING).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+    expect(text(el)).toContain('pas une personne');
+    expect(el.querySelector('#pa-question')).not.toBeNull();
+  });
+
+  it('sends the visitor to the contact form of the listing when its agency switched the assistant off (CA-AGT-018)', () => {
+    const fixture = create(ATLAS);
+    const el: HTMLElement = fixture.nativeElement;
+    let asked = 0;
+    fixture.componentInstance.contactFormRequested.subscribe(() => asked++);
+    openPanel(fixture);
+    button(el, 'Être recontacté(e)').click();
+    fixture.detectChanges();
+    receives(fixture, false);
+
+    expect(text(el)).toContain('Pour cette annonce, utilisez le formulaire de contact de la fiche.');
+    // Aucune coordonnée n'est demandée, rien n'est promis à l'annonceur.
+    expect(el.querySelector('#pa-name')).toBeNull();
+    expect(text(el)).not.toContain('je transmets votre demande');
+    // La fiche reste lisible : l'assistant répond encore sur elle.
+    expect(button(el, 'Le prix')).toBeDefined();
+
+    button(el, 'Ouvrir le formulaire de contact').click();
+    fixture.detectChanges();
+    expect(asked).toBe(1);
+    expect(el.querySelector('.pa-panel')).toBeNull();
+    httpMock.expectNone('/api/v1/portal/assistant/handoff');
+  });
+
+  it('sends the visitor to the contact form when the agency switches off during the conversation', async () => {
+    const fixture = create(ATLAS);
+    const el: HTMLElement = fixture.nativeElement;
+    openPanel(fixture);
+    button(el, 'Être recontacté(e)').click();
+    fixture.detectChanges();
+    receives(fixture);
+    await fixture.whenStable();
+    const name = el.querySelector<HTMLInputElement>('#pa-name')!;
+    name.value = 'Karim E.'; name.dispatchEvent(new Event('input'));
+    const phone = el.querySelector<HTMLInputElement>('#pa-phone')!;
+    phone.value = '+212622334455'; phone.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    button(el, 'Transmettre ma demande').click();
+    httpMock.expectOne('/api/v1/portal/assistant/handoff').flush(
+      { detail: 'ASSISTANT_OFF: l\'assistant ne transmet pas de visiteur à cette agence. Utilisez le formulaire de contact de la fiche.' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    fixture.detectChanges();
+
+    expect(text(el)).toContain('Pour cette annonce, utilisez le formulaire de contact de la fiche.');
+    expect(text(el)).not.toContain('C’est transmis');
+    expect(el.querySelector('#pa-name')).toBeNull();
+    expect(button(el, 'Ouvrir le formulaire de contact')).toBeDefined();
   });
 });
 

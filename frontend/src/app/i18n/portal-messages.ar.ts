@@ -509,6 +509,9 @@ export const PORTAL_AR: Record<string, string> = {
   'Aucune annonce ne correspond pour l’instant. Essayez un autre budget ou une autre ville.':
     'لا يوجد إعلان مطابق حالياً. جرّب ميزانية أخرى أو مدينة أخرى.',
   'La recherche n’a pas répondu. Réessayez dans un instant.': 'لم يستجب البحث. أعد المحاولة بعد لحظة.',
+  'Pour cette annonce, utilisez le formulaire de contact de la fiche.': 'بخصوص هذا الإعلان، استعمل استمارة الاتصال الموجودة في البطاقة.',
+  'Ouvrir le formulaire de contact': 'فتح استمارة الاتصال',
+  'L’assistant n’est plus disponible aujourd’hui. Pour joindre un annonceur, utilisez le formulaire de contact de sa fiche.': 'المساعد غير متاح اليوم. للتواصل مع صاحب إعلان، استعمل استمارة الاتصال الموجودة في بطاقته.',
   'C’est transmis à {annonceur}. Vous serez recontacté(e) par téléphone, WhatsApp ou e-mail.':
     'تم الإرسال إلى {annonceur}. سيتم التواصل معك عبر الهاتف أو واتساب أو البريد الإلكتروني.',
   'Prix affiché sur la fiche : {prix}.': 'الثمن المعروض في البطاقة: {prix}.',

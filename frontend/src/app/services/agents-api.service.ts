@@ -32,12 +32,24 @@ export interface AgentCard {
   changedByName: string | null;
   /** L'agent IA peut être essayé depuis l'écran (UC-AGT2). */
   preview: boolean;
+  /** Réglages propres à l'agent IA, valeurs par défaut comprises ; vide s'il n'en a pas encore. */
+  settings: AgentOwnSettings;
 }
 
-export type AgentChange = 'SWITCHED_ON' | 'SWITCHED_OFF' | 'AI_ON' | 'AI_OFF';
+/** Assistant du portail : `dailyCap`, conversations par jour au plus sur le domaine de l'agence. */
+export interface AgentOwnSettings { dailyCap?: number; }
 
-/** Une ligne de l'historique d'un agent IA ; `by` vaut `null` quand le nom n'a pas été gardé. */
-export interface AgentHistoryEntry { at: string | null; change: AgentChange; by: string | null; }
+/** Bornes du plafond du jour de l'assistant du portail (SF-33, EX-AGT-040). */
+export const DAILY_CAP_MIN = 10;
+export const DAILY_CAP_MAX = 2000;
+
+export type AgentChange = 'SWITCHED_ON' | 'SWITCHED_OFF' | 'AI_ON' | 'AI_OFF' | 'DAILY_CAP';
+
+/**
+ * Une ligne de l'historique d'un agent IA ; `by` vaut `null` quand le nom n'a pas été gardé,
+ * `value` porte la nouvelle valeur d'un réglage (`DAILY_CAP`).
+ */
+export interface AgentHistoryEntry { at: string | null; change: AgentChange; by: string | null; value?: string | null; }
 
 /** Corps de `POST /api/v1/agents/{key}/preview` ; sans `annonceId`, l'essai ne fait que commencer. */
 export interface AgentPreviewRequest {
@@ -105,6 +117,11 @@ export class AgentsApiService {
   /** Allume ou éteint un agent IA ; le serveur rend sa carte à jour. */
   switch(key: AgentKey, enabled: boolean): Observable<AgentCard> {
     return this.http.put<AgentCard>(`/api/v1/agents/${agentPath(key)}`, { enabled });
+  }
+
+  /** Règle un agent IA ; seuls les réglages nommés changent. */
+  configure(key: AgentKey, settings: AgentOwnSettings): Observable<AgentCard> {
+    return this.http.put<AgentCard>(`/api/v1/agents/${agentPath(key)}`, { settings });
   }
 
   /** Allumages, extinctions et réglages, du plus récent au plus ancien. */
