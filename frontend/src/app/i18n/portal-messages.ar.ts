@@ -539,4 +539,13 @@ export const PORTAL_AR: Record<string, string> = {
     'لا أتحدث عن التخفيض ولا عن التفاوض: المعلن وحده يمكنه أن يجيبك عن الثمن.',
   'Je ne donne pas l’adresse exacte. L’annonceur vous la communique, par exemple pour la visite.':
     'لا أقدّم العنوان الدقيق. يمنحك إياه المعلن، مثلاً عند الزيارة.',
+  // SF-33, EX-AGT-046 et EX-AGT-114 : badge, rappel avant le passage de main, signalement.
+  'Cette annonce porte le badge « Vérifié Atlas » : Atlas a vérifié l’annonceur.':
+    'يحمل هذا الإعلان شارة «موثّق من Atlas»: تحقق Atlas من المعلن.',
+  'Ne payez rien avant d’avoir visité le bien.': 'لا تدفع أي مبلغ قبل زيارة العقار.',
+  'Signaler cette annonce': 'الإبلاغ عن هذا الإعلان',
+  'Pour quel motif signalez-vous cette annonce ?': 'لأي سبب تبلّغ عن هذا الإعلان؟',
+  'Rien de cette conversation n’est joint au signalement.': 'لا يُرفق أي شيء من هذه المحادثة بالبلاغ.',
+  'Signalement envoyé à l’équipe de modération d’Atlas. Merci.': 'تم إرسال البلاغ إلى فريق الإشراف في Atlas. شكرًا.',
+  'Le signalement n’a pas pu être envoyé. Réessayez dans un instant.': 'تعذّر إرسال البلاغ. أعد المحاولة بعد لحظات.',
 };

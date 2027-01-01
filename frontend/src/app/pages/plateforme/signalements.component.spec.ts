@@ -50,6 +50,21 @@ describe('SignalementsComponent', () => {
     expect(buttons()).not.toContain('Écarter');
   });
 
+  // SF-33, EX-AGT-114 : le modérateur lit d'où vient chaque signalement, jamais la conversation.
+  it('dit si le signalement vient de la conversation avec l’assistant ou de la fiche', () => {
+    const { text } = create([{
+      ...OWNER,
+      reports: [
+        { ...OWNER.reports[0], id: 3, origin: 'ASSISTANT', comment: null },
+        { ...OWNER.reports[0], id: 4, origin: 'LISTING', comment: null },
+        // Réponse d'avant la colonne : sans origine, le signalement vient de la fiche.
+        { ...OWNER.reports[0], id: 5, comment: null },
+      ],
+    }]);
+    expect(text().match(/Venu de la conversation/g)).toHaveLength(1);
+    expect(text().match(/Venu de la fiche/g)).toHaveLength(2);
+  });
+
   it('écarte les signalements d’un particulier avec un motif, puis retire la carte', () => {
     const { cmp, text, buttons } = create([OWNER]);
     expect(buttons()).toContain('Écarter');

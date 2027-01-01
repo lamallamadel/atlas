@@ -219,14 +219,17 @@ public class PortalPublicController {
             @jakarta.validation.constraints.NotBlank String reasonCode,
             @jakarta.validation.constraints.Size(max = 1000) String comment,
             @jakarta.validation.constraints.Email @jakarta.validation.constraints.Size(max = 255)
-                    String email) {}
+                    String email,
+            /** LISTING (défaut) ou ASSISTANT : d'où le visiteur signale (SF-33, EX-AGT-114). */
+            @jakarta.validation.constraints.Size(max = 20) String origin) {}
 
     @PostMapping("/annonces/{id}/reports")
     @Operation(
             summary = "Report a public annonce",
             description =
                     "Motif REPORT_FRAUD, REPORT_INCORRECT_INFO, REPORT_DUPLICATE, REPORT_SPAM ou"
-                            + " REPORT_OTHER. Traité par l'agence, ou par Atlas pour un particulier")
+                            + " REPORT_OTHER. Traité par l'agence, ou par Atlas pour un particulier."
+                            + " Origine facultative : LISTING (fiche, par défaut) ou ASSISTANT")
     public ResponseEntity<Map<String, String>> reportAnnonce(
             @PathVariable Long id,
             @Valid @RequestBody PortalReportRequest request,
@@ -236,6 +239,7 @@ public class PortalPublicController {
                 request.reasonCode(),
                 request.comment(),
                 request.email(),
+                request.origin(),
                 clientIp(http),
                 http.getHeader("User-Agent"));
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("status", "RECEIVED"));

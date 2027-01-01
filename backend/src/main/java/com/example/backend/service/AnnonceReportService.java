@@ -44,6 +44,10 @@ public class AnnonceReportService {
                     "REPORT_DUPLICATE", "MOD_DUPLICATE_LISTING",
                     "REPORT_SPAM", "MOD_ILLEGAL_CONTENT");
 
+    /** D'où le visiteur signale : la fiche de l'annonce, ou l'assistant du portail (SF-33). */
+    public static final Set<String> ORIGINS =
+            Set.of(AnnonceReport.ORIGIN_LISTING, AnnonceReport.ORIGIN_ASSISTANT);
+
     /** Un même visiteur ne peut ouvrir qu'un signalement par annonce et par 24 h. */
     static final int DEDUP_HOURS = 24;
 
@@ -67,11 +71,18 @@ public class AnnonceReportService {
             String reasonCode,
             String comment,
             String reporterEmail,
+            String origin,
             String ipAddress,
             String userAgent) {
         if (reasonCode == null || !REASONS.contains(reasonCode)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "REASON_INVALID: choisissez un motif de signalement.");
+        }
+        // Sans origine dite, le signalement vient de la fiche (clients d'avant SF-33).
+        String from = origin == null || origin.isBlank() ? AnnonceReport.ORIGIN_LISTING : origin;
+        if (!ORIGINS.contains(from)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "ORIGIN_INVALID: origine du signalement inconnue.");
         }
         Annonce annonce =
                 publicLeadService
@@ -101,14 +112,16 @@ public class AnnonceReportService {
         report.setReporterEmail(truncate(blankToNull(reporterEmail), 255));
         report.setIpAddress(truncate(ipAddress, 64));
         report.setUserAgent(truncate(userAgent, 500));
+        report.setOrigin(from);
         report.setStatus(AnnonceReport.STATUS_OPEN);
         report.setCreatedAt(LocalDateTime.now());
         reportRepository.save(report);
         log.info(
-                "Annonce report received: annonceId={}, orgId={}, reason={}",
+                "Annonce report received: annonceId={}, orgId={}, reason={}, origin={}",
                 annonce.getId(),
                 annonce.getOrgId(),
-                reasonCode);
+                reasonCode,
+                from);
     }
 
     /** Signalements d'une annonce de l'agence courante, les plus récents d'abord. */

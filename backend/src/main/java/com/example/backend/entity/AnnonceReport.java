@@ -29,6 +29,12 @@ public class AnnonceReport {
     /** L'annonce a été suspendue à la suite du signalement. */
     public static final String RESOLUTION_ANNONCE_SUSPENDED = "ANNONCE_SUSPENDED";
 
+    /** Signalé depuis la fiche de l'annonce. */
+    public static final String ORIGIN_LISTING = "LISTING";
+
+    /** Signalé depuis la fenêtre de l'assistant du portail (SF-33, EX-AGT-114). */
+    public static final String ORIGIN_ASSISTANT = "ASSISTANT";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -75,6 +81,18 @@ public class AnnonceReport {
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+
+    /** D'où le visiteur a signalé : {@link #ORIGIN_LISTING} ou {@link #ORIGIN_ASSISTANT}. */
+    @Column(name = "origin", nullable = false, length = 20)
+    private String origin = ORIGIN_LISTING;
+
+    public String getOrigin() {
+        return origin;
+    }
+
+    public void setOrigin(String origin) {
+        this.origin = origin;
+    }
 
     public Long getId() {
         return id;

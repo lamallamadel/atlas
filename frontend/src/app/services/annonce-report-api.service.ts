@@ -7,6 +7,9 @@ export type AnnonceReportReason =
 
 export type AnnonceReportResolution = 'DISMISSED' | 'ANNONCE_SUSPENDED';
 
+/** D'où le visiteur a signalé : la fiche de l'annonce, ou l'assistant du portail (SF-33, EX-AGT-114). */
+export type AnnonceReportOrigin = 'LISTING' | 'ASSISTANT';
+
 /** Signalement d'une annonce par un visiteur du portail. */
 export interface AnnonceReport {
   id: number;
@@ -20,6 +23,17 @@ export interface AnnonceReport {
   closedBy?: string | null;
   closedAt?: string | null;
   createdAt: string;
+  origin?: AnnonceReportOrigin;
+}
+
+export const REPORT_ORIGIN_LABELS: Record<AnnonceReportOrigin, string> = {
+  LISTING: 'Venu de la fiche',
+  ASSISTANT: 'Venu de la conversation',
+};
+
+/** Un signalement sans origine date d'avant la colonne : il vient de la fiche. */
+export function reportOriginLabel(origin?: AnnonceReportOrigin | null): string {
+  return REPORT_ORIGIN_LABELS[origin ?? 'LISTING'] ?? REPORT_ORIGIN_LABELS.LISTING;
 }
 
 export const REPORT_REASON_LABELS: Record<AnnonceReportReason, string> = {

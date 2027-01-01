@@ -112,6 +112,16 @@
 .pa-link-title { font-weight: 600; overflow-wrap: anywhere; }
 .pa-link-price { color: var(--ds-primary); font-weight: 600; white-space: nowrap; }
 .pa-link-meta { grid-column: 1 / -1; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
+/* Badge « Vérifié Atlas » d'un résultat : après la ville et l'annonceur, dans le sens de la langue. */
+.pa-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  margin-inline-start: var(--ds-space-2);
+  color: var(--ds-success);
+  font-weight: 600;
+  vertical-align: bottom;
+}
 
 .pa-chips { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
 .pa-cta { margin-top: var(--ds-space-2); }
@@ -153,6 +163,8 @@
   border-radius: var(--ds-radius-md);
 }
 .pa-hint { margin: 0; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
+/* Rappel avant de donner ses coordonnées : lu comme le texte, pas comme une aide. */
+.pa-warn { font-size: var(--ds-text-sm); color: var(--ds-text); }
 
 .pa-composer {
   display: flex;

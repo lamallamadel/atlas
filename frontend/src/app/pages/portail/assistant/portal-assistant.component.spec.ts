@@ -9,7 +9,7 @@ import { vi } from 'vitest';
 import { PortalI18nService } from '../../../i18n/portal-i18n.service';
 import { AssistantTrial, PortalAssistantConfig } from '../../../services/portal-assistant.service';
 import { factAnswer, stepsOf } from './assistant-answers';
-import { budgetOf, cityOf, roomsOf, topicsOf, transactionOf } from './assistant-understanding';
+import { budgetOf, cityOf, roomsOf, topicsOf, transactionOf, wantsReport } from './assistant-understanding';
 
 const LISTING: Listing = {
   id: '42', slug: 'annonce-42', title: 'Appartement Maârif', tx: 'vente', price: 1450000,
@@ -743,6 +743,191 @@ describe('PortalAssistantComponent', () => {
     expect(el.querySelector('#pa-name')).toBeNull();
     expect(button(el, 'Ouvrir le formulaire de contact')).toBeDefined();
   });
+
+  // EX-AGT-046 et CA-AGT-023 : le badge « Vérifié Atlas » n'est cité que si l'annonce le porte.
+  // L'annonce le porte quand Atlas a vérifié l'agence qui la publie ; jamais pour un particulier.
+  const BADGE = 'Cette annonce porte le badge « Vérifié Atlas » : Atlas a vérifié l’annonceur.';
+  const UNVERIFIED: Listing = { ...LISTING, agency: { ...LISTING.agency!, verified: false } };
+
+  it.each([
+    ['its agency is not verified', UNVERIFIED],
+    ['a private seller publishes it', PRIVATE],
+    // `verified` de la fiche et « Bien vérifié » sont d'autres mentions : aucune n'est le badge.
+    ['only the listing and the property are marked verified', { ...UNVERIFIED, verified: true, propertyVerified: true }],
+  ])('never says « Vérifié Atlas » on a listing without the badge: %s (CA-AGT-023)', (_, listing) => {
+    const fixture = create(ATLAS, listing);
+    openPanel(fixture);
+    expect(text(fixture.nativeElement)).toContain('Je réponds d’après la fiche de cette annonce');
+    expect(text(fixture.nativeElement)).not.toContain('Vérifié Atlas');
+  });
+
+  it('says once that the listing carries the badge, right after the greeting, when Atlas verified its agency', () => {
+    const fixture = create(ATLAS);
+    openPanel(fixture);
+    const said = Array.from(fixture.nativeElement.querySelectorAll('.pa-bubble') as NodeListOf<HTMLElement>).map(b => b.textContent!.trim());
+    expect(said).toHaveLength(2);
+    expect(said[0]).toContain('Bonjour, je suis l’assistant automatique d’Atlas');
+    expect(said[1]).toBe(BADGE);
+  });
+
+  it.each([
+    ['no listing is open', ATLAS, null],
+    ['the listing is another agency\'s, on an agency domain', { enabled: true, mode: 'AGENCY', ai: false, agencyKey: 'other123', agencyName: 'Immo Assist' } as PortalAssistantConfig, LISTING],
+  ])('neither speaks of the badge nor offers to report when %s', (_, config, listing) => {
+    const fixture = create(config, listing);
+    openPanel(fixture);
+    expect(text(fixture.nativeElement)).not.toContain('Vérifié Atlas');
+    expect(button(fixture.nativeElement, 'Signaler cette annonce')).toBeUndefined();
+  });
+
+  it('marks « Vérifié Atlas » in the results only on the listings that carry the badge', () => {
+    const fixture = create(ATLAS, null);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    button(el, 'Chercher un bien').click();
+    fixture.detectChanges();
+    button(el, 'Acheter').click();
+    fixture.detectChanges();
+    httpMock.expectOne(r => r.url === '/api/v1/portal/facets').flush(FACETS);
+    fixture.detectChanges();
+    button(el, 'Toutes les villes').click();
+    fixture.detectChanges();
+    button(el, 'Sans limite').click();
+    fixture.detectChanges();
+    button(el, 'Peu importe').click();
+    const agency = (verified: boolean) => ({ key: 'k', path: '/agences/x', name: 'Agence Océan', verified, logoUrl: null, location: null, city: 'Rabat', phone: null, email: null, website: null });
+    httpMock.expectOne(r => r.url === '/api/v1/portal/assistant/annonces').flush({
+      content: [
+        { id: 1, title: 'Avec badge', type: 'SALE', price: 900000, city: 'Rabat', agencyName: 'Agence Océan', agency: agency(true) },
+        { id: 2, title: 'Sans badge', type: 'SALE', price: 800000, city: 'Rabat', agencyName: 'Agence Océan', agency: agency(false) },
+        { id: 3, title: 'Particulier', type: 'SALE', price: 700000, city: 'Rabat', publisherKind: 'OWNER', agency: agency(true) },
+      ],
+      totalElements: 3,
+    });
+    fixture.detectChanges();
+    const results = Array.from(el.querySelectorAll('.pa-links li') as NodeListOf<HTMLElement>).map(li => text(li));
+    expect(results).toHaveLength(3);
+    expect(results[0]).toContain('Vérifié Atlas');
+    expect(results[1]).not.toContain('Vérifié Atlas');
+    expect(results[2]).not.toContain('Vérifié Atlas');
+  });
+
+  // EX-AGT-046, EX-AGT-114 (CA-AGT-023) : « Signaler cette annonce » part par la route de
+  // signalement du portail, avec son origine ; rien de la conversation ne l'accompagne.
+  const REPORT = 'Signaler cette annonce';
+  const REPORTS = '/api/v1/portal/annonces/42/reports';
+
+  async function chooseReason(fixture: ReturnType<typeof create>, reason: string) {
+    await fixture.whenStable();
+    const select = fixture.nativeElement.querySelector('#pa-reason') as HTMLSelectElement;
+    select.value = reason;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('reports the listing from the conversation, with its origin and nothing else (CA-AGT-023)', async () => {
+    const fixture = create(ATLAS);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    button(el, 'Le prix').click();
+    fixture.detectChanges();
+    button(el, REPORT).click();
+    fixture.detectChanges();
+    // Rien ne part tant qu'un motif n'est pas choisi.
+    expect(button(el, 'Envoyer le signalement').disabled).toBe(true);
+    const reasons = Array.from(el.querySelectorAll('#pa-reason option') as NodeListOf<HTMLOptionElement>).map(o => o.value);
+    // Les motifs sont ceux de la fiche : la file du modérateur n'en connaît pas d'autres.
+    expect(reasons).toEqual(['', 'REPORT_FRAUD', 'REPORT_INCORRECT_INFO', 'REPORT_DUPLICATE', 'REPORT_SPAM', 'REPORT_OTHER']);
+    await chooseReason(fixture, 'REPORT_FRAUD');
+    button(el, 'Envoyer le signalement').click();
+
+    const sent = httpMock.expectOne(REPORTS);
+    expect(sent.request.method).toBe('POST');
+    expect(sent.request.body).toEqual({ reasonCode: 'REPORT_FRAUD', origin: 'ASSISTANT' });
+    sent.flush({ status: 'RECEIVED' }, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+
+    expect(text(el)).toContain('Signalement envoyé à l’équipe de modération d’Atlas. Merci.');
+    expect(el.querySelector('#pa-reason')).toBeNull();
+    // Déjà signalée : le choix n'est plus proposé pour cette annonce, le reste du menu demeure.
+    expect(button(el, REPORT)).toBeUndefined();
+    expect(button(el, CONTACT)).toBeDefined();
+  });
+
+  it('tells nothing of the report to the advertiser when the visitor then asks to be called back', async () => {
+    const fixture = create(ATLAS);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    await type(fixture, 'Je veux signaler cette annonce');
+    expect(el.querySelector('#pa-reason')).not.toBeNull();
+    await chooseReason(fixture, 'REPORT_OTHER');
+    button(el, 'Envoyer le signalement').click();
+    httpMock.expectOne(REPORTS).flush({ status: 'RECEIVED' }, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+    button(el, CONTACT).click();
+    fixture.detectChanges();
+    receives(fixture);
+    const body = await handBody(fixture);
+    expect(JSON.stringify(body.steps)).not.toContain('signaler');
+    expect(body.steps).toEqual([]);
+  });
+
+  it('keeps the report form and says so when the report could not be sent', async () => {
+    const fixture = create(ATLAS);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    button(el, REPORT).click();
+    fixture.detectChanges();
+    await chooseReason(fixture, 'REPORT_SPAM');
+    button(el, 'Envoyer le signalement').click();
+    httpMock.expectOne(REPORTS).flush(null, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+    expect(text(el.querySelector('[role="alert"]') as HTMLElement)).toContain('Le signalement n’a pas pu être envoyé. Réessayez dans un instant.');
+    expect(text(el)).not.toContain('Signalement envoyé');
+    expect(el.querySelector('#pa-reason')).not.toBeNull();
+    // Le visiteur peut renoncer : le menu de l'annonce revient, avec le choix de signaler.
+    button(el, 'Annuler').click();
+    fixture.detectChanges();
+    expect(button(el, REPORT)).toBeDefined();
+  });
+
+  it('reminds the visitor to pay nothing before the visit, above the handoff form (EX-AGT-046)', () => {
+    const fixture = create(ATLAS);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    expect(text(el)).not.toContain('Ne payez rien');
+    button(el, CONTACT).click();
+    fixture.detectChanges();
+    receives(fixture);
+    const form = el.querySelector('.pa-form') as HTMLElement;
+    const reminder = form.querySelector('strong') as HTMLElement;
+    expect(reminder.textContent!.trim()).toBe('Ne payez rien avant d’avoir visité le bien.');
+    // Avant les champs : le visiteur le lit avant de donner ses coordonnées.
+    expect(reminder.compareDocumentPosition(form.querySelector('#pa-name')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('says the badge, the report and the reminder in Arabic', () => {
+    const fixture = create(ATLAS);
+    const french = inArabic(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelector<HTMLButtonElement>('.pa-launcher')!.click();
+    httpMock.match(OPENING).forEach(r => r.flush(null, { status: 204, statusText: 'No Content' }));
+    fixture.detectChanges();
+    expect(text(el)).toContain('يحمل هذا الإعلان شارة «موثّق من Atlas»: تحقق Atlas من المعلن.');
+    button(el, 'الإبلاغ عن هذا الإعلان').click();
+    fixture.detectChanges();
+    expect(text(el)).toContain('لأي سبب تبلّغ عن هذا الإعلان؟');
+    expect(text(el)).not.toContain('Signal');
+    button(el, 'إلغاء').click();
+    fixture.detectChanges();
+    el.querySelectorAll<HTMLButtonElement>('.pa-chip.pa-main')[1].click();
+    fixture.detectChanges();
+    receives(fixture);
+    expect(text(el.querySelector('.pa-form strong') as HTMLElement)).toBe('لا تدفع أي مبلغ قبل زيارة العقار.');
+    french();
+  });
 });
 
 /** Essai depuis l'écran Agents IA de l'espace Pro (SF-33, UC-AGT2) : la même fenêtre, sans rien envoyer. */
@@ -901,6 +1086,29 @@ describe('PortalAssistantComponent en essai', () => {
     expect(el.querySelector('.pa-panel')).not.toBeNull();
   });
 
+  it('n’envoie aucun signalement en essai, et le dit', async () => {
+    const fixture = create(trial());
+    findAndOpen(fixture, 'k3m9p2qa');
+    const el: HTMLElement = fixture.nativeElement;
+    // L'annonce trouvée est celle d'une agence vérifiée : l'essai cite le badge comme le portail.
+    expect(text(el)).toContain('Cette annonce porte le badge « Vérifié Atlas »');
+    button(el, 'Signaler cette annonce').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const select = el.querySelector('#pa-reason') as HTMLSelectElement;
+    select.value = 'REPORT_FRAUD';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    button(el, 'Envoyer le signalement').click();
+    fixture.detectChanges();
+    // `afterEach` vérifie qu'aucune requête n'est partie.
+    httpMock.expectNone('/api/v1/portal/annonces/42/reports');
+    expect(text(el)).toContain('Essai : aucun signalement n’a été envoyé.');
+    expect(text(el)).not.toContain('Signalement envoyé');
+  });
+
   it('répond en arabe quand l’essai est en arabe (CA-AGT-063)', () => {
     const i18n = TestBed.inject(PortalI18nService);
     i18n.lang.set('ar');
@@ -955,6 +1163,12 @@ describe('assistant understanding', () => {
     expect(topicsOf('Y a-t-il un parking ?')).toEqual(['equipements']);
     expect(topicsOf('ما هو الثمن؟')).toEqual(['prix']);
     expect(topicsOf('Bonjour')).toEqual([]);
+  });
+
+  it('reads a wish to report the listing, French and Arabic, never a plain question', () => {
+    expect(['Je veux signaler cette annonce', 'C’est une arnaque', 'annonce frauduleuse', 'أريد الإبلاغ عن هذا الإعلان', 'هذا احتيال'].map(wantsReport))
+      .toEqual([true, true, true, true, true]);
+    expect(['Quel est le prix ?', 'Où se trouve la signalétique ?', 'ما هو الثمن؟'].map(wantsReport)).toEqual([false, false, false]);
   });
 
   it('reads the kind of search, never when both are said', () => {

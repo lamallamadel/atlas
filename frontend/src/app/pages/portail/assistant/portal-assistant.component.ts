@@ -6,19 +6,20 @@ import { Router, RouterLink } from '@angular/router';
 import { DsIconComponent } from '../../../design-system/icons/ds-icon.component';
 import { TranslatePipe } from '../../../i18n/t.pipe';
 import { PortalI18nService } from '../../../i18n/portal-i18n.service';
-import { FilterState, Listing, PortailService } from '../../../services/portail.service';
+import { FilterState, Listing, PortailService, REPORT_REASONS } from '../../../services/portail.service';
 import { ASSISTANT_CONSENT_VERSION, AssistantStep, AssistantTrial, PortalAssistantConfig, PortalAssistantService } from '../../../services/portal-assistant.service';
 import { publicLeadErrorMessage } from '../../../services/vitrine.service';
 import { FactTopic, TOPIC_CODE, budgetPresets, factAnswer, stepsOf } from './assistant-answers';
-import { budgetOf, cityOf, namesProperty, noPreference, roomsOf, topicsOf, transactionOf, wantsContact, wantsSearch, wantsVisit } from './assistant-understanding';
+import { budgetOf, cityOf, namesProperty, noPreference, roomsOf, topicsOf, transactionOf, wantsContact, wantsReport, wantsSearch, wantsVisit } from './assistant-understanding';
 
 /** `off` : le serveur a refusé la conversation, la fenêtre ne propose plus rien. */
-type Step = 'menu' | 'tx' | 'city' | 'budget' | 'rooms' | 'results' | 'contact' | 'sent' | 'wait' | 'off';
+type Step = 'menu' | 'tx' | 'city' | 'budget' | 'rooms' | 'results' | 'contact' | 'report' | 'sent' | 'wait' | 'off';
 
 interface Message {
   from: 'VISITOR' | 'ASSISTANT';
   text: string;
-  links?: { id: string; title: string; price: string; meta: string; url: string }[];
+  /** `verified` : l'annonce porte le badge « Vérifié Atlas ». */
+  links?: { id: string; title: string; price: string; meta: string; url: string; verified: boolean }[];
   /** Propose d'ouvrir le formulaire de contact de la fiche. */
   cta?: boolean;
 }
@@ -34,6 +35,15 @@ const TOPICS: { topic: FactTopic; label: string }[] = [
 ];
 
 /**
+ * L'annonce porte-t-elle le badge « Vérifié Atlas » ? Même règle que le serveur
+ * (`ListingVerificationService.badge`) : Atlas a vérifié l'agence qui la publie. Jamais pour un
+ * particulier, et ni « Annonce vérifiée » ni « Bien vérifié » n'en tiennent lieu (EX-AGT-046).
+ */
+export function carriesAtlasBadge(l: Pick<Listing, 'privateSeller' | 'agency'>): boolean {
+  return !l.privateSeller && l.agency?.verified === true;
+}
+
+/**
  * Assistant du portail, lot 1 : version sans IA (spec des agents, décision 1). Fenêtre de
  * conversation sur la recherche et les fiches : recherche guidée par choix, réponses tirées des
  * champs de la fiche, réservation de visite par le panneau existant, puis passage de main à
@@ -46,6 +56,9 @@ const TOPICS: { topic: FactTopic; label: string }[] = [
  * plafond du jour atteint (EX-AGT-040) ; la recherche passe par la route de l'assistant, que le
  * serveur borne au domaine servi (EX-AGT-034) ; si l'annonceur a éteint son assistant, la fenêtre
  * renvoie au formulaire de contact de la fiche au lieu de demander des coordonnées (EX-AGT-039).
+ * Il cite le badge « Vérifié Atlas » de l'annonce qui le porte, rappelle de ne rien payer avant la
+ * visite, et reçoit un signalement, envoyé par la route de la fiche avec son origine : rien de la
+ * conversation ne l'accompagne, et l'annonceur n'en lit rien au passage de main (EX-AGT-046, 114).
  *
  * Les choix proposés sont dans la conversation, sous le dernier message ; la zone de saisie reste
  * libre à tout moment. Un texte tapé est lu par mots connus (`assistant-understanding`).
@@ -55,8 +68,9 @@ const TOPICS: { topic: FactTopic; label: string }[] = [
  * En essai (`trial`, écran Agents IA de l'espace Pro, SF-33 UC-AGT2), la même fenêtre est posée
  * dans la page, toujours ouverte. Elle lit les annonces publiées comme le fait le portail, mais
  * n'envoie rien : une annonce trouvée s'ouvre dans la fenêtre au lieu de changer de page, la
- * réservation de visite n'est pas ouverte, et le passage de main rend le texte que le serveur
- * écrirait dans le dossier sans créer ni dossier, ni message, ni consentement.
+ * réservation de visite n'est pas ouverte, le passage de main rend le texte que le serveur
+ * écrirait dans le dossier sans créer ni dossier, ni message, ni consentement, et aucun
+ * signalement n'est envoyé.
  */
 @Component({
   selector: 'app-portal-assistant',
@@ -78,7 +92,7 @@ export class PortalAssistantComponent implements OnInit {
   /** Annonce ouverte ; absente sur la recherche. */
   @Input() set listing(value: Listing | null) {
     // Autre annonce : ses questions sont de nouveau proposées.
-    if (value?.id !== this.listingSig()?.id) { this.asked.set([]); this.formOnly.set(false); }
+    if (value?.id !== this.listingSig()?.id) { this.asked.set([]); this.formOnly.set(false); this.reason = ''; }
     this.listingSig.set(value);
   }
   /** L'annonceur ouvre des créneaux en ligne : la visite passe par le panneau de la fiche. */
@@ -122,7 +136,19 @@ export class PortalAssistantComponent implements OnInit {
   readonly sending = signal(false);
   readonly error = signal('');
 
+  /** Motifs de signalement : ceux de la fiche, les seuls que connaît la file du modérateur. */
+  readonly reasons = REPORT_REASONS;
+  /** Annonces déjà signalées pendant cette visite : « Signaler cette annonce » n'y est plus proposé. */
+  private readonly reported = signal<string[]>([]);
+  /** Signaler l'annonce ouverte : seulement une annonce dont l'assistant parle, et une seule fois. */
+  readonly canReport = computed(() => {
+    const l = this.listingSig();
+    return !!l && this.inScope() && !this.reported().includes(l.id);
+  });
+
   question = '';
+  /** Motif choisi dans le formulaire de signalement. */
+  reason = '';
   form = { name: '', phone: '', email: '', consent: false };
   /** Ce que le visiteur a demandé ou écrit sur une annonce, pour le passage de main. */
   private readonly said: AssistantStep[] = [];
@@ -264,6 +290,10 @@ export class PortalAssistantComponent implements OnInit {
       text = this.i18n.t('Bonjour, je suis l’assistant automatique d’Atlas, pas une personne. Je vous aide à trouver un bien parmi les annonces publiées sur Atlas.');
     }
     this.say(text);
+    // Le badge n'est cité que pour l'annonce qui le porte, et dont l'assistant parle (EX-AGT-046).
+    if (l && this.inScope() && carriesAtlasBadge(l)) {
+      this.say(this.i18n.t('Cette annonce porte le badge « Vérifié Atlas » : Atlas a vérifié l’annonceur.'));
+    }
   }
 
   /** `cta` : le message propose d'ouvrir le formulaire de contact de la fiche. */
@@ -355,6 +385,46 @@ export class PortalAssistantComponent implements OnInit {
     });
   }
 
+  /**
+   * Signaler l'annonce ouverte (EX-AGT-046). Ni le choix ni la phrase tapée ne sont gardés pour le
+   * passage de main : l'annonceur ne lit pas qu'un visiteur l'a signalé.
+   */
+  startReport(typed = ''): void {
+    if (!this.canReport()) return;
+    this.hear(typed || this.i18n.t('Signaler cette annonce'));
+    this.error.set('');
+    this.reason = '';
+    this.say(this.i18n.t('Pour quel motif signalez-vous cette annonce ?'));
+    this.step.set('report');
+  }
+
+  /** Le signalement part par la route de la fiche, avec son origine (EX-AGT-114). */
+  report(): void {
+    const l = this.listingSig();
+    if (!l || !this.reason || this.sending() || !this.canReport()) return;
+    this.error.set('');
+    if (this.trialSig()) {
+      this.say('Essai : aucun signalement n’a été envoyé. Sur le portail, il arriverait à l’équipe de modération d’Atlas.');
+      this.reason = '';
+      this.step.set('menu');
+      return;
+    }
+    this.sending.set(true);
+    this.portail.reportListing(l.id, { reasonCode: this.reason, origin: 'ASSISTANT' }).subscribe({
+      next: () => {
+        this.sending.set(false);
+        this.reported.update(ids => [...ids, l.id]);
+        this.reason = '';
+        this.say(this.i18n.t('Signalement envoyé à l’équipe de modération d’Atlas. Merci.'));
+        this.step.set('menu');
+      },
+      error: () => {
+        this.sending.set(false);
+        this.error.set(this.i18n.t('Le signalement n’a pas pu être envoyé. Réessayez dans un instant.'));
+      },
+    });
+  }
+
   private toContactForm(): void {
     this.formOnly.set(true);
     // Le bouton du formulaire prend la place de « Être recontacté(e) » dans le menu, et y reste.
@@ -392,6 +462,7 @@ export class PortalAssistantComponent implements OnInit {
     // Sans annonce ouverte (accueil, recherche), nommer un bien, c'est déjà chercher (EX-AGT-041).
     const search = wantsSearch(q) || (!!tx && !this.inScope()) || (!this.listingSig() && namesProperty(q));
     if (this.inScope() && !search) {
+      if (this.canReport() && wantsReport(q)) return this.startReport(q);
       if (wantsVisit(q)) return this.visit(q);
       if (wantsContact(q)) return this.startContact(q);
       const topics = topicsOf(q);
@@ -540,6 +611,7 @@ export class PortalAssistantComponent implements OnInit {
           price: this.portail.formatPrice(l.price, l.tx),
           meta: [this.i18n.t(l.city), c?.mode === 'AGENCY' ? null : (l.agency?.name ?? this.i18n.t('Particulier'))].filter(Boolean).join(' · '),
           url: '/annonces/' + l.id,
+          verified: carriesAtlasBadge(l),
         }));
         this.found.set(res.totalElements > 0);
         this.say(res.totalElements
