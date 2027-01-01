@@ -101,10 +101,11 @@ const BLOCKERS: Record<AgentBlocker, BlockerText> = {
   TEMPLATE_NOT_APPROVED: { waits: 'modèles de message approuvés par Meta', action: 'Voir les modèles', route: '/pro/parametres/modeles-whatsapp' },
   AI_ANNEX: { waits: 'annexe IA acceptée par l’administrateur', action: 'Lire l’annexe IA', route: '/pro/parametres/agence' },
   AI_QUOTA: { waits: 'quota d’IA du mois', action: null, route: null },
+  AI_TRIAL: { waits: 'fin de l’essai', action: 'Voir les forfaits', route: '/pro/parametres/abonnement' },
 };
 
 /** Bloque tout l'agent IA, par opposition à ce qui ne retient que son IA. */
-const AI_ONLY: readonly AgentBlocker[] = ['AI_ANNEX', 'AI_QUOTA'];
+const AI_ONLY: readonly AgentBlocker[] = ['AI_ANNEX', 'AI_QUOTA', 'AI_TRIAL'];
 const STOPS: readonly AgentBlocker[] = ['MODULE_OFF', 'SUSPENDED', 'READ_ONLY', 'PLAN'];
 
 export interface AgentNote {
@@ -150,6 +151,14 @@ export function agentNotes(card: AgentCard, editable: boolean): AgentNote[] {
   }
   if (card.state === 'ON_NO_AI' && card.blockers.includes('AI_QUOTA')) {
     notes.push({ tone: 'warning', text: 'Quota d’IA du mois atteint : cet agent IA continue sans IA.', links: [] });
+  }
+  // Agence en essai : l'estimation marche, sans IA générative (EX-AGT-128).
+  if (card.state === 'ON_NO_AI' && card.blockers.includes('AI_TRIAL')) {
+    notes.push({
+      tone: 'plain',
+      text: 'Pendant l’essai, cet agent IA marche sans IA : l’argumentaire est le texte d’Atlas.',
+      links: links(['AI_TRIAL'], editable),
+    });
   }
   return notes;
 }

@@ -2,7 +2,9 @@ package com.example.backend.valuation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -19,6 +21,7 @@ import com.example.backend.agents.AgentKey;
 import com.example.backend.agents.AgentsService;
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.billing.Plan;
 import com.example.backend.brain.BrainClientService;
 import com.example.backend.dto.AnnonceCreateRequest;
 import com.example.backend.entitlement.Feature;
@@ -34,6 +37,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -108,7 +112,18 @@ class ValuationPitchBackendE2ETest extends BaseBackendE2ETest {
     }
 
     /** L'agence allume l'IA générative, puis l'IA de l'agent « Estimation du bien ». */
+    /**
+     * Le niveau d'une agence est gardé 30 secondes en mémoire, hors transaction : un test qui a
+     * fait payer l'agence le rend à l'essai, pour ne rien laisser au test suivant.
+     */
+    @AfterEach
+    void backToTheTrial() {
+        agencies.active(A);
+    }
+
     private void aiOn() throws Exception {
+        // L'IA de l'estimation n'est pas donnée pendant l'essai (EX-AGT-128) : l'agence paie.
+        agencies.paying(A, Plan.AGENCE);
         agencies.aiOn(A);
         fresh();
         agent("{\"ai\":true}");
@@ -807,5 +822,197 @@ class ValuationPitchBackendE2ETest extends BaseBackendE2ETest {
                 .containsEntry("VALUATIONS", 1L)
                 .containsEntry("VALUATIONS_WITHOUT_FIGURE", 0L)
                 .containsEntry("VALUATION_PDFS", 2L);
+    }
+
+    // ── Ouverture du module (lot 4.3.3) ───────────────────────────────────────
+
+    private ResultActions card() throws Exception {
+        fresh();
+        return mockMvc.perform(
+                get("/api/v1/agents").header(TENANT_HEADER, A).with(asUser(A, "u-admin", "ADMIN")));
+    }
+
+    private ResultActions change(String body) throws Exception {
+        return mockMvc.perform(
+                put("/api/v1/agents/valuation")
+                        .header(TENANT_HEADER, A)
+                        .with(asUser(A, "u-admin", "ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body));
+    }
+
+    /**
+     * CA-AGT-075 : une agence en essai, annexe IA acceptée, demande l'IA de l'estimation. La carte
+     * dit « Allumé sans IA » et pourquoi, l'estimation porte le texte d'Atlas et aucun modèle n'est
+     * appelé. L'essai terminé, au niveau Agence, l'IA rédige.
+     */
+    @Test
+    void aTrialAgencyEstimatesWithoutAModelAndGetsTheAiOncePaying() throws Exception {
+        long id = subject(AGENT_1);
+        rivals("Maârif", 8);
+        agencies.aiOn(A);
+        fresh();
+        agent("{\"ai\":true}");
+
+        assertThat(agents.aiAllowed(A, AgentKey.VALUATION)).isFalse();
+        card().andExpect(status().isOk())
+                .andExpect(jsonPath("$.agents[2].key").value("VALUATION"))
+                .andExpect(jsonPath("$.agents[2].state").value("ON_NO_AI"))
+                .andExpect(jsonPath("$.agents[2].ai").value(true))
+                .andExpect(jsonPath("$.agents[2].blockers").value(contains("AI_TRIAL")));
+        JsonNode inTrial = json(estimate(id, "{}").andExpect(status().isCreated()));
+        assertThat(spaces(inTrial.get("pitch").asText())).isEqualTo(PLAIN);
+        assertThat(inTrial.get("pitchByAi").asBoolean()).isFalse();
+        assertThat(inTrial.get("pitchRejection").isNull()).isTrue();
+        assertThat(row(inTrial.get("id").asLong()).get("PITCH_BY_AI")).isEqualTo(false);
+        verify(brain, never()).writeValuationPitch(any());
+
+        agencies.paying(A, Plan.AGENCE);
+        try {
+            assertThat(agents.aiAllowed(A, AgentKey.VALUATION)).isTrue();
+            card().andExpect(jsonPath("$.agents[2].state").value("ON"))
+                    .andExpect(jsonPath("$.agents[2].blockers").value(empty()));
+            JsonNode paying = json(estimate(id, "{}").andExpect(status().isCreated()));
+            assertThat(paying.get("pitch").asText()).isEqualTo(AI_TEXT);
+            assertThat(paying.get("pitchByAi").asBoolean()).isTrue();
+            verify(brain, times(1)).writeValuationPitch(any());
+            // L'estimation de l'essai n'est pas réécrite : elle garde le texte d'Atlas.
+            assertThat(json(read(inTrial.get("id").asLong()).andExpect(status().isOk())))
+                    .isEqualTo(inTrial);
+        } finally {
+            agencies.active(A);
+        }
+    }
+
+    /** EX-AGT-128 : l'essai ne retient que l'IA de l'estimation, pas celle des autres agents IA. */
+    @Test
+    void theTrialOnlyHoldsBackTheAiOfTheValuationAgent() throws Exception {
+        agencies.aiOn(A);
+        fresh();
+        mockMvc.perform(
+                        put("/api/v1/agents/portal")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "u-admin", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"enabled\":true,\"ai\":true}"))
+                .andExpect(status().isOk());
+
+        assertThat(agents.aiAllowed(A, AgentKey.PORTAL)).isTrue();
+        card().andExpect(jsonPath("$.agents[0].key").value("PORTAL"))
+                .andExpect(jsonPath("$.agents[0].state").value("ON"))
+                .andExpect(jsonPath("$.agents[0].blockers").value(empty()));
+    }
+
+    /**
+     * CA-AGT-072 : au niveau Essentiel, la carte est à l'arrêt avec « Agence », allumer répond 409
+     * et chaque route d'estimation répond 403 {@code PLAN_UPGRADE_REQUIRED}, y compris pour une
+     * estimation déjà faite. Rien n'est supprimé : revenue à un niveau qui l'inclut, l'agence la
+     * relit.
+     */
+    @Test
+    void anAgencyBelowThePlanReadsTheCardBlockedAndEveryRouteIsRefused() throws Exception {
+        long id = subject(AGENT_1);
+        rivals("Maârif", 8);
+        JsonNode done = json(estimate(id, "{}").andExpect(status().isCreated()));
+        long valuationId = done.get("id").asLong();
+        long before = jdbc.queryForObject("SELECT COUNT(*) FROM valuation", Long.class);
+
+        agencies.paying(A, Plan.ESSENTIEL);
+        try {
+            card().andExpect(status().isOk())
+                    .andExpect(jsonPath("$.agents[2].state").value("BLOCKED"))
+                    .andExpect(jsonPath("$.agents[2].blockers").value(contains("PLAN")))
+                    .andExpect(jsonPath("$.agents[2].planRequired").value("Agence"));
+            change("{\"enabled\":false}").andExpect(status().isOk());
+            refused(change("{\"enabled\":true}"), 409, "AGENT_BLOCKED")
+                    .andExpect(jsonPath("$.detail").value(containsString("PLAN")));
+
+            String code = "PLAN_UPGRADE_REQUIRED";
+            refused(
+                    mockMvc.perform(
+                            get("/api/v1/annonces/{id}/valuations", id)
+                                    .header(TENANT_HEADER, A)
+                                    .with(asUser(A, AGENT_1, "PRO"))),
+                    403,
+                    code);
+            refused(estimate(id, "{}"), 403, code);
+            refused(read(valuationId), 403, code);
+            refused(pdfContent(A, "u-admin", "ADMIN", valuationId), 403, code);
+            refused(pdf(A, "u-admin", "ADMIN", valuationId), 403, code);
+            // Les deux routes de la bourse aux mandats : le refus tombe avant la lecture de la
+            // demande.
+            refused(
+                    mockMvc.perform(
+                            get("/api/v1/marketplace/requests/{id}/valuations", 1)
+                                    .header(TENANT_HEADER, A)
+                                    .with(asUser(A, AGENT_1, "PRO"))),
+                    403,
+                    code);
+            refused(
+                    mockMvc.perform(
+                            post("/api/v1/marketplace/requests/{id}/valuations", 1)
+                                    .header(TENANT_HEADER, A)
+                                    .with(asUser(A, AGENT_1, "PRO"))
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{}")),
+                    403,
+                    code);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM valuation", Long.class))
+                    .isEqualTo(before);
+            assertThat(pdfRows()).isZero();
+        } finally {
+            agencies.active(A);
+        }
+        assertThat(json(read(valuationId).andExpect(status().isOk()))).isEqualTo(done);
+    }
+
+    /**
+     * CA-AGT-073 : l'équipe Atlas coupe le module d'une agence qui a deux estimations et un PDF
+     * tracé. Les routes répondent 403 {@code FEATURE_DISABLED}, aucune ligne n'est supprimée ;
+     * module rouvert, les deux estimations et la trace sont relues à l'identique, et l'agent IA est
+     * tel que l'administrateur l'avait laissé.
+     */
+    @Test
+    void cuttingTheModuleAfterUseKeepsEveryEstimationAndEveryNotice() throws Exception {
+        long id = subject(AGENT_1);
+        rivals("Maârif", 8);
+        JsonNode first = json(estimate(id, "{}").andExpect(status().isCreated()));
+        JsonNode second =
+                json(
+                        estimate(id, "{\"floorBand\":\"GROUND\",\"condition\":\"a_renover\"}")
+                                .andExpect(status().isCreated()));
+        pdf(A, "u-admin", "ADMIN", first.get("id").asLong()).andExpect(status().isCreated());
+        long rows = jdbc.queryForObject("SELECT COUNT(*) FROM valuation", Long.class);
+        Map<String, Object> notice = jdbc.queryForMap("SELECT * FROM valuation_pdf");
+
+        agencies.moduleOff(A, Feature.MODULE_AGENT_VALUATION);
+        try {
+            String code = "FEATURE_DISABLED";
+            refused(
+                    mockMvc.perform(
+                            get("/api/v1/annonces/{id}/valuations", id)
+                                    .header(TENANT_HEADER, A)
+                                    .with(asUser(A, AGENT_1, "PRO"))),
+                    403,
+                    code);
+            refused(estimate(id, "{}"), 403, code);
+            refused(read(first.get("id").asLong()), 403, code);
+            refused(pdfContent(A, "u-admin", "ADMIN", first.get("id").asLong()), 403, code);
+            refused(pdf(A, "u-admin", "ADMIN", first.get("id").asLong()), 403, code);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM valuation", Long.class))
+                    .isEqualTo(rows);
+            assertThat(pdfRows()).isEqualTo(1);
+        } finally {
+            agencies.moduleOn(A, Feature.MODULE_AGENT_VALUATION);
+        }
+
+        assertThat(json(read(first.get("id").asLong()).andExpect(status().isOk())))
+                .isEqualTo(first);
+        assertThat(json(read(second.get("id").asLong()).andExpect(status().isOk())))
+                .isEqualTo(second);
+        assertThat(jdbc.queryForMap("SELECT * FROM valuation_pdf")).isEqualTo(notice);
+        // Rouvrir ne rallume ni n'éteint rien : l'agent IA est tel qu'avant la coupure.
+        card().andExpect(jsonPath("$.agents[2].enabled").value(true));
+        estimate(id, "{}").andExpect(status().isCreated());
     }
 }

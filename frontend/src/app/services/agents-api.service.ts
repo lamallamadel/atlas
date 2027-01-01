@@ -11,7 +11,7 @@ export type AgentState = 'ON' | 'ON_NO_AI' | 'OFF' | 'WAITING' | 'BLOCKED';
 export type AgentBlocker =
   | 'MODULE_OFF' | 'SUSPENDED' | 'READ_ONLY' | 'PLAN'
   | 'WHATSAPP_NOT_LINKED' | 'TEMPLATE_NOT_APPROVED'
-  | 'AI_ANNEX' | 'AI_QUOTA';
+  | 'AI_ANNEX' | 'AI_QUOTA' | 'AI_TRIAL';
 
 /** `value` vaut `null` tant que le serveur ne compte pas encore ce chiffre. */
 export interface AgentFigure { code: string; value: number | null; }

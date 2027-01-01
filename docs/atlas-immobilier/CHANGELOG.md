@@ -1,3 +1,13 @@
+# Changelog — agents-ia-sf33-lot-4-3-3-essai-sans-ia-2027-01-01
+
+- Agence en essai : l'estimation du bien s'allume, sans IA générative. Même quand l'administrateur a demandé l'IA et accepté l'annexe IA, la carte « Estimation du bien » dit « Allumé sans IA » et « Pendant l’essai, cet agent IA marche sans IA : l’argumentaire est le texte d’Atlas. » L'administrateur a le lien « Voir les forfaits » ; le manager lit la phrase sans le lien.
+- Pendant l'essai, l'estimation calcule la fourchette et garde le texte d'Atlas ; aucun modèle n'est appelé. L'essai terminé, au niveau Agence ou au-dessus, l'IA rédige l'argumentaire des estimations suivantes ; celles de l'essai ne sont pas réécrites.
+- L'essai ne retient que l'IA de l'estimation du bien. L'IA de l'assistant du portail, du suivi des leads et de la diffusion des annonces ne change pas (D-AGT-14 reste à décider pour eux).
+- Vérifié, sans changement de comportement : au niveau Essentiel, la carte est à l'arrêt avec « Agence », allumer est refusé et les sept routes d'estimation répondent 403 `PLAN_UPGRADE_REQUIRED` ; quand l'équipe Atlas coupe le module après usage, les routes répondent 403 `FEATURE_DISABLED`, aucune estimation ni trace de PDF n'est supprimée, et tout est relu à l'identique une fois le module rouvert.
+- Serveur : nouvel arrêt `AI_TRIAL` dans la réponse de `GET /api/v1/agents`. Aucune migration, aucune route nouvelle.
+- Pas encore là : l'ouverture du module par défaut. Sa demande de fusion reste à l'état de brouillon jusqu'à la fin de la semaine des agences pilotes (D-AGT-24) ; le module reste coupé, sauf pour les agences que l'équipe Atlas ouvre une à une.
+- SF-33 : EX-AGT-098, 099, 128 ; CA-AGT-072, 073, 075 ; D-AGT-09 et D-AGT-14 appliquées à l'estimation.
+
 # Changelog — agents-ia-sf33-lot-4-3-2-estimation-demande-mandat-2027-01-01
 
 - Bourse aux mandats, réponse à une demande : nouveau bloc « Estimation », au-dessus de « Votre proposition ». Le type, la transaction, la ville, le quartier et la surface viennent de la demande du particulier ; l'agent choisit « Étage » et « État », puis « Estimer ce bien ». Quand la demande n'a ni quartier ni surface, deux champs les demandent.

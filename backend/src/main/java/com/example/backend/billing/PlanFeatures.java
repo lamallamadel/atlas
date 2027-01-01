@@ -29,8 +29,11 @@ public final class PlanFeatures {
         MINIMUM.put(Feature.MODULE_CONVERSION_SCORE, Plan.AGENCE);
         MINIMUM.put(Feature.ADDON_PUBLIC_API, Plan.AGENCE);
         MINIMUM.put(Feature.ADDON_MCP, Plan.AGENCE);
-        // Agents IA (SF-33) : proposition de D-AGT-09, à confirmer. L'assistant du portail et la
-        // diffusion des annonces sont dans tous les niveaux.
+        // Agents IA (SF-33). Estimation du bien : D-AGT-09, arrêtée le 2027-01-01. Suivi des leads
+        // :
+        // D-AGT-09 reste une proposition. L'assistant du portail et la diffusion des annonces sont
+        // dans tous les niveaux. Pendant l'essai, l'estimation marche sans IA générative
+        // (EX-AGT-128, AgentsService).
         MINIMUM.put(Feature.MODULE_AGENT_FOLLOW_UP, Plan.AGENCE);
         MINIMUM.put(Feature.MODULE_AGENT_VALUATION, Plan.AGENCE);
         // Premium : l'image propre de l'agence et l'analyse fine.

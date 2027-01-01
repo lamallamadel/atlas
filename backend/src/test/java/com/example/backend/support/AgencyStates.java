@@ -1,7 +1,10 @@
 package com.example.backend.support;
 
+import com.example.backend.billing.AgencyPlan;
 import com.example.backend.billing.AgencySubscriptionEntity;
 import com.example.backend.billing.AgencySubscriptionRepository;
+import com.example.backend.billing.BillingPeriod;
+import com.example.backend.billing.Plan;
 import com.example.backend.billing.SubscriptionStatus;
 import com.example.backend.entitlement.EntitlementService;
 import com.example.backend.entitlement.Feature;
@@ -30,18 +33,21 @@ public class AgencyStates {
     private final EntitlementService entitlements;
     private final OrganizationSettingsRepository settings;
     private final JdbcTemplate jdbc;
+    private final AgencyPlan agencyPlan;
 
     public AgencyStates(
             OrganizationRepository organizations,
             AgencySubscriptionRepository subscriptions,
             EntitlementService entitlements,
             OrganizationSettingsRepository settings,
-            JdbcTemplate jdbc) {
+            JdbcTemplate jdbc,
+            AgencyPlan agencyPlan) {
         this.organizations = organizations;
         this.subscriptions = subscriptions;
         this.entitlements = entitlements;
         this.settings = settings;
         this.jdbc = jdbc;
+        this.agencyPlan = agencyPlan;
     }
 
     /** Agence dont l'essai a pris fin il y a 8 jours : délai de grâce passé, lecture seule. */
@@ -52,7 +58,10 @@ public class AgencyStates {
         s.setOrgId(orgId);
         s.setStatus(SubscriptionStatus.TRIAL);
         s.setTrialEndsAt(LocalDateTime.now().minusDays(8));
+        s.setPlan(null);
+        s.setPaidUntil(null);
         subscriptions.saveAndFlush(s);
+        agencyPlan.forget(orgId);
     }
 
     /**
@@ -65,7 +74,28 @@ public class AgencyStates {
         s.setOrgId(orgId);
         s.setStatus(SubscriptionStatus.TRIAL);
         s.setTrialEndsAt(LocalDateTime.now().plusDays(14));
+        s.setPlan(null);
+        s.setPaidUntil(null);
         subscriptions.saveAndFlush(s);
+        agencyPlan.forget(orgId);
+    }
+
+    /**
+     * Agence sortie de l'essai, qui paie le niveau donné : essai fini depuis 10 jours, période
+     * payée pour 20 jours encore. {@link #active} la remet en essai.
+     */
+    public void paying(String orgId, Plan plan) {
+        agency(orgId);
+        AgencySubscriptionEntity s =
+                subscriptions.findByOrgId(orgId).orElseGet(AgencySubscriptionEntity::new);
+        s.setOrgId(orgId);
+        s.setStatus(SubscriptionStatus.ACTIVE);
+        s.setPlan(plan);
+        s.setBillingPeriod(BillingPeriod.MONTHLY);
+        s.setTrialEndsAt(LocalDateTime.now().minusDays(10));
+        s.setPaidUntil(LocalDateTime.now().plusDays(20));
+        subscriptions.saveAndFlush(s);
+        agencyPlan.forget(orgId);
     }
 
     /** Module de nouveau actif ({@link #moduleOff} défait). */
