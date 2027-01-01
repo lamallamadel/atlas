@@ -122,7 +122,8 @@ type Tab = 'reglages' | 'essai' | 'historique';
             @if (texts[c.key].facts; as facts) {
               <ds-card>
                 <section class="ag-section" aria-labelledby="ag-checks">
-                  <h2 class="ag-h2" id="ag-checks">Ce qu’il contrôle</h2>
+                  <h2 class="ag-h2" id="ag-checks">{{ texts[c.key].factsTitle || 'Ce qu’il contrôle' }}</h2>
+                  @if (texts[c.key].factsNote; as note) { <p class="pro-muted">{{ note }}</p> }
                   <dl class="ag-facts">
                     @for (f of facts; track f.label) { <div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div> }
                   </dl>

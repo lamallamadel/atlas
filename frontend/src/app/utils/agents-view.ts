@@ -28,6 +28,10 @@ export interface AgentText {
   todoLink?: { label: string; route: string; query?: Record<string, string> };
   /** Ce que l'agent IA contrôle et quand, dit sur sa page de réglages. */
   facts?: { label: string; value: string }[];
+  /** Titre de ce bloc ; par défaut « Ce qu’il contrôle ». */
+  factsTitle?: string;
+  /** Phrase sous ce titre. */
+  factsNote?: string;
 }
 
 export const AGENT_TEXTS: Record<AgentKey, AgentText> = {
@@ -54,6 +58,15 @@ export const AGENT_TEXTS: Record<AgentKey, AgentText> = {
     off: 'Plus aucune estimation ne peut être demandée.',
     figures: { VALUATIONS: 'Estimations', VALUATIONS_WITHOUT_FIGURE: 'Sans chiffre', VALUATION_PDFS: 'Avis de valeur en PDF' },
     todo: null,
+    factsTitle: 'Calcul',
+    factsNote: 'Le calcul est le même pour toutes les agences et ne se règle pas : il garde la version des règles avec chaque estimation.',
+    facts: [
+      { label: 'Comparables', value: 'Annonces publiées de même type et de même transaction, dans la même ville, une par bien, mises à jour depuis 12 mois au plus' },
+      { label: 'Zone', value: 'Le quartier ; la ville quand vous élargissez, s’il y a moins de trois annonces comparables dans le quartier' },
+      { label: 'Corrections', value: 'Surface, étage, état : règles fixes, version 1' },
+      { label: 'Fiabilité', value: 'Bonne à partir de 8 comparables dans le quartier, Moyenne de 3 à 7, Faible à l’échelle de la ville' },
+      { label: 'Sous trois comparables', value: 'Aucun chiffre : ni fourchette, ni médiane, ni fiabilité' },
+    ],
   },
   SYNDICATION: {
     icon: 'megaphone',

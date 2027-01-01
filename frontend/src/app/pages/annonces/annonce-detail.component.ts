@@ -21,6 +21,8 @@ import { AnnoncePublicationPanelComponent } from '../../components/annonce-publi
 import { AnnonceReportsPanelComponent } from '../../components/annonce-reports-panel.component';
 import { AnnonceListingAlertsPanelComponent } from '../../components/annonce-listing-alerts-panel.component';
 import { ListingAlertApiService, SYNDICATION_FEATURE } from '../../services/listing-alert-api.service';
+import { AnnonceValuationPanelComponent } from '../../components/annonce-valuation-panel.component';
+import { ValuationApiService, VALUATION_FEATURE } from '../../services/valuation-api.service';
 import { FeatureService } from '../../services/feature.service';
 import {
   DsButtonComponent,
@@ -63,6 +65,7 @@ import {
     AnnoncePublicationPanelComponent,
     AnnonceReportsPanelComponent,
     AnnonceListingAlertsPanelComponent,
+    AnnonceValuationPanelComponent,
     ListingMapComponent,
   ],
 })
@@ -150,6 +153,25 @@ export class AnnonceDetailComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * Onglet « Estimation » (SF-33, lot 4), montré quand le module « Estimation du bien » est ouvert à
+   * l'agence et que le serveur répond. Il se place avant « Alertes », quel que soit l'ordre des
+   * réponses.
+   */
+  loadValuation(annonceId: number): void {
+    if (!this.features.isEnabled(VALUATION_FEATURE)) return;
+    this.valuations.page(annonceId).subscribe({
+      next: () => {
+        if (this.annonce?.id !== annonceId || this.tabs.some(t => t.value === 'estimation')) return;
+        const entry: DsTab = { value: 'estimation', label: 'Estimation' };
+        const at = this.tabs.findIndex(t => t.value === 'alertes');
+        this.tabs = at < 0 ? [...this.tabs, entry] : [...this.tabs.slice(0, at), entry, ...this.tabs.slice(at)];
+        if (this.route.snapshot.queryParamMap?.get('onglet') === 'estimation') this.tab = 'estimation';
+      },
+      error: () => undefined,
+    });
+  }
+
   /** En ligne : ses acheteurs d'abord. Hors ligne : ce qui manque pour la publier. */
   private openTab(a: AnnonceResponse, sameListing: boolean): void {
     const asked = this.route.snapshot.queryParamMap?.get('onglet');
@@ -192,6 +214,7 @@ export class AnnonceDetailComponent implements OnInit, OnDestroy {
   private readonly toast = inject(DsToastService);
   private readonly listingAlerts = inject(ListingAlertApiService);
   private readonly features = inject(FeatureService);
+  private readonly valuations = inject(ValuationApiService);
 
   constructor(
     private annonceApiService: AnnonceApiService,
@@ -221,7 +244,7 @@ export class AnnonceDetailComponent implements OnInit, OnDestroy {
       next: (response) => {
         this.annonce = response;
         this.loading = false;
-        if (!same) this.tabs = this.tabs.filter(t => t.value !== 'alertes');
+        if (!same) this.tabs = this.tabs.filter(t => t.value !== 'alertes' && t.value !== 'estimation');
         this.openTab(response, same);
         this.photo = null;
         this.annonceApiService.getPublication(annonceId).subscribe({
@@ -229,6 +252,7 @@ export class AnnonceDetailComponent implements OnInit, OnDestroy {
           error: () => undefined,
         });
         this.loadAlerts(annonceId);
+        if (!same) this.loadValuation(annonceId);
         if (!response.photos?.length) {
           this.annonceApiService.work([annonceId]).subscribe({ next: w => (this.photo = w[0]?.photo ?? null), error: () => undefined });
         }

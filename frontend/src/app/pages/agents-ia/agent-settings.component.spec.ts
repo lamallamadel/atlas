@@ -100,6 +100,17 @@ describe('AgentSettingsComponent', () => {
     expect(link.getAttribute('href')).toBe('/pro/annonces?onglet=alertes');
   });
 
+  it('dit comment l’estimation est calculée, sans réglage (R-AGT-18 et 19)', () => {
+    open('valuation', null, view({ agents: [card('VALUATION', { state: 'ON_NO_AI', enabled: true })] }));
+    expect(el().querySelector('#ag-checks')!.textContent).toBe('Calcul');
+    expect(text()).not.toContain('Ce qu’il contrôle');
+    expect(text()).toContain('Le calcul est le même pour toutes les agences et ne se règle pas');
+    const facts = [...el().querySelectorAll('#ag-checks ~ dl div')].map((d) => [d.querySelector('dt')!.textContent, d.querySelector('dd')!.textContent]);
+    expect(facts.map((x) => x[0])).toEqual(['Comparables', 'Zone', 'Corrections', 'Fiabilité', 'Sous trois comparables']);
+    expect(facts[3][1]).toBe('Bonne à partir de 8 comparables dans le quartier, Moyenne de 3 à 7, Faible à l’échelle de la ville');
+    expect(facts[4][1]).toBe('Aucun chiffre : ni fourchette, ni médiane, ni fiabilité');
+  });
+
   it('ne montre pas « Ce qu’il contrôle » pour un agent IA qui ne contrôle rien', () => {
     open('portal');
     expect(text()).not.toContain('Ce qu’il contrôle');
