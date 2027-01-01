@@ -11,6 +11,7 @@ import {
   DsSelectComponent, 
   DsSelectOption
 } from '../../../design-system';
+import { PortalAssistantComponent } from '../assistant/portal-assistant.component';
 
 /** En dessous, un nombre se tait plutôt que d'afficher un chiffre qui ne rassure pas. */
 export const MIN_LISTINGS_SHOWN = 50;
@@ -28,7 +29,8 @@ export const MIN_AGENCIES_SHOWN = 10;
       DsButtonComponent,
       DsIconComponent,
       DsSelectComponent,
-      TranslatePipe
+      TranslatePipe,
+      PortalAssistantComponent
     ]
 })
 export class PortailHomeComponent implements OnInit, AfterViewInit {

@@ -443,7 +443,7 @@ export const PORTAL_AR: Record<string, string> = {
     'مساعد آلي بدون ذكاء اصطناعي: يجيب فقط بما هو مكتوب في الإعلانات. لا يُحفظ أي شيء ما لم تطلب أن يتم التواصل معك.',
   'Vous': 'أنت',
   'Assistant': 'المساعد',
-  'Assistant Atlas': 'مساعد Atlas',
+  'Assistant du portail': 'مساعد البوابة',
   'Assistant de {agence}': 'مساعد {agence}',
   'Questions sur cette annonce': 'أسئلة حول هذا الإعلان',
   'Le prix': 'الثمن',
@@ -467,7 +467,8 @@ export const PORTAL_AR: Record<string, string> = {
   'Votre message': 'رسالتك',
   'Écrivez votre message…': 'اكتب رسالتك…',
   'Conversation': 'المحادثة',
-  'Réponses automatiques, sans IA': 'أجوبة آلية، بدون ذكاء اصطناعي',
+  'automatique, sans IA': 'آلي، بدون ذكاء اصطناعي',
+  'avec IA': 'بالذكاء الاصطناعي',
   'C’est noté : votre message partira avec votre demande.': 'تم التسجيل: ستُرسل رسالتك مع طلبك.',
   'Je ne trouve pas d’annonce dans cette ville. Choisissez une ville de la liste, ou « Toutes les villes ».':
     'لا أجد إعلانات في هذه المدينة. اختر مدينة من القائمة أو «جميع المدن».',

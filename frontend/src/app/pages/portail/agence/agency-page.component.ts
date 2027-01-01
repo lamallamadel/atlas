@@ -8,6 +8,8 @@ import { DsBadgeComponent, DsIconComponent } from '../../../design-system';
 import { TranslatePipe } from '../../../i18n/t.pipe';
 import { PortalI18nService } from '../../../i18n/portal-i18n.service';
 import { AgencyPage, Listing, PortailService, telHref, websiteLabel } from '../../../services/portail.service';
+import { PortalAssistantService } from '../../../services/portal-assistant.service';
+import { PortalAssistantComponent } from '../assistant/portal-assistant.component';
 import { ThemeService } from '../../../services/theme.service';
 import { agencyThemeVars } from '../../../utils/agency-theme';
 
@@ -23,7 +25,7 @@ const PAGE = 9;
   selector: 'app-agency-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslatePipe, DsBadgeComponent, DsIconComponent],
+  imports: [RouterLink, TranslatePipe, DsBadgeComponent, DsIconComponent, PortalAssistantComponent],
   template: `
     <div class="ag-page" [style]="brandVars()">
       @if (page(); as p) {
@@ -126,6 +128,9 @@ const PAGE = 9;
         <a class="ag-back" routerLink="/recherche">{{ 'Rechercher un bien' | t }}</a>
       }
     </div>
+    @if (assistantHere()) {
+      <app-portal-assistant [listing]="null"></app-portal-assistant>
+    }
   `,
   styles: [`
     .ag-page { max-width: 1120px; margin: 0 auto; padding: var(--ds-space-10) var(--ds-space-6) var(--ds-space-12); display: flex; flex-direction: column; gap: var(--ds-space-8); }
@@ -188,6 +193,17 @@ export class AgencyPageComponent implements OnInit {
   readonly brandVars = computed(() => {
     const a = this.page()?.agency;
     return !a || this.dark() ? null : agencyThemeVars(a.brandColor, a.accentColor);
+  });
+  private readonly assistant = toSignal(inject(PortalAssistantService).config());
+  /**
+   * Sur le domaine propre d'une agence, l'accueil est cette page (SF-13) : elle porte donc
+   * l'assistant de l'agence (SF-33, EX-AGT-041). Sur le portail commun, non : l'assistant du
+   * portail y citerait les annonces des autres agences, sur la page d'une seule.
+   */
+  readonly assistantHere = computed(() => {
+    const c = this.assistant();
+    const key = this.page()?.agency.key;
+    return !!c?.enabled && c.mode === 'AGENCY' && !!key && c.agencyKey === key;
   });
   readonly notFound = signal(false);
   readonly listings = signal<Listing[]>([]);

@@ -9,7 +9,7 @@ import { FilterState, Listing, PortailService } from '../../../services/portail.
 import { AssistantStep, AssistantTrial, PortalAssistantConfig, PortalAssistantService } from '../../../services/portal-assistant.service';
 import { PUBLIC_CONTACT_CONSENT_TEXT, publicLeadErrorMessage } from '../../../services/vitrine.service';
 import { FactTopic, TOPIC_CODE, budgetPresets, factAnswer, stepsOf } from './assistant-answers';
-import { budgetOf, cityOf, noPreference, roomsOf, topicsOf, transactionOf, wantsContact, wantsSearch, wantsVisit } from './assistant-understanding';
+import { budgetOf, cityOf, namesProperty, noPreference, roomsOf, topicsOf, transactionOf, wantsContact, wantsSearch, wantsVisit } from './assistant-understanding';
 
 /** `off` : le serveur a refusé la conversation, la fenêtre ne propose plus rien. */
 type Step = 'menu' | 'tx' | 'city' | 'budget' | 'rooms' | 'results' | 'contact' | 'sent' | 'wait' | 'off';
@@ -127,6 +127,8 @@ export class PortalAssistantComponent implements OnInit {
   /** Ce que le visiteur a demandé ou écrit sur une annonce, pour le passage de main. */
   private readonly said: AssistantStep[] = [];
   private criteria: { tx: 'vente' | 'location' | ''; city: string; budgetMax: number | null; rooms: number } = { tx: '', city: '', budgetMax: null, rooms: 0 };
+  /** Phrase qui a lancé la recherche en cours, quand elle ne disait pas « acheter » ou « louer ». */
+  private opening = '';
 
   /** L'annonce ouverte est-elle de celles dont l'assistant peut parler ? */
   readonly inScope = computed(() => {
@@ -136,12 +138,20 @@ export class PortalAssistantComponent implements OnInit {
     return c.mode !== 'AGENCY' || (!!c.agencyKey && l.agency?.key === c.agencyKey);
   });
 
+  /**
+   * Qui parle (EX-AGT-045) : l'agence sur son domaine, le portail ailleurs. Pas « Atlas » seul :
+   * d'autres sociétés portent ce nom (D-AGT-18).
+   */
   readonly title = computed(() => {
     const c = this.config();
     return c?.mode === 'AGENCY' && c.agencyName
       ? this.i18n.t('Assistant de {agence}', { agence: c.agencyName })
-      : this.i18n.t('Assistant Atlas');
+      : this.i18n.t('Assistant du portail');
   });
+
+  /** Comment l'assistant répond (EX-AGT-045). Le serveur dit « avec IA » ; jamais l'écran seul. */
+  readonly subtitle = computed(() =>
+    this.config()?.ai ? this.i18n.t('avec IA') : this.i18n.t('automatique, sans IA'));
 
   /** Qui reçoit la demande : l'agence de l'annonce, ou son propriétaire. */
   readonly publisher = computed(() => {
@@ -355,7 +365,8 @@ export class PortalAssistantComponent implements OnInit {
     }
     const tx = transactionOf(q);
     // « Je cherche un 3 pièces » n'est pas une question sur l'annonce ouverte.
-    const search = wantsSearch(q) || (!!tx && !this.inScope());
+    // Sans annonce ouverte (accueil, recherche), nommer un bien, c'est déjà chercher (EX-AGT-041).
+    const search = wantsSearch(q) || (!!tx && !this.inScope()) || (!this.listingSig() && namesProperty(q));
     if (this.inScope() && !search) {
       if (wantsVisit(q)) return this.visit(q);
       if (wantsContact(q)) return this.startContact(q);
@@ -370,6 +381,8 @@ export class PortalAssistantComponent implements OnInit {
     if (search) {
       this.resetCriteria();
       if (tx) return this.pickTx(tx, q, q);
+      // La ville dite dans cette phrase ne sera pas redemandée après « acheter ou louer ».
+      this.opening = q;
       this.hear(q);
       return this.askTx();
     }
@@ -412,6 +425,7 @@ export class PortalAssistantComponent implements OnInit {
 
   private resetCriteria(): void {
     this.criteria = { tx: '', city: '', budgetMax: null, rooms: 0 };
+    this.opening = '';
   }
 
   startSearch(): void {
@@ -430,8 +444,9 @@ export class PortalAssistantComponent implements OnInit {
     this.criteria.tx = tx;
     this.hear(this.i18n.t(label));
     this.step.set('wait');
+    const said = `${typed} ${this.opening}`.trim();
     this.portail.getFacets().subscribe({
-      next: f => this.askCity(f.cities, typed),
+      next: f => this.askCity(f.cities, said),
       error: () => this.askCity([], ''),
     });
   }

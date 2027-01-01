@@ -8,7 +8,7 @@
       <header class="pa-head">
         <div>
           <h2 id="pa-title" class="pa-title">{{ title() }}</h2>
-          <p class="pa-subtitle">{{ 'Réponses automatiques, sans IA' | t }}</p>
+          <p class="pa-subtitle">{{ subtitle() }}</p>
         </div>
         @if (!trialSig()) {
           <button type="button" class="pa-close" (click)="close()" [attr.aria-label]="'Fermer l’assistant' | t">
