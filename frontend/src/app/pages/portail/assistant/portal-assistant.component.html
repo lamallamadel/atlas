@@ -72,7 +72,11 @@
               }
               <div class="pa-chips">
                 <button type="button" class="pa-chip pa-main" (click)="visit()">{{ 'Réserver une visite' | t }}</button>
-                <button type="button" class="pa-chip pa-main" (click)="startContact()">{{ 'Être recontacté(e)' | t }}</button>
+                @if (formOnly()) {
+                  <button type="button" class="pa-chip pa-main" (click)="contactForm()">{{ 'Ouvrir le formulaire de contact' | t }}</button>
+                } @else {
+                  <button type="button" class="pa-chip pa-main" (click)="startContact()">{{ 'Être recontacté(e)' | t }}</button>
+                }
                 <button type="button" class="pa-chip" (click)="startSearch()">{{ 'Chercher un autre bien' | t }}</button>
               </div>
             } @else {
