@@ -1,3 +1,15 @@
+# Changelog — agents-ia-sf33-lot-2-langues-arabe-parcours-2027-01-01
+
+- Agents IA, onglet « Réglages » de l'assistant du portail : nouveau bloc « Langues ». « Français » est toujours coché ; l'administrateur décoche « Arabe, de droite à gauche » pour son domaine, et l'enregistre avec le plafond du jour. Le manager et l'équipe Atlas le lisent sans le changer. L'historique écrit « Arabe retiré de votre domaine » ou « Arabe proposé sur votre domaine ».
+- Sur le domaine d'une agence qui a retiré l'arabe, la fenêtre de l'assistant parle français, de gauche à droite, même au visiteur qui lit le portail en arabe. Le portail commun garde les deux langues. Sans réglage, une agence propose l'arabe.
+- L'essai le montre : en mode « Domaine de l'agence », avec l'arabe demandé, « L’arabe est décoché dans les réglages : sur votre domaine, l’assistant répond en français. »
+- La fenêtre ne dit plus que « cette conversation » est transmise. Elle écrit : « Votre demande sera transmise à l'annonceur, avec vos questions et vos messages sur cette annonce. », en français et en arabe.
+- Arabe de la fenêtre relu pour la cohérence : cinq textes corrigés. En arabe, une phrase qui nomme un terrain, un bureau, un local ou un duplex lance maintenant la recherche guidée, comme en français ; « شقة للبيع » est lu comme un achat.
+- Nouvelle fiche `SF-33_relecture_arabe.md` : tous les textes arabes de la fenêtre, le français d'origine et les questions ouvertes, pour le relecteur.
+- Parcours 52 : un visiteur cherche depuis l'accueil, ouvre une annonce, questionne, signale, puis demande à être recontacté par l'agence nommée ; le même chemin en arabe à 390 px, de droite à gauche, sans violation axe en clair et en sombre et sans rien qui dépasse. Le parcours 51 règle aussi les langues.
+- Serveur : `PUT /api/v1/agents/portal` accepte `settings.arabic` ; `GET /api/v1/portal/assistant/config` rend `languages` ; `POST /api/v1/agents/portal/preview` rend la langue dans laquelle l'assistant répond. Aucune migration.
+- Pas encore là : la relecture de l'arabe par un locuteur natif, qui conditionne l'ouverture de l'assistant en production ; en arabe, les messages d'erreur du formulaire de contact repris par la fenêtre restent en français.
+
 # Changelog — agents-ia-sf33-lot-2-badge-signalement-2027-01-01
 
 - Assistant du portail : après son bonjour, il dit « Cette annonce porte le badge « Vérifié Atlas » : Atlas a vérifié l’annonceur. » quand Atlas a vérifié l'agence qui publie l'annonce. Jamais pour une annonce de particulier ni pour une agence non vérifiée ; « Annonce vérifiée » et « Bien vérifié » ne suffisent pas.
