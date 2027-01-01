@@ -13,10 +13,12 @@ import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
 import com.example.backend.entity.ActivityEntity;
 import com.example.backend.entity.Dossier;
+import com.example.backend.entity.MandateDocumentEntity;
 import com.example.backend.entity.MandateEntity;
 import com.example.backend.entity.PropertyEntity;
 import com.example.backend.entity.enums.ActivityType;
 import com.example.backend.repository.DossierRepository;
+import com.example.backend.repository.MandateDocumentRepository;
 import com.example.backend.repository.MandateRepository;
 import com.example.backend.repository.PropertyRepository;
 import com.example.backend.support.AgencyStates;
@@ -61,6 +63,7 @@ class DossierPiecesBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private BackendE2ETestDataBuilder data;
     @Autowired private DossierRepository dossiers;
     @Autowired private MandateRepository mandates;
+    @Autowired private MandateDocumentRepository mandateDocuments;
     @Autowired private PropertyRepository properties;
     @Autowired private EntityManager em;
     @Autowired private AgencyStates agencies;
@@ -369,8 +372,16 @@ class DossierPiecesBackendE2ETest extends BaseBackendE2ETest {
         Dossier seller = dossier(ORG, "CRM_MANDATE_SALE", "agent-amine");
         Dossier pending = dossier(ORG, "CRM_MANDATE_SALE", "agent-amine");
         Dossier paper = dossier(ORG, "CRM_MANDATE_RENT", "agent-amine");
-        mandate(seller.getId(), LocalDateTime.now().minusDays(2));
-        mandate(pending.getId(), null);
+        Dossier declared = dossier(ORG, "CRM_MANDATE_SALE", "agent-amine");
+        Dossier halfSigned = dossier(ORG, "CRM_MANDATE_SALE", "agent-amine");
+        LocalDateTime twoDaysAgo = LocalDateTime.now().minusDays(2);
+        mandate(seller.getId(), twoDaysAgo, twoDaysAgo);
+        mandate(pending.getId(), null, null);
+        // Signature sur papier déclarée par l'agence : le mandat porte une date, sans document
+        // signé
+        // en ligne. Dossier passé à « Mandat signé » alors qu'une seule partie a signé : pareil.
+        mandate(declared.getId(), twoDaysAgo, null);
+        onlineDocument(mandate(halfSigned.getId(), twoDaysAgo, null), null);
 
         JsonNode signed = piece(pieces(amine, seller), "SIGNED_MANDATE");
         assertThat(signed.get("received").asBoolean()).isTrue();
@@ -384,6 +395,18 @@ class DossierPiecesBackendE2ETest extends BaseBackendE2ETest {
         // Mandat en attente de signature, mandat papier : la pièce reste attendue.
         assertThat(piece(pieces(amine, pending), "SIGNED_MANDATE").get("received").asBoolean())
                 .isFalse();
+        // R-CRM-15 : une date de signature sans signature en ligne terminée ne prouve rien.
+        for (Dossier unproven : List.of(declared, halfSigned)) {
+            JsonNode mandatePiece = piece(pieces(amine, unproven), "SIGNED_MANDATE");
+            assertThat(mandatePiece.get("received").asBoolean()).isFalse();
+            assertThat(mandatePiece.get("signedAt").isNull()).isTrue();
+            assertThat(pieces(amine, unproven).get("received").asInt()).isZero();
+        }
+        JsonNode progress =
+                summaries(amine, List.of(seller.getId(), declared.getId(), halfSigned.getId()));
+        assertThat(progress.get(0).at("/pieces/received").asInt()).isEqualTo(1);
+        assertThat(progress.get(1).at("/pieces/received").asInt()).isZero();
+        assertThat(progress.get(2).at("/pieces/received").asInt()).isZero();
         assertThat(piece(pieces(amine, paper), "SIGNED_MANDATE").get("received").asBoolean())
                 .isFalse();
         // Le mandat papier se justifie par son scan.
@@ -402,7 +425,7 @@ class DossierPiecesBackendE2ETest extends BaseBackendE2ETest {
         call(ORG, put(seenUrl(buyer.getId(), "BANK_AGREEMENT")), amine).andExpect(status().isOk());
         // Un document sans pièce ne compte pour aucune.
         upload(ORG, amine, buyer.getId(), null);
-        mandate(seller.getId(), LocalDateTime.now());
+        mandate(seller.getId(), LocalDateTime.now(), LocalDateTime.now());
 
         JsonNode list = summaries(amine, List.of(buyer.getId(), seller.getId(), prospect.getId()));
         assertThat(list.get(0).at("/pieces/received").asInt()).isEqualTo(2);
@@ -524,8 +547,13 @@ class DossierPiecesBackendE2ETest extends BaseBackendE2ETest {
         return dossiers.save(d);
     }
 
-    /** Mandat du dossier ; {@code signedAt} absent tant qu'il attend sa signature. */
-    private void mandate(Long dossierId, LocalDateTime signedAt) {
+    /**
+     * Mandat du dossier ; {@code signedAt} absent tant qu'il attend sa signature. {@code
+     * signedOnline} : date à laquelle les deux parties ont fini de signer le document sur Atlas,
+     * absente pour une signature sur papier.
+     */
+    private MandateEntity mandate(
+            Long dossierId, LocalDateTime signedAt, LocalDateTime signedOnline) {
         LocalDateTime now = LocalDateTime.now();
         MandateEntity m = new MandateEntity();
         m.setOwnerOrgId("ORG-PIECES-OWNER");
@@ -548,7 +576,27 @@ class DossierPiecesBackendE2ETest extends BaseBackendE2ETest {
         m.setDossierId(dossierId);
         m.setCreatedAt(now);
         m.setUpdatedAt(now);
-        mandates.saveAndFlush(m);
+        MandateEntity saved = mandates.saveAndFlush(m);
+        if (signedOnline != null) {
+            onlineDocument(saved, signedOnline);
+        }
+        return saved;
+    }
+
+    /**
+     * Document du mandat à signer en ligne ; {@code completedAt} absent tant qu'il manque une
+     * partie.
+     */
+    private void onlineDocument(MandateEntity mandate, LocalDateTime completedAt) {
+        MandateDocumentEntity d = new MandateDocumentEntity();
+        d.setMandateId(mandate.getId());
+        d.setTemplateVersion("test");
+        d.setTemplateValidated(true);
+        d.setContentHtml("<p>Mandat</p>");
+        d.setContentSha256("0".repeat(64));
+        d.setCreatedAt(LocalDateTime.now());
+        d.setCompletedAt(completedAt);
+        mandateDocuments.saveAndFlush(d);
     }
 
     private PropertyEntity property() {
