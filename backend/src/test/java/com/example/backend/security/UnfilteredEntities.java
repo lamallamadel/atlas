@@ -144,6 +144,11 @@ final class UnfilteredEntities {
                 Kind.PLATFORM,
                 "messages inclus (compte Atlas) : MessageQuotaService par agence, routes"
                         + " SUPER_ADMIN");
+        add(
+                "PortalAssistantDayEntity",
+                Kind.KEYED_BY_ORG_OR_USER,
+                "compteur du jour de l'assistant du portail (SF-33) : PortalAssistantDays, lu et"
+                        + " écrit par organisation, sans donnée personnelle");
         add("RateLimitTier", Kind.PLATFORM, "quotas, /api/v1/admin/**");
         add("TenantProvisioningEntity", Kind.PLATFORM, "provisionnement, SUPER_ADMIN");
         add("TenantUsageEntity", Kind.PLATFORM, "consommation par agence");

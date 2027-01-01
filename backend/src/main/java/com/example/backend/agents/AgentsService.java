@@ -16,6 +16,7 @@ import com.example.backend.entity.enums.AuditEntityType;
 import com.example.backend.entity.enums.TemplateStatus;
 import com.example.backend.messagequota.MessageQuotaService;
 import com.example.backend.platform.SuspendedOrganizations;
+import com.example.backend.portal.assistant.PortalAssistantDays;
 import com.example.backend.repository.AuditEventRepository;
 import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.repository.OrganizationSettingsRepository;
@@ -82,6 +83,8 @@ public class AgentsService {
      * @param planRequired niveau qui inclut l'agent IA, quand {@link AgentBlocker#PLAN} est posé
      * @param todo éléments à traiter ; null = pas encore compté pour cet agent IA
      * @param preview l'agent IA peut être essayé depuis l'écran ({@link AgentPreviewService})
+     * @param settings réglages propres à l'agent IA, valeurs par défaut comprises ; vide s'il n'en
+     *     a pas encore
      */
     public record Card(
             AgentKey key,
@@ -95,15 +98,18 @@ public class AgentsService {
             Integer todo,
             String changedAt,
             String changedByName,
-            boolean preview) {}
+            boolean preview,
+            Map<String, Object> settings) {}
 
     /**
      * Une ligne de l'historique d'un agent IA.
      *
-     * @param change {@code SWITCHED_ON}, {@code SWITCHED_OFF}, {@code AI_ON} ou {@code AI_OFF}
+     * @param change {@code SWITCHED_ON}, {@code SWITCHED_OFF}, {@code AI_ON}, {@code AI_OFF} ou
+     *     {@code DAILY_CAP}
      * @param by nom de l'auteur au moment du changement ; null s'il n'a pas été gardé
+     * @param value nouvelle valeur d'un réglage ({@code DAILY_CAP}) ; null pour un interrupteur
      */
-    public record HistoryEntry(String at, String change, String by) {}
+    public record HistoryEntry(String at, String change, String by, String value) {}
 
     /** Compteur du mois ; {@code limit} null = sans plafond d'Atlas. */
     public record Meter(long used, Integer limit) {}
@@ -135,8 +141,19 @@ public class AgentsService {
             List<Card> agents,
             boolean atlasIa) {}
 
-    /** Champ absent = inchangé. */
-    public record Change(Boolean enabled, Boolean ai) {}
+    /**
+     * Champ absent = inchangé.
+     *
+     * @param settings réglages propres à l'agent IA ; seuls les réglages nommés changent
+     */
+    public record Change(Boolean enabled, Boolean ai, Map<String, Object> settings) {}
+
+    /** Assistant du portail : conversations par jour, au plus, sur le domaine de l'agence. */
+    public static final String DAILY_CAP = "dailyCap";
+
+    public static final int DAILY_CAP_MIN = 10;
+    public static final int DAILY_CAP_MAX = 2000;
+    public static final int DAILY_CAP_DEFAULT = 200;
 
     /** Ce qui vaut pour toute l'agence, lu une fois par appel. */
     private record Agency(
@@ -179,6 +196,7 @@ public class AgentsService {
     private final WhatsAppTemplateRepository templates;
     private final AuditEventRepository audit;
     private final OrganizationRepository organizations;
+    private final PortalAssistantDays portalDays;
 
     public AgentsService(
             OrganizationSettingsRepository settings,
@@ -192,7 +210,9 @@ public class AgentsService {
             WhatsAppProviderConfigRepository whatsapp,
             WhatsAppTemplateRepository templates,
             AuditEventRepository audit,
-            OrganizationRepository organizations) {
+            OrganizationRepository organizations,
+            PortalAssistantDays portalDays) {
+        this.portalDays = portalDays;
         this.settings = settings;
         this.entitlements = entitlements;
         this.agencyPlan = agencyPlan;
@@ -272,6 +292,65 @@ public class AgentsService {
     }
 
     /**
+     * Conversations par jour, au plus, de l'assistant du portail sur le domaine de l'agence
+     * (EX-AGT-040) : le réglage de son administrateur, {@value #DAILY_CAP_DEFAULT} sans réglage.
+     */
+    @Transactional(readOnly = true)
+    public int portalDailyCap(String orgId) {
+        return dailyCap(stored(orgId).get(AgentKey.PORTAL));
+    }
+
+    private static int dailyCap(Stored s) {
+        return s.settings().get(DAILY_CAP) instanceof Number n
+                ? Math.min(Math.max(n.intValue(), DAILY_CAP_MIN), DAILY_CAP_MAX)
+                : DAILY_CAP_DEFAULT;
+    }
+
+    /** Réglages propres à l'agent IA tels que l'écran les montre, valeurs par défaut comprises. */
+    private static Map<String, Object> ownSettings(AgentKey key, Stored s) {
+        return key == AgentKey.PORTAL ? Map.of(DAILY_CAP, dailyCap(s)) : Map.of();
+    }
+
+    /**
+     * Réglages après le changement demandé. 400 {@code AGENT_SETTINGS} pour un réglage que l'agent
+     * IA n'a pas ou une valeur hors bornes ; rien n'est écrit.
+     */
+    private static Map<String, Object> settingsAfter(
+            AgentKey key, Stored old, Map<String, Object> asked) {
+        Map<String, Object> next = new LinkedHashMap<>(old.settings());
+        if (asked == null) {
+            return next;
+        }
+        for (Map.Entry<String, Object> e : asked.entrySet()) {
+            if (key != AgentKey.PORTAL || !DAILY_CAP.equals(e.getKey())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "AGENT_SETTINGS: « "
+                                + e.getKey()
+                                + " » n'est pas un réglage de "
+                                + key.label()
+                                + ".");
+            }
+            Object v = e.getValue();
+            boolean whole =
+                    (v instanceof Integer || v instanceof Long)
+                            && ((Number) v).longValue() >= DAILY_CAP_MIN
+                            && ((Number) v).longValue() <= DAILY_CAP_MAX;
+            if (!whole) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "AGENT_SETTINGS: le nombre de conversations par jour va de "
+                                + DAILY_CAP_MIN
+                                + " à "
+                                + DAILY_CAP_MAX
+                                + ".");
+            }
+            next.put(DAILY_CAP, ((Number) v).intValue());
+        }
+        return next;
+    }
+
+    /**
      * L'agent IA d'une adresse, pour une agence à qui son module est ouvert : 404 {@code
      * AGENT_UNKNOWN}, 403 {@code FEATURE_DISABLED}.
      */
@@ -321,12 +400,17 @@ public class AgentsService {
 
     private static HistoryEntry entry(AuditEventEntity e) {
         Object field = e.getDiff().get("field");
-        boolean on = Boolean.TRUE.equals(e.getDiff().get("value"));
+        Object raw = e.getDiff().get("value");
+        boolean on = Boolean.TRUE.equals(raw);
         String change;
+        String value = null;
         if ("enabled".equals(field)) {
             change = on ? "SWITCHED_ON" : "SWITCHED_OFF";
         } else if ("ai".equals(field)) {
             change = on ? "AI_ON" : "AI_OFF";
+        } else if (DAILY_CAP.equals(field) && raw instanceof Number n) {
+            change = "DAILY_CAP";
+            value = String.valueOf(n.longValue());
         } else {
             return null;
         }
@@ -335,7 +419,8 @@ public class AgentsService {
                         ? null
                         : e.getCreatedAt().truncatedTo(ChronoUnit.SECONDS).toString(),
                 change,
-                text(e.getDiff().get("by")));
+                text(e.getDiff().get("by")),
+                value);
     }
 
     // ------------------------------------------------------------------ écriture
@@ -356,12 +441,21 @@ public class AgentsService {
         String orgId = TenantContext.getOrgId();
         AgentKey key = openAgent(orgId, path);
         requireAgencyAdmin();
-        if (change == null || (change.enabled() == null && change.ai() == null)) {
+        if (change == null
+                || (change.enabled() == null
+                        && change.ai() == null
+                        && (change.settings() == null || change.settings().isEmpty()))) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "AGENT_SETTINGS: indiquez ce qui change, « enabled » ou « ai ».");
+                    "AGENT_SETTINGS: indiquez ce qui change, « enabled », « ai » ou"
+                            + " « settings ».");
         }
         Stored old = stored(orgId).get(key);
+        Map<String, Object> own = settingsAfter(key, old, change.settings());
+        boolean capChanged =
+                key == AgentKey.PORTAL
+                        && own.containsKey(DAILY_CAP)
+                        && !own.get(DAILY_CAP).equals(dailyCap(old));
         boolean enabled = change.enabled() == null ? old.enabled() : change.enabled();
         boolean ai = change.ai() == null ? old.ai() : change.ai();
         Agency agency = agency(orgId);
@@ -379,14 +473,14 @@ public class AgentsService {
                                 + ").");
             }
         }
-        if (enabled == old.enabled() && ai == old.ai()) {
+        if (enabled == old.enabled() && ai == old.ai() && !capChanged) {
             return card(key, old, agency);
         }
         Stored next =
                 new Stored(
                         enabled,
                         ai,
-                        old.settings(),
+                        capChanged ? own : old.settings(),
                         LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString(),
                         CurrentUser.id().orElse("inconnu"),
                         CurrentUser.displayName().orElse(null));
@@ -408,6 +502,18 @@ public class AgentsService {
                     "ai",
                     ai,
                     key.label() + (ai ? " : IA allumée" : " : IA coupée"));
+        }
+        if (capChanged) {
+            log(
+                    orgId,
+                    key,
+                    AuditAction.UPDATE,
+                    DAILY_CAP,
+                    own.get(DAILY_CAP),
+                    key.label()
+                            + " : plafond du jour réglé à "
+                            + own.get(DAILY_CAP)
+                            + " conversations");
         }
         return card(key, next, agency);
     }
@@ -510,14 +616,31 @@ public class AgentsService {
                 s.ai(),
                 status.blockers(),
                 planRequired,
-                // Aucun compteur n'existe encore : chaque agent IA apporte les siens avec son lot
-                // (visiteurs transmis au lot 2, alertes au lot 3, estimations au lot 4, plans de
-                // suivi au lot 5). Un chiffre non compté est rendu null, jamais zéro.
-                FIGURES.get(key).stream().map(code -> new Figure(code, null)).toList(),
+                figures(key, agency.orgId()),
                 null,
                 s.changedAt(),
                 s.changedByName(),
-                AgentPreviewService.available(key));
+                AgentPreviewService.available(key),
+                ownSettings(key, s));
+    }
+
+    /**
+     * Chaque agent IA apporte ses compteurs avec son lot (alertes au lot 3, estimations au lot 4,
+     * plans de suivi au lot 5). Un chiffre non compté est rendu null, jamais zéro.
+     *
+     * <p>Assistant du portail (lot 2) : fenêtres ouvertes sur le domaine de l'agence et visiteurs
+     * qui lui ont été transmis, d'où qu'ils viennent, sur 7 jours. « Devenus visite » attend la
+     * marque du dossier d'un visiteur transmis.
+     */
+    private List<Figure> figures(AgentKey key, String orgId) {
+        if (key != AgentKey.PORTAL) {
+            return FIGURES.get(key).stream().map(code -> new Figure(code, null)).toList();
+        }
+        PortalAssistantDays.Week week = portalDays.week(orgId);
+        return List.of(
+                new Figure("CONVERSATIONS", week.conversations()),
+                new Figure("HANDOFFS", week.handoffs()),
+                new Figure("HANDOFF_VISITS", null));
     }
 
     private Consumption consumption(String orgId, Agency agency) {
@@ -606,7 +729,7 @@ public class AgentsService {
             AgentKey key,
             AuditAction action,
             String field,
-            boolean value,
+            Object value,
             String details) {
         AuditEventEntity event = new AuditEventEntity();
         event.setEntityType(AuditEntityType.ORGANIZATION);

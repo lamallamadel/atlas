@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -192,8 +193,16 @@ class AgentPreviewBackendE2ETest extends BaseBackendE2ETest {
         assertThat(screen(A)).isEqualTo(screenBefore);
 
         // Le texte de l'essai est celui du vrai passage de main, mot pour mot : le visiteur qui
-        // fait les mêmes choix laisse ce texte dans le dossier.
+        // fait les mêmes choix laisse ce texte dans le dossier. L'agence allume d'abord son
+        // assistant : éteint, il ne lui transmet personne (EX-AGT-039).
         assistant.setEnabled(true);
+        mockMvc.perform(
+                        put(URL + "/portal")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "u-ADMIN", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"enabled\":true}"))
+                .andExpect(status().isOk());
         Map<String, Object> real = new LinkedHashMap<>(handoffTrial(a.getId()));
         real.remove("mode");
         real.put("name", "Visiteur Essai");
