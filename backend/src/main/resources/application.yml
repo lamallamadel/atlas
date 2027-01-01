@@ -236,6 +236,10 @@ atlas:
   # CNDP d'Atlas et que les textes ne sont pas relus.
   portal-assistant:
     enabled: ${ATLAS_PORTAL_ASSISTANT_ENABLED:false}
+    # Conversations par jour, au plus, sur le portail commun (SF-33, EX-AGT-040) ; 0 ferme la
+    # fenêtre. Chaque agence règle le sien pour son domaine depuis l'écran Agents IA. Propriété
+    # provisoire : la table de réglages de la plateforme la remplace au lot 6 (T-AGT-03).
+    daily-cap: ${ATLAS_PORTAL_ASSISTANT_DAILY_CAP:1500}
   portal:
     # Organisation de l'équipe Atlas : demandes de démo, alertes et codes envoyés au nom
     # d'Atlas, organisation d'un super-administrateur sans org_id. Sur le serveur : BAYTEO

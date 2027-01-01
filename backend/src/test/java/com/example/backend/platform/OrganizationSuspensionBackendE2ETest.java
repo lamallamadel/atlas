@@ -5,16 +5,26 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.entity.Annonce;
 import com.example.backend.entity.ApiKeyEntity;
+import com.example.backend.entity.CustomDomainMappingEntity;
 import com.example.backend.entity.OrganizationEntity;
+import com.example.backend.entity.enums.AnnonceStatus;
+import com.example.backend.entity.enums.AnnonceType;
+import com.example.backend.portal.assistant.PortalAssistantSettings;
+import com.example.backend.repository.CustomDomainMappingRepository;
 import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.service.ApiKeyService;
+import com.example.backend.support.AgencyStates;
+import com.example.backend.utils.BackendE2ETestDataBuilder;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +47,10 @@ class OrganizationSuspensionBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private OrganizationRepository organizations;
     @Autowired private PlatformJournal journal;
     @Autowired private ApiKeyService apiKeys;
+    @Autowired private AgencyStates agencies;
+    @Autowired private CustomDomainMappingRepository domains;
+    @Autowired private BackendE2ETestDataBuilder testData;
+    @Autowired private PortalAssistantSettings assistant;
 
     @BeforeEach
     void setUp() {
@@ -200,5 +214,82 @@ class OrganizationSuspensionBackendE2ETest extends BaseBackendE2ETest {
                 .containsExactly(
                         org.assertj.core.groups.Tuple.tuple("ORG_REACTIVATED", "Erreur levée"),
                         org.assertj.core.groups.Tuple.tuple("ORG_SUSPENDED", "Fraude présumée"));
+    }
+
+    /**
+     * SF-33, CA-AGT-059 (partie {@code config}) : une agence suspendue n'a plus d'assistant sur son
+     * domaine, ne reçoit plus de visiteur depuis le portail commun, et retrouve les deux une fois
+     * réactivée, sans rien régler de nouveau.
+     */
+    @Test
+    void suspendedAgencyHasNoPortalAssistant() throws Exception {
+        String domain = "rif-suspension.atlas-test.invalid";
+        agencies.active(ORG);
+        CustomDomainMappingEntity m = new CustomDomainMappingEntity();
+        m.setOrgId(ORG);
+        m.setDomain(domain);
+        m.setDnsConfigured(true);
+        m.setStatus("active");
+        domains.save(m);
+        Annonce listing =
+                testData.annonceBuilder()
+                        .withOrgId(ORG)
+                        .withTitle("Appartement Malabata")
+                        .withType(AnnonceType.SALE)
+                        .withStatus(AnnonceStatus.PUBLISHED)
+                        .withCity("Tanger")
+                        .withPrice(new BigDecimal("1200000"))
+                        .withCurrency("MAD")
+                        .persist();
+        assistant.setEnabled(true);
+        try {
+            mockMvc.perform(
+                            put("/api/v1/agents/portal")
+                                    .header(TENANT_HEADER, ORG)
+                                    .with(asUser(ORG, "u-admin", "ADMIN"))
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"enabled\":true}"))
+                    .andExpect(status().isOk());
+            assistantConfig(domain).andExpect(jsonPath("$.enabled").value(true));
+            handoffOpen(listing.getId()).andExpect(jsonPath("$.open").value(true));
+
+            decide(ORG, "suspend", "Fraude présumée").andExpect(status().isOk());
+
+            assistantConfig(domain)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.enabled").value(false))
+                    .andExpect(content().string(not(containsString("Fraude"))));
+            mockMvc.perform(
+                            post("/api/v1/portal/assistant/conversations")
+                                    .with(
+                                            r -> {
+                                                r.setServerName(domain);
+                                                return r;
+                                            }))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value(containsString("ASSISTANT_OFF")));
+            // Suspendue, ses annonces ne sont plus publiques : il n'y a plus rien à transmettre.
+            handoffOpen(listing.getId()).andExpect(status().isNotFound());
+
+            decide(ORG, "reactivate", "Vérification faite").andExpect(status().isOk());
+            assistantConfig(domain).andExpect(jsonPath("$.enabled").value(true));
+            handoffOpen(listing.getId()).andExpect(jsonPath("$.open").value(true));
+        } finally {
+            assistant.setEnabled(false);
+        }
+    }
+
+    private ResultActions assistantConfig(String host) throws Exception {
+        return mockMvc.perform(
+                get("/api/v1/portal/assistant/config")
+                        .with(
+                                r -> {
+                                    r.setServerName(host);
+                                    return r;
+                                }));
+    }
+
+    private ResultActions handoffOpen(Long annonceId) throws Exception {
+        return mockMvc.perform(get("/api/v1/portal/assistant/annonces/" + annonceId + "/handoff"));
     }
 }

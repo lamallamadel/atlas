@@ -1,22 +1,25 @@
-import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, Output, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, OnInit, Output, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { DsIconComponent } from '../../../design-system/icons/ds-icon.component';
 import { TranslatePipe } from '../../../i18n/t.pipe';
 import { PortalI18nService } from '../../../i18n/portal-i18n.service';
-import { Listing, PortailService } from '../../../services/portail.service';
-import { AssistantStep, PortalAssistantService } from '../../../services/portal-assistant.service';
+import { FilterState, Listing, PortailService } from '../../../services/portail.service';
+import { AssistantStep, AssistantTrial, PortalAssistantConfig, PortalAssistantService } from '../../../services/portal-assistant.service';
 import { PUBLIC_CONTACT_CONSENT_TEXT, publicLeadErrorMessage } from '../../../services/vitrine.service';
 import { FactTopic, TOPIC_CODE, budgetPresets, factAnswer, stepsOf } from './assistant-answers';
 import { budgetOf, cityOf, noPreference, roomsOf, topicsOf, transactionOf, wantsContact, wantsSearch, wantsVisit } from './assistant-understanding';
 
-type Step = 'menu' | 'tx' | 'city' | 'budget' | 'rooms' | 'results' | 'contact' | 'sent' | 'wait';
+/** `off` : le serveur a refusé la conversation, la fenêtre ne propose plus rien. */
+type Step = 'menu' | 'tx' | 'city' | 'budget' | 'rooms' | 'results' | 'contact' | 'sent' | 'wait' | 'off';
 
 interface Message {
   from: 'VISITOR' | 'ASSISTANT';
   text: string;
-  links?: { title: string; price: string; meta: string; url: string }[];
+  links?: { id: string; title: string; price: string; meta: string; url: string }[];
+  /** Propose d'ouvrir le formulaire de contact de la fiche. */
+  cta?: boolean;
 }
 
 const TOPICS: { topic: FactTopic; label: string }[] = [
@@ -38,10 +41,21 @@ const TOPICS: { topic: FactTopic; label: string }[] = [
  * saisis sur l'annonce transmise, jamais les phrases de l'assistant : il les réécrit d'après la
  * fiche publiée (SF-33, EX-AGT-037 et EX-AGT-038). Coupé tant que le serveur ne l'ouvre pas.
  *
+ * Lot 2 : la première ouverture de la visite est comptée par le serveur, qui la refuse une fois le
+ * plafond du jour atteint (EX-AGT-040) ; la recherche passe par la route de l'assistant, que le
+ * serveur borne au domaine servi (EX-AGT-034) ; si l'annonceur a éteint son assistant, la fenêtre
+ * renvoie au formulaire de contact de la fiche au lieu de demander des coordonnées (EX-AGT-039).
+ *
  * Les choix proposés sont dans la conversation, sous le dernier message ; la zone de saisie reste
  * libre à tout moment. Un texte tapé est lu par mots connus (`assistant-understanding`).
  *
  * Sur le domaine propre d'une agence, il ne parle que des annonces de cette agence.
+ *
+ * En essai (`trial`, écran Agents IA de l'espace Pro, SF-33 UC-AGT2), la même fenêtre est posée
+ * dans la page, toujours ouverte. Elle lit les annonces publiées comme le fait le portail, mais
+ * n'envoie rien : une annonce trouvée s'ouvre dans la fenêtre au lieu de changer de page, la
+ * réservation de visite n'est pas ouverte, et le passage de main rend le texte que le serveur
+ * écrirait dans le dossier sans créer ni dossier, ni message, ni consentement.
  */
 @Component({
   selector: 'app-portal-assistant',
@@ -50,8 +64,9 @@ const TOPICS: { topic: FactTopic; label: string }[] = [
   imports: [FormsModule, RouterLink, TranslatePipe, DsIconComponent],
   templateUrl: './portal-assistant.component.html',
   styleUrl: './portal-assistant.component.scss',
+  host: { '[class.pa-embedded]': '!!trialSig()' },
 })
-export class PortalAssistantComponent {
+export class PortalAssistantComponent implements OnInit {
   private readonly i18n = inject(PortalI18nService);
   private readonly portail = inject(PortailService);
   private readonly assistant = inject(PortalAssistantService);
@@ -62,16 +77,38 @@ export class PortalAssistantComponent {
   /** Annonce ouverte ; absente sur la recherche. */
   @Input() set listing(value: Listing | null) {
     // Autre annonce : ses questions sont de nouveau proposées.
-    if (value?.id !== this.listingSig()?.id) this.asked.set([]);
+    if (value?.id !== this.listingSig()?.id) { this.asked.set([]); this.formOnly.set(false); }
     this.listingSig.set(value);
   }
   /** L'annonceur ouvre des créneaux en ligne : la visite passe par le panneau de la fiche. */
   @Input() canBookOnline = false;
+  /** Essai depuis l'espace Pro : rien n'est envoyé. Absent sur le portail. */
+  @Input() set trial(value: AssistantTrial | null) { this.trialSig.set(value); }
   @Output() visitRequested = new EventEmitter<void>();
+  /** L'annonceur ne reçoit pas de visiteur de l'assistant : la fiche ouvre son formulaire de contact. */
+  @Output() contactFormRequested = new EventEmitter<void>();
 
-  readonly config = toSignal(this.assistant.config(), { initialValue: null });
+  readonly trialSig = signal<AssistantTrial | null>(null);
+  private readonly served = toSignal(this.assistant.config(), { initialValue: null });
+  /** En essai, le mode est celui que l'administrateur a choisi, pas celui de l'hôte de la page. */
+  readonly config = computed<PortalAssistantConfig | null>(() => {
+    const t = this.trialSig();
+    return t ? { enabled: true, mode: t.mode, ai: false, agencyKey: t.agencyKey, agencyName: t.agencyName } : this.served();
+  });
+  /** Essai : l'annonce ouverte est-elle à l'agence qui essaie ? Le passage de main ne s'essaie que sur les siennes. */
+  readonly trialForeign = computed(() => {
+    const t = this.trialSig();
+    const l = this.listingSig();
+    return !!t && !!l && l.agency?.key !== t.agencyKey;
+  });
+  /** Essai : titre de l'annonce ouverte dans la fenêtre. */
+  readonly trialListing = computed(() => (this.trialSig() ? this.listingSig()?.title ?? null : null));
   private readonly listingSig = signal<Listing | null>(null);
   readonly open = signal(false);
+  /** Le serveur a refusé la conversation (plafond du jour, assistant éteint) : la fenêtre n'est plus proposée. */
+  readonly refused = signal(false);
+  /** L'annonceur de cette annonce ne reçoit pas par l'assistant : le menu propose son formulaire de contact. */
+  readonly formOnly = signal(false);
   readonly messages = signal<Message[]>([]);
   readonly step = signal<Step>('menu');
   readonly cities = signal<string[]>([]);
@@ -123,6 +160,14 @@ export class PortalAssistantComponent {
     });
   }
 
+  ngOnInit(): void {
+    // Essai : la fenêtre est posée dans la page, déjà ouverte, sans prendre le curseur.
+    if (this.trialSig()) {
+      this.open.set(true);
+      this.greet();
+    }
+  }
+
   private showLast(): void {
     const box = this.thread()?.nativeElement;
     if (!box) return;
@@ -134,6 +179,7 @@ export class PortalAssistantComponent {
 
   /** Le choix cliqué disparaît : le curseur revient à la saisie, sans ouvrir le clavier d'un téléphone. */
   private focusComposer(): void {
+    if (this.trialSig() && !this.messages().some(m => m.from === 'VISITOR')) return;
     if (document.activeElement === this.composer()?.nativeElement) return;
     const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     setTimeout(() => (touch ? this.thread() : this.composer())?.nativeElement.focus({ preventScroll: true }));
@@ -143,9 +189,28 @@ export class PortalAssistantComponent {
     this.open.set(true);
     if (!this.messages().length) this.greet();
     this.focusComposer();
+    // La conversation est comptée à la première ouverture de la visite ; l'essai ne compte rien.
+    if (!this.trialSig()) {
+      this.assistant.open().subscribe(r => { if (r === 'REFUSED') this.refuse(); });
+    }
   }
 
-  close(): void { this.open.set(false); }
+  /** Plafond du jour atteint ou assistant éteint entre-temps : une phrase, puis plus de fenêtre. */
+  private refuse(): void {
+    this.refused.set(true);
+    this.messages.set([]);
+    this.say(this.i18n.t('L’assistant n’est plus disponible aujourd’hui. Pour joindre un annonceur, utilisez le formulaire de contact de sa fiche.'), undefined, !!this.listingSig());
+    this.step.set('off');
+  }
+
+  /** Ouvre le formulaire de contact de la fiche, à la place du passage de main. */
+  contactForm(): void {
+    this.contactFormRequested.emit();
+    this.close();
+  }
+
+  /** En essai, la fenêtre fait partie de la page : elle ne se ferme pas. */
+  close(): void { if (!this.trialSig()) this.open.set(false); }
 
   @HostListener('document:keydown.escape')
   onEscape(): void { if (this.open()) this.close(); }
@@ -169,8 +234,9 @@ export class PortalAssistantComponent {
     this.say(text);
   }
 
-  private say(text: string, links?: Message['links']): void {
-    this.messages.update(m => [...m, { from: 'ASSISTANT', text, links }]);
+  /** `cta` : le message propose d'ouvrir le formulaire de contact de la fiche. */
+  private say(text: string, links?: Message['links'], cta = false): void {
+    this.messages.update(m => [...m, { from: 'ASSISTANT', text, links, ...(cta ? { cta } : {}) }]);
   }
 
   private hear(text: string): void {
@@ -220,20 +286,49 @@ export class PortalAssistantComponent {
     else this.note({ kind: 'QUESTION', topic: 'VISIT' });
     if (this.canBookOnline) {
       this.say(this.i18n.t('J’ouvre la réservation en ligne : choisissez un créneau libre.'));
+      if (this.trialSig()) {
+        this.say('Essai : la réservation en ligne s’ouvrirait ici. Aucune visite n’est réservée.');
+        return;
+      }
       this.visitRequested.emit();
       this.close();
     } else {
-      this.say(this.i18n.t('Les visites de cette annonce ne se réservent pas en ligne. Laissez vos coordonnées : l’annonceur vous propose un créneau.'));
-      this.step.set('contact');
+      this.toContact(this.i18n.t('Les visites de cette annonce ne se réservent pas en ligne. Laissez vos coordonnées : l’annonceur vous propose un créneau.'));
     }
   }
 
   startContact(typed = ''): void {
     this.hear(typed || this.i18n.t('Être recontacté(e)'));
     if (typed) this.noteText(typed);
-    this.say(this.i18n.t('Avec votre accord, je transmets votre demande et cette conversation à {annonceur}.', { annonceur: this.publisher() }));
+    this.toContact(this.i18n.t('Avec votre accord, je transmets votre demande et cette conversation à {annonceur}.', { annonceur: this.publisher() }));
+  }
+
+  /**
+   * Avant de demander des coordonnées, l'assistant vérifie que l'annonceur reçoit ses visiteurs :
+   * une agence qui a éteint son assistant reste jointe par le formulaire de contact de la fiche.
+   */
+  private toContact(intro: string): void {
+    const l = this.listingSig();
     this.error.set('');
-    this.step.set('contact');
+    if (this.trialSig() || !l) {
+      this.say(intro);
+      this.step.set('contact');
+      return;
+    }
+    this.step.set('wait');
+    this.assistant.handoffOpen(Number(l.id)).subscribe(open => {
+      if (!open) { this.toContactForm(); return; }
+      this.say(intro);
+      this.step.set('contact');
+    });
+  }
+
+  private toContactForm(): void {
+    this.formOnly.set(true);
+    // Le bouton du formulaire prend la place de « Être recontacté(e) » dans le menu, et y reste.
+    this.say(this.i18n.t('Pour cette annonce, utilisez le formulaire de contact de la fiche.'));
+    this.error.set('');
+    this.step.set('menu');
   }
 
   onEnter(event: Event): void {
@@ -390,13 +485,18 @@ export class PortalAssistantComponent {
     const c = this.config();
     this.step.set('wait');
     this.found.set(false);
-    this.portail.searchAnnonces({
+    const trial = this.trialSig();
+    const asked: FilterState = {
       tx: this.criteria.tx, ville: this.criteria.city, prixMin: null, prixMax: this.criteria.budgetMax,
       surfMin: null, surfMax: null, pieces: this.criteria.rooms, sort: 'recent', page: 1,
-      agence: c?.mode === 'AGENCY' ? (c.agencyKey ?? undefined) : undefined,
-    }).subscribe({
+      // Sur le portail, le serveur borne la recherche au domaine servi : l'écran n'a rien à passer.
+      // L'essai se fait depuis l'espace Pro : il nomme l'agence qui essaie.
+      agence: trial && c?.mode === 'AGENCY' ? (c.agencyKey ?? undefined) : undefined,
+    };
+    (trial ? this.portail.searchAnnonces(asked) : this.portail.assistantAnnonces(asked)).subscribe({
       next: res => {
         const links = res.content.slice(0, 3).map(l => ({
+          id: String(l.id),
           title: l.title,
           price: this.portail.formatPrice(l.price, l.tx),
           meta: [this.i18n.t(l.city), c?.mode === 'AGENCY' ? null : (l.agency?.name ?? this.i18n.t('Particulier'))].filter(Boolean).join(' · '),
@@ -425,6 +525,36 @@ export class PortalAssistantComponent {
     this.router.navigate(['/recherche'], { queryParams: q });
   }
 
+  /**
+   * Essai : l'annonce trouvée s'ouvre dans la fenêtre, comme sa fiche s'ouvrirait sur le portail.
+   * La conversation repart de zéro, ce que fait le portail en changeant de page.
+   */
+  openInTrial(id: string): void {
+    if (!this.trialSig()) return;
+    this.step.set('wait');
+    this.portail.getListingById(id).subscribe({
+      next: l => {
+        this.listing = l;
+        this.canBookOnline = false;
+        this.said.length = 0;
+        this.resetCriteria();
+        this.error.set('');
+        this.messages.set([]);
+        this.greet();
+        this.step.set('menu');
+        // Lecture seule : l'essai dit ce que l'assistant dirait, sans jamais réserver.
+        this.portail.visitSlots(l.id).subscribe({
+          next: a => { this.canBookOnline = !!a?.enabled; },
+          error: () => { this.canBookOnline = false; },
+        });
+      },
+      error: () => {
+        this.say(this.i18n.t("L'annonce n'est plus publiée : le bien est peut-être vendu ou loué."));
+        this.step.set('results');
+      },
+    });
+  }
+
   backToMenu(): void {
     this.error.set('');
     this.step.set('menu');
@@ -441,6 +571,33 @@ export class PortalAssistantComponent {
     this.sending.set(true);
     this.error.set('');
     const tx = this.criteria.tx;
+    const trial = this.trialSig();
+    if (trial) {
+      // Essai : ni nom, ni téléphone, ni e-mail ne quittent la page.
+      trial.handoff({
+        annonceId: Number(l.id),
+        criteria: tx ? {
+          transaction: tx === 'vente' ? 'SALE' : 'RENT',
+          city: this.criteria.city || null,
+          budgetMax: this.criteria.budgetMax,
+          rooms: this.criteria.rooms || null,
+        } : null,
+        steps: stepsOf(this.said, Number(l.id)),
+      }).subscribe({
+        next: text => {
+          this.sending.set(false);
+          this.say(`Essai : aucun dossier n’a été créé. Voici ce que ${this.publisher()} lirait dans le dossier :`);
+          this.say(text);
+          this.form = { name: '', phone: '', email: '', consent: false };
+          this.step.set('sent');
+        },
+        error: () => {
+          this.sending.set(false);
+          this.error.set('L’essai du passage de main n’a pas répondu. Réessayez dans un instant.');
+        },
+      });
+      return;
+    }
     this.assistant.handoff({
       annonceId: Number(l.id),
       name: this.form.name.trim(),
@@ -464,6 +621,11 @@ export class PortalAssistantComponent {
       },
       error: err => {
         this.sending.set(false);
+        // L'agence a éteint son assistant pendant la conversation : rien n'est transmis.
+        if (err?.status === 409 && String(err?.error?.detail ?? '').startsWith('ASSISTANT_OFF')) {
+          this.toContactForm();
+          return;
+        }
         this.error.set(publicLeadErrorMessage(err));
       },
     });

@@ -91,12 +91,29 @@
   font-size: var(--ds-text-sm);
   text-decoration: none;
 }
-.pa-links a:hover { border-color: var(--ds-marine); }
+.pa-links a:hover, .pa-result:hover { border-color: var(--ds-marine); }
+/* Essai : même carte qu'un lien, mais c'est un bouton (l'annonce s'ouvre dans la fenêtre). */
+.pa-result {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--ds-space-1) var(--ds-space-3);
+  width: 100%;
+  padding: var(--ds-space-3);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: none;
+  color: var(--ds-text);
+  font: inherit;
+  font-size: var(--ds-text-sm);
+  text-align: start;
+  cursor: pointer;
+}
 .pa-link-title { font-weight: 600; overflow-wrap: anywhere; }
 .pa-link-price { color: var(--ds-primary); font-weight: 600; white-space: nowrap; }
 .pa-link-meta { grid-column: 1 / -1; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
 
 .pa-chips { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+.pa-cta { margin-top: var(--ds-space-2); }
 .pa-chip {
   min-height: 36px;
   padding: var(--ds-space-1) var(--ds-space-3);
@@ -183,4 +200,42 @@
   :host { inset-inline: var(--ds-space-2); inset-block-end: var(--ds-space-2); }
   .pa-launcher { width: 100%; justify-content: center; }
   .pa-panel { width: 100%; height: calc(100dvh - 88px); }
+}
+
+/* Essai dans l'espace Pro (écran Agents IA) : la fenêtre est posée dans la page, toujours ouverte. */
+:host(.pa-embedded) { position: static; display: block; z-index: auto; }
+:host(.pa-embedded) .pa-panel { width: 100%; height: min(640px, 78dvh); box-shadow: var(--ds-shadow-sm); }
+.pa-trial { color: var(--ds-text); font-weight: 600; }
+
+/* Les classes .at-* ne sont chargées qu'avec le portail public : l'essai en reprend le nécessaire. */
+:host(.pa-embedded) .at-form-group { display: flex; flex-direction: column; gap: var(--ds-space-1); }
+:host(.pa-embedded) .at-form-label { font-size: var(--ds-text-sm); font-weight: 600; color: var(--ds-text); }
+:host(.pa-embedded) .at-req { color: var(--ds-error); }
+:host(.pa-embedded) .at-form-input {
+  width: 100%;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  background: var(--ds-surface-2);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  color: var(--ds-text);
+  font: inherit;
+  font-size: var(--ds-text-sm);
+}
+:host(.pa-embedded) .at-form-input:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 1px; }
+:host(.pa-embedded) .at-consent-label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-text-sm);
+  line-height: 1.5;
+  color: var(--ds-text-muted);
+}
+:host(.pa-embedded) .at-consent-label input { flex: none; width: 16px; height: 16px; margin-top: 2px; accent-color: var(--ds-marine); }
+:host(.pa-embedded) .at-error-banner {
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 1px solid var(--ds-error);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-error-hl);
+  color: var(--ds-text);
+  font-size: var(--ds-text-sm);
 }

@@ -1,22 +1,28 @@
-@if (config()?.enabled) {
-  @if (!open()) {
+@if (config()?.enabled && (open() || !refused())) {
+  @if (!open() && !trialSig()) {
     <button type="button" class="at-btn at-btn-primary pa-launcher" aria-haspopup="dialog" (click)="openPanel()">
       {{ 'Une question ? L’assistant répond' | t }}
     </button>
   } @else {
-    <section class="pa-panel" role="dialog" aria-labelledby="pa-title">
+    <section class="pa-panel" [attr.role]="trialSig() ? 'region' : 'dialog'" aria-labelledby="pa-title">
       <header class="pa-head">
         <div>
           <h2 id="pa-title" class="pa-title">{{ title() }}</h2>
           <p class="pa-subtitle">{{ 'Réponses automatiques, sans IA' | t }}</p>
         </div>
-        <button type="button" class="pa-close" (click)="close()" [attr.aria-label]="'Fermer l’assistant' | t">
-          <ds-icon name="close" [size]="20" aria-hidden="true"></ds-icon>
-        </button>
+        @if (!trialSig()) {
+          <button type="button" class="pa-close" (click)="close()" [attr.aria-label]="'Fermer l’assistant' | t">
+            <ds-icon name="close" [size]="20" aria-hidden="true"></ds-icon>
+          </button>
+        }
       </header>
 
       <div #thread class="pa-thread" tabindex="0" role="region" [attr.aria-label]="'Conversation' | t">
         <p class="pa-notice">{{ 'Assistant automatique, sans IA : il répond seulement avec ce qui est écrit sur les annonces. Rien n’est gardé tant que vous ne demandez pas à être recontacté(e).' | t }}</p>
+
+        @if (trialListing(); as opened) {
+          <p class="pa-notice pa-trial" dir="auto">Essai sur l’annonce : {{ opened }}</p>
+        }
 
         <ol class="pa-log" aria-live="polite">
           @for (m of messages(); track $index) {
@@ -27,14 +33,28 @@
                 <ul class="pa-links">
                   @for (k of m.links; track k.url) {
                     <li>
-                      <a [routerLink]="k.url" (click)="close()">
-                        <span class="pa-link-title">{{ k.title }}</span>
-                        <span class="pa-link-price"><bdi>{{ k.price }}</bdi></span>
-                        <span class="pa-link-meta">{{ k.meta }}</span>
-                      </a>
+                      @if (trialSig()) {
+                        <!-- Essai : l'annonce s'ouvre dans la fenêtre, ce n'est pas un lien vers une autre page. -->
+                        <button type="button" class="pa-result" (click)="openInTrial(k.id)">
+                          <span class="pa-link-title">{{ k.title }}</span>
+                          <span class="pa-link-price"><bdi>{{ k.price }}</bdi></span>
+                          <span class="pa-link-meta">{{ k.meta }}</span>
+                        </button>
+                      } @else {
+                        <a [routerLink]="k.url" (click)="close()">
+                          <span class="pa-link-title">{{ k.title }}</span>
+                          <span class="pa-link-price"><bdi>{{ k.price }}</bdi></span>
+                          <span class="pa-link-meta">{{ k.meta }}</span>
+                        </a>
+                      }
                     </li>
                   }
                 </ul>
+              }
+              @if (m.cta) {
+                <div class="pa-chips pa-cta">
+                  <button type="button" class="pa-chip pa-main" (click)="contactForm()">{{ 'Ouvrir le formulaire de contact' | t }}</button>
+                </div>
               }
             </li>
           }
@@ -52,7 +72,11 @@
               }
               <div class="pa-chips">
                 <button type="button" class="pa-chip pa-main" (click)="visit()">{{ 'Réserver une visite' | t }}</button>
-                <button type="button" class="pa-chip pa-main" (click)="startContact()">{{ 'Être recontacté(e)' | t }}</button>
+                @if (formOnly()) {
+                  <button type="button" class="pa-chip pa-main" (click)="contactForm()">{{ 'Ouvrir le formulaire de contact' | t }}</button>
+                } @else {
+                  <button type="button" class="pa-chip pa-main" (click)="startContact()">{{ 'Être recontacté(e)' | t }}</button>
+                }
                 <button type="button" class="pa-chip" (click)="startSearch()">{{ 'Chercher un autre bien' | t }}</button>
               </div>
             } @else {
@@ -95,7 +119,7 @@
           }
           @case ('results') {
             <div class="pa-chips">
-              @if (found() && config()?.mode !== 'AGENCY') {
+              @if (found() && config()?.mode !== 'AGENCY' && !trialSig()) {
                 <button type="button" class="pa-chip pa-main" (click)="seeAll()">{{ 'Voir tous les résultats' | t }}</button>
               }
               <button type="button" class="pa-chip" (click)="startSearch()">{{ 'Recommencer la recherche' | t }}</button>
@@ -103,7 +127,16 @@
             </div>
           }
           @case ('contact') {
+            @if (trialForeign()) {
+              <p class="pa-hint pa-trial">Essai : le passage de main s’essaie sur une annonce de votre agence. Cherchez l’une de vos annonces, ou passez en mode «&nbsp;Domaine de l’agence&nbsp;».</p>
+              <div class="pa-chips">
+                <button type="button" class="pa-chip" (click)="backToMenu()">{{ 'Autre chose' | t }}</button>
+              </div>
+            } @else {
             <form class="pa-form" (ngSubmit)="handoff()">
+              @if (trialSig()) {
+                <p class="pa-hint pa-trial">Essai : vos coordonnées ne quittent pas cette page, rien n’est envoyé.</p>
+              }
               <p class="pa-hint">{{ 'Votre demande et cette conversation seront transmises à {annonceur}.' | t: { annonceur: publisher() } }}</p>
               <div class="at-form-group">
                 <label class="at-form-label" for="pa-name">{{ 'Votre nom' | t }} <span class="at-req">*</span></label>
@@ -130,11 +163,14 @@
                 <button type="button" class="pa-chip" (click)="backToMenu()">{{ 'Annuler' | t }}</button>
               </div>
             </form>
+            }
           }
           @case ('sent') {
             <div class="pa-chips">
               <button type="button" class="pa-chip" (click)="backToMenu()">{{ 'Autre chose' | t }}</button>
-              <button type="button" class="pa-chip" (click)="close()">{{ 'Fermer' | t }}</button>
+              @if (!trialSig()) {
+                <button type="button" class="pa-chip" (click)="close()">{{ 'Fermer' | t }}</button>
+              }
             </div>
           }
         }
@@ -143,6 +179,7 @@
         }
       </div>
 
+      @if (!refused()) {
       <form class="pa-composer" (ngSubmit)="send()">
         <label class="pa-sr" for="pa-question">{{ 'Votre message' | t }}</label>
         <textarea #composer id="pa-question" name="question" rows="1" maxlength="600" [placeholder]="'Écrivez votre message…' | t"
@@ -151,6 +188,7 @@
           <ds-icon name="send" [size]="20" aria-hidden="true"></ds-icon>
         </button>
       </form>
+      }
     </section>
   }
 }

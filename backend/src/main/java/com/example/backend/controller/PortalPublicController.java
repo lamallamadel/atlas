@@ -3,7 +3,6 @@ package com.example.backend.controller;
 import com.example.backend.dto.PortalLeadRequest;
 import com.example.backend.dto.PublicAnnonceResponse;
 import com.example.backend.entity.Annonce;
-import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.service.AnnonceReportService;
 import com.example.backend.service.AnnonceService;
 import com.example.backend.service.PublicLeadService;
@@ -14,9 +13,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.Map;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -35,6 +31,7 @@ public class PortalPublicController {
     private final com.example.backend.mandate.PropertyListingService propertyListings;
     private final com.example.backend.branding.AgencyBrandService brands;
     private final com.example.backend.service.PortalOverviewService overview;
+    private final com.example.backend.portal.PortalAnnonceSearch search;
 
     public PortalPublicController(
             AnnonceService annonceService,
@@ -43,8 +40,10 @@ public class PortalPublicController {
             com.example.backend.service.AnnonceMediaService annonceMediaService,
             com.example.backend.mandate.PropertyListingService propertyListings,
             com.example.backend.branding.AgencyBrandService brands,
-            com.example.backend.service.PortalOverviewService overview) {
+            com.example.backend.service.PortalOverviewService overview,
+            com.example.backend.portal.PortalAnnonceSearch search) {
         this.overview = overview;
+        this.search = search;
         this.propertyListings = propertyListings;
         this.brands = brands;
         this.annonceService = annonceService;
@@ -81,80 +80,31 @@ public class PortalPublicController {
         // Portail inter-agences : aucun filtre d'organisation sur /api/v1/portal/**
         // (HibernateFilterInterceptor), la recherche couvre toutes les agences.
         try {
-            String[] sortParams = sort.split(",");
-            String sortField = SORTABLE.contains(sortParams[0]) ? sortParams[0] : "id";
-            Sort.Direction direction =
-                    sortParams.length > 1 && sortParams[1].equalsIgnoreCase("asc")
-                            ? Sort.Direction.ASC
-                            : Sort.Direction.DESC;
-            Pageable pageable =
-                    PageRequest.of(
-                            Math.max(page, 0),
-                            Math.min(Math.max(size, 1), 50),
-                            Sort.by(direction, sortField).and(Sort.by(Sort.Direction.DESC, "id")));
-
-            // Tous les critères sont appliqués en base, avant la pagination : le total et les
-            // pages correspondent toujours à la recherche.
-            // Lot 4 : page d'une agence, ses seules annonces (toutes, même si un autre annonceur
-            // publie le même bien). Agence inconnue : aucune annonce, jamais tout le portail.
-            String agencyOrgId = null;
-            if (agency != null && !agency.isBlank()) {
-                agencyOrgId =
-                        brands.byKey(com.example.backend.branding.AgencyBrand.keyOf(agency))
-                                .map(com.example.backend.branding.AgencyBrand::orgId)
-                                .orElse(NO_AGENCY);
-            }
-            AnnonceService.PortalFilters filters =
-                    new AnnonceService.PortalFilters(
-                            priceMin,
-                            priceMax,
-                            surfaceMin,
-                            surfaceMax,
-                            rooms,
-                            category,
-                            district,
-                            agencyOrgId,
-                            features,
-                            AnnonceService.MapBounds.of(minLat, minLng, maxLat, maxLng));
-            Page<Annonce> results =
-                    annonceService.findAll(
-                            AnnonceStatus.PUBLISHED,
-                            q,
-                            city,
-                            type,
-                            pageable,
-                            agencyOrgId == null,
-                            filters);
-            java.util.Map<Long, java.util.List<Long>> photos =
-                    annonceMediaService.uploadedPhotoIds(
-                            results.getContent().stream().map(Annonce::getId).toList());
-            java.util.Map<Long, com.example.backend.mandate.PropertyListingService.ListingInfo>
-                    info = propertyListings.listingInfo(results.getContent());
-            java.util.Map<String, com.example.backend.branding.AgencyBrand> brandByOrg =
-                    agencyBrands(results.getContent());
+            // Lot 4 : page d'une agence, ses seules annonces. Agence inconnue : aucune annonce,
+            // jamais tout le portail.
             return ResponseEntity.ok(
-                    results.map(
-                            a -> {
-                                var i = info.get(a.getId());
-                                return PublicAnnonceResponse.from(
-                                                a,
-                                                photos.getOrDefault(a.getId(), java.util.List.of()))
-                                        .withListingInfo(
-                                                i == null ? null : i.agencyName(),
-                                                i == null ? null : i.rooms())
-                                        .withAgency(
-                                                com.example.backend.branding.PublicAgency.from(
-                                                        "OWNER".equals(a.getPublisherKind())
-                                                                ? null
-                                                                : brandByOrg.get(a.getOrgId())));
-                            }));
+                    search.search(
+                            new com.example.backend.portal.PortalAnnonceSearch.Query(
+                                    q,
+                                    city,
+                                    type,
+                                    priceMin,
+                                    priceMax,
+                                    surfaceMin,
+                                    surfaceMax,
+                                    rooms,
+                                    category,
+                                    district,
+                                    search.agencyOrgId(agency),
+                                    features,
+                                    AnnonceService.MapBounds.of(minLat, minLng, maxLat, maxLng),
+                                    page,
+                                    size,
+                                    sort)));
         } finally {
             TenantContext.clear();
         }
     }
-
-    /** Organisation qui n'existe pas : filtre d'une agence inconnue (résultat vide). */
-    static final String NO_AGENCY = "\u0000none";
 
     private java.util.Map<String, com.example.backend.branding.AgencyBrand> agencyBrands(
             java.util.List<Annonce> page) {
@@ -164,10 +114,6 @@ public class PortalPublicController {
                         .map(Annonce::getOrgId)
                         .toList());
     }
-
-    /** Colonnes de tri acceptées ; toute autre valeur retombe sur les plus récentes. */
-    static final java.util.Set<String> SORTABLE =
-            java.util.Set.of("id", "price", "surface", "createdAt");
 
     @GetMapping("/overview")
     @Operation(

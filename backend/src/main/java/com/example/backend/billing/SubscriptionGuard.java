@@ -89,6 +89,13 @@ public class SubscriptionGuard implements HandlerInterceptor {
                 && path.startsWith("/api/v1/integrations/llm/agency/settings")) {
             return false;
         }
+        // Essai d'un agent IA : une lecture faite en POST, qui n'écrit rien (SF-33, EX-AGT-020).
+        // Allumer et régler un agent IA, sous le même préfixe, restent des écritures.
+        if ("POST".equals(method)
+                && path.startsWith("/api/v1/agents/")
+                && path.endsWith("/preview")) {
+            return false;
+        }
         if (WRITING_EXCEPTIONS.stream().anyMatch(path::startsWith)) {
             return true;
         }

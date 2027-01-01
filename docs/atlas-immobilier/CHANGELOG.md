@@ -11,6 +11,27 @@
 - Aide : la page « Dossiers » décrit les deux cartes, en français et en arabe.
 - SF-03 : EX-CRM-070 à 075 faites, R-CRM-20 à 22 tenues, CA-CRM-33 à 38. Parcours 52, et un contrôle ajouté au parcours 06.
 - Pas encore là : montrer l'estimation révisée au propriétaire (décision à prendre) ; le net vendeur d'un mandat papier ou verbal, faute d'honoraires enregistrés ; le workflow propre au mandat de location (question Q5).
+# Changelog — agents-ia-sf33-lot-2-assistant-par-agence-2027-01-01
+
+- Assistant du portail, agence par agence. Sur le portail commun, l'assistant ne transmet un visiteur qu'à une agence qui a allumé son assistant. Sinon, ses annonces restent citées et la fenêtre dit « Pour cette annonce, utilisez le formulaire de contact de la fiche. », avec le bouton « Ouvrir le formulaire de contact » ; aucune coordonnée n'est demandée. Une annonce de particulier reçoit toujours.
+- Plafond de conversations par jour : par agence sur son domaine (réglable par l'administrateur, de 10 à 2 000, 200 par défaut) et pour le portail commun (1 500 par défaut). La première ouverture de la fenêtre pendant une visite est comptée, sans adresse ni identifiant de visiteur. Le plafond atteint, la fenêtre n'est plus proposée jusqu'au lendemain (heure du Maroc) ; le formulaire de contact reste.
+- Sur le domaine d'une agence, c'est maintenant le serveur qui limite la recherche de l'assistant aux annonces de cette agence, quoi que l'écran envoie.
+- Écran « Agents IA » : l'onglet « Réglages » de l'assistant du portail a une section « Sur votre domaine » avec le champ « Conversations par jour, au plus » ; le manager et l'accès support le lisent. L'historique garde chaque changement de plafond. La carte compte les conversations et les visiteurs transmis sur 7 jours.
+- Serveur : `POST /api/v1/portal/assistant/conversations` (204, 409 `ASSISTANT_OFF`, 429 `ASSISTANT_DAILY_CAP`), `GET /api/v1/portal/assistant/annonces`, `GET /api/v1/portal/assistant/annonces/{id}/handoff` ; le passage de main répond 409 `ASSISTANT_OFF` quand l'agence de l'annonce est éteinte, en lecture seule ou sans le module ; `PUT /api/v1/agents/portal` accepte `settings.dailyCap`. Migration `V271` : table `portal_assistant_day`, sans donnée personnelle.
+- Déploiement : le plafond du portail commun se règle par `ATLAS_PORTAL_ASSISTANT_DAILY_CAP`. Là où l'assistant est déjà ouvert, les agences qui n'ont pas allumé leur assistant ne reçoivent plus de visiteur par lui, seulement par le formulaire de contact.
+- Pas encore là : l'assistant sur l'accueil, l'accord qui nomme l'agence, les doublons, le signalement depuis la conversation, les langues, l'arabe relu et le parcours Playwright (suite du lot 2) ; « Devenus visite » et « à traiter » de la carte.
+- SF-33 : EX-AGT-034 (serveur), 039 et 040 faites ; CA-AGT-013, 018, 019 et la partie `config` de CA-AGT-059.
+
+# Changelog — agents-ia-sf33-lot-1-reglages-essai-2027-01-01
+
+- Écran « Agents IA » : chaque carte ouvre la page de son agent IA (`/pro/agents-ia/{agent}`), avec trois onglets. « Réglages » : ce que fait l'agent IA, ce qu'il ne fait jamais, ce qui se passe s'il est éteint, son état, et l'interrupteur pour l'administrateur. « Essayer » : l'essai. « Historique » : les 50 derniers allumages et extinctions, avec leur auteur.
+- Essai de l'assistant du portail, pour l'administrateur et le manager : la fenêtre du portail est posée dans la page, sous le bandeau « Essai : rien n'est envoyé, aucun dossier n'est créé. ». On choisit le mode (portail commun ou domaine de l'agence) et la langue (français ou arabe), puis on converse comme un visiteur, jusqu'au passage de main.
+- L'essai n'écrit rien : ni dossier, ni message, ni consentement, ni chiffre. Les coordonnées saisies ne quittent pas le navigateur ; à la place de l'envoi, la fenêtre affiche le texte que l'agent aurait lu dans le dossier. La réservation d'une visite n'est pas ouverte.
+- Le passage de main ne s'essaie que sur une annonce publiée de l'agence. Une agence en lecture seule garde l'essai ; une agence suspendue non. L'équipe Atlas n'essaie pas, même en accès support. Les trois autres agents IA n'ont pas encore d'essai.
+- Serveur : `POST /api/v1/agents/{key}/preview` (lecture faite en POST, exemptée du garde de lecture seule) et `GET /api/v1/agents/{key}/history` ; le nom de l'auteur est gardé dans la trace d'audit de chaque allumage. Aucune migration.
+- Corrigé au passage : dans les notes de l'écran Agents IA, les liens n'avaient pas assez de contraste en thème sombre.
+- Pas encore là : le plafond et les langues de l'assistant (lot 2), l'interrupteur de l'IA et le jeu d'essai (lot 7), les chiffres sur 7 jours et le « à traiter » de chaque carte (lots 2 à 5).
+- SF-33 : EX-AGT-020 et 021 faites pour l'assistant du portail ; CA-AGT-008, 061 et 063. Parcours 51.
 # Changelog — dossiers-par-type-lot-7-financement-2027-01-01
 
 - Financement de l'acquéreur et solvabilité du locataire, derrière un module coupé par défaut (`module.dossier_finance`) : aucune agence ne les voit tant que le module ne lui est pas ouvert, et il ne s'ouvre qu'après l'avis du juriste (loi 09-08). Décision D15 de SF-03.
