@@ -8,6 +8,7 @@ import { TransitionRuleFormComponent } from './transition-rule-form/transition-r
 import { WorkflowPreviewComponent } from './workflow-preview/workflow-preview.component';
 import { dossierTypeOptions } from '../../utils/dossier-types';
 import { PieceRulesComponent } from './piece-rules.component';
+import { EffortThresholdRuleComponent } from './effort-threshold-rule.component';
 
 /** Types dont l'agence règle le parcours : libellés du référentiel unique (SF-03 EX-CRM-047). */
 export const CASE_TYPES = dossierTypeOptions(['CRM_LEAD_BUY', 'CRM_LEAD_RENT', 'CRM_LEAD', 'CRM_MANDATE_SALE', 'CRM_MANDATE_RENT']);
@@ -30,7 +31,7 @@ export const REQUIRABLE = [
   selector: 'app-workflow-rules',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, WriteActionDirective, WorkflowGraphComponent, TransitionRuleFormComponent, WorkflowPreviewComponent, PieceRulesComponent],
+  imports: [DsBadgeComponent, DsButtonComponent, DsCardComponent, DsSkeletonComponent, WriteActionDirective, WorkflowGraphComponent, TransitionRuleFormComponent, WorkflowPreviewComponent, PieceRulesComponent, EffortThresholdRuleComponent],
   template: `
     <div class="wr">
       <label class="ds-field wr-type">
@@ -181,6 +182,7 @@ export const REQUIRABLE = [
         </ds-card>
       }
       <app-piece-rules [caseType]="caseType()"></app-piece-rules>
+      <app-effort-threshold-rule [caseType]="caseType()"></app-effort-threshold-rule>
     </div>
   `,
   styles: [`

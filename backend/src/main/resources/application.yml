@@ -184,7 +184,7 @@ atlas:
   # Décision du 14/12/2026 : Coop habitat et API publique masqués au lancement ; marque blanche
   # et IA restent actives. Liste de clés du catalogue Feature, séparées par des virgules.
   features:
-    off-by-default: ${ATLAS_FEATURES_OFF_BY_DEFAULT:module.coop_habitat,module.meeting,module.agent.portal,module.agent.follow_up,module.agent.valuation,module.agent.syndication}
+    off-by-default: ${ATLAS_FEATURES_OFF_BY_DEFAULT:module.coop_habitat,module.meeting,module.agent.portal,module.agent.follow_up,module.agent.valuation,module.agent.syndication,module.dossier_finance}
   # Serveur de visio d'Atlas Meeting (LiveKit, ADR 0016, infra/livekit). Sans ces trois valeurs,
   # la salle n'est pas proposée ; réunions et absences marchent. Secret de 32 caractères au moins.
   video:

@@ -448,4 +448,58 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
         jdbc.update("UPDATE dossier SET status = 'WON' WHERE id = ?", outside.getId());
         assertThat(violated()).contains("statut-du-workflow");
     }
+
+    @Test
+    void financeRowNegativeEmptyOrMixingBothKinds() {
+        String rule = "financement-solvabilite-coherent";
+        Dossier d = dossier(DossierStatus.QUALIFIED);
+        jdbc.update(
+                "INSERT INTO dossier_finance (org_id, dossier_id, down_payment, loan_amount,"
+                        + " bank_agreement, created_at, updated_at) VALUES (?, ?, 400000, 1200000,"
+                        + " 'IN_PROGRESS', ?, ?)",
+                ORG,
+                d.getId(),
+                now,
+                now);
+        assertThat(violated()).doesNotContain(rule);
+
+        // Un financement et une solvabilité sur la même ligne.
+        jdbc.update(
+                "UPDATE dossier_finance SET monthly_net_income = 18000 WHERE dossier_id = ?",
+                d.getId());
+        assertThat(violated()).contains(rule);
+        jdbc.update(
+                "UPDATE dossier_finance SET monthly_net_income = NULL WHERE dossier_id = ?",
+                d.getId());
+        assertThat(violated()).doesNotContain(rule);
+
+        // Un montant négatif.
+        jdbc.update("UPDATE dossier_finance SET loan_amount = -1 WHERE dossier_id = ?", d.getId());
+        assertThat(violated()).contains(rule);
+
+        // Une ligne vide : effacer supprime la ligne, il n'en reste pas de coquille.
+        jdbc.update(
+                "UPDATE dossier_finance SET down_payment = NULL, loan_amount = NULL,"
+                        + " bank_agreement = NULL WHERE dossier_id = ?",
+                d.getId());
+        assertThat(violated()).contains(rule);
+        jdbc.update("DELETE FROM dossier_finance WHERE dossier_id = ?", d.getId());
+        assertThat(violated()).doesNotContain(rule);
+
+        // La base refuse elle-même la ligne d'une autre agence.
+        assertThatThrownBy(
+                        () ->
+                                jdbc.update(
+                                        "INSERT INTO dossier_finance (org_id, dossier_id,"
+                                                + " down_payment, created_at, updated_at) VALUES"
+                                                + " (?, ?, 1, ?, ?)",
+                                        OTHER,
+                                        d.getId(),
+                                        now,
+                                        now))
+                .satisfies(
+                        e ->
+                                assertThat(String.valueOf(e.getMessage()))
+                                        .containsIgnoringCase("fk_dossier_finance_dossier"));
+    }
 }

@@ -8,6 +8,17 @@
 - Corrigé au passage : dans les notes de l'écran Agents IA, les liens n'avaient pas assez de contraste en thème sombre.
 - Pas encore là : le plafond et les langues de l'assistant (lot 2), l'interrupteur de l'IA et le jeu d'essai (lot 7), les chiffres sur 7 jours et le « à traiter » de chaque carte (lots 2 à 5).
 - SF-33 : EX-AGT-020 et 021 faites pour l'assistant du portail ; CA-AGT-008, 061 et 063. Parcours 51.
+# Changelog — dossiers-par-type-lot-7-financement-2027-01-01
+
+- Financement de l'acquéreur et solvabilité du locataire, derrière un module coupé par défaut (`module.dossier_finance`) : aucune agence ne les voit tant que le module ne lui est pas ouvert, et il ne s'ouvre qu'après l'avis du juriste (loi 09-08). Décision D15 de SF-03.
+- Dossier d'achat : apport, crédit envisagé, accord de principe de la banque. Le serveur calcule la part de l'apport dans le budget du projet et ce qui manque pour le couvrir. Dossier de location : situation professionnelle, profession, revenu mensuel net. Le serveur calcule le taux d'effort (loyer du projet sur revenu net) et dit s'il dépasse le seuil de l'agence. Rien ne bloque une étape.
+- Fiche du dossier : carte « Financement » ou « Solvabilité » sous « Son projet ». Les montants sont masqués à l'ouverture ; « Afficher » les montre avec une jauge et une phrase de lecture, « Masquer » les retire. « Modifier » et « Effacer » (avec confirmation) sont sur la carte révélée.
+- Accès : l'agent à qui le dossier est attribué, les managers et l'administrateur. Un agent collègue voit que la carte est renseignée, par qui et quand, sans montant (403 `FINANCE_RESTRICTED` à la lecture). Le comptable et l'équipe Atlas n'y ont pas accès.
+- Traces : chaque affichage des montants écrit une consultation dans le journal de l'agence. L'historique du dossier dit « … a mis à jour le financement » ou « … a effacé la solvabilité ». Aucune trace ne porte un montant.
+- Règles des dossiers : pour le type Location, l'administrateur règle le seuil du taux d'effort, de 10 à 60 %, 33 % par défaut.
+- Serveur : `GET /api/v1/dossiers/{id}/finance/state`, `GET`, `PUT`, `DELETE /api/v1/dossiers/{id}/finance`, `GET`, `PUT /api/v1/dossier-finance/settings`. Migration V270 : table `dossier_finance`, une ligne au plus par dossier, supprimée avec lui. Les montants ne figurent ni dans la fiche du dossier, ni dans la liste, ni dans les exports, ni dans l'API publique ; un test échoue si un autre paquet du serveur lit cette table.
+- Déploiement : un serveur qui définit `ATLAS_FEATURES_OFF_BY_DEFAULT` doit y ajouter `module.dossier_finance` avant la mise en production, car la variable remplace la liste par défaut ; sinon le module s'ouvre à toutes les agences. La migration V270 se passe à la main, comme les autres (ADR 0007).
+- Pas encore là : l'avis du juriste sur la finalité, la durée de conservation et l'effacement à la clôture (question Q6 de SF-03) ; le chiffrement de ces colonnes en base ; le financement dans l'aperçu de la liste, volontairement absent ; le paragraphe du centre d'aide, à écrire quand le module s'ouvrira.
 # Changelog — pieces-mandat-signe-en-ligne-2027-01-01
 
 - Correction. La pièce « Mandat signé » n'est plus reçue que si les deux parties ont fini de signer le mandat en ligne sur Atlas. Avant, elle passait à « Reçue » avec la mention « Signé sur Atlas le … » dès que le mandat portait une date de signature, donc aussi quand l'agence déclarait une signature sur papier ou passait le dossier à « Mandat signé », sans document ni mention « Vue sur place » (contraire à R-CRM-15).

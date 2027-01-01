@@ -40,6 +40,9 @@ class EntitlementDefaultsTest {
                         "module.agent.follow_up",
                         "module.agent.valuation",
                         "module.agent.syndication")
+                // SF-03, R-CRM-19 : financement et solvabilité, fermés tant que le juriste n'a pas
+                // validé.
+                .contains("module.dossier_finance")
                 .doesNotContain("addon.public_api");
     }
 
