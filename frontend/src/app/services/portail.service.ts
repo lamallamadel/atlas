@@ -527,8 +527,13 @@ export class PortailService {
   }
 
   formatPrice(price: number, tx: 'vente' | 'location'): string {
-    if (tx === 'location') return this.i18n.num(price) + ' ' + this.i18n.t('MAD/mois');
-    if (price >= 1000000)  return (price / 1000000).toFixed(price % 1000000 === 0 ? 0 : 2) + ' ' + this.i18n.t('M MAD');
-    return this.i18n.num(price) + ' ' + this.i18n.t('MAD');
+    return formatPortalPrice(this.i18n, price, tx);
   }
+}
+
+/** Prix d'une annonce dans la langue de `i18n` : celle du portail, ou celle de la fenêtre de l'assistant. */
+export function formatPortalPrice(i18n: Pick<PortalI18nService, 't' | 'num'>, price: number, tx: 'vente' | 'location'): string {
+  if (tx === 'location') return i18n.num(price) + ' ' + i18n.t('MAD/mois');
+  if (price >= 1000000)  return (price / 1000000).toFixed(price % 1000000 === 0 ? 0 : 2) + ' ' + i18n.t('M MAD');
+  return i18n.num(price) + ' ' + i18n.t('MAD');
 }

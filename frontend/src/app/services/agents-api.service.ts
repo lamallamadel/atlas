@@ -36,14 +36,17 @@ export interface AgentCard {
   settings: AgentOwnSettings;
 }
 
-/** Assistant du portail : `dailyCap`, conversations par jour au plus sur le domaine de l'agence. */
-export interface AgentOwnSettings { dailyCap?: number; }
+/**
+ * Assistant du portail : `dailyCap`, conversations par jour au plus sur le domaine de l'agence ;
+ * `arabic`, l'arabe y est proposé en plus du français (SF-33, EX-AGT-047).
+ */
+export interface AgentOwnSettings { dailyCap?: number; arabic?: boolean; }
 
 /** Bornes du plafond du jour de l'assistant du portail (SF-33, EX-AGT-040). */
 export const DAILY_CAP_MIN = 10;
 export const DAILY_CAP_MAX = 2000;
 
-export type AgentChange = 'SWITCHED_ON' | 'SWITCHED_OFF' | 'AI_ON' | 'AI_OFF' | 'DAILY_CAP';
+export type AgentChange = 'SWITCHED_ON' | 'SWITCHED_OFF' | 'AI_ON' | 'AI_OFF' | 'DAILY_CAP' | 'ARABIC_ON' | 'ARABIC_OFF';
 
 /**
  * Une ligne de l'historique d'un agent IA ; `by` vaut `null` quand le nom n'a pas été gardé,

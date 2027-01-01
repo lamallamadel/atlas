@@ -11,6 +11,11 @@ export interface PortalAssistantConfig {
   ai: boolean;
   agencyKey: string | null;
   agencyName: string | null;
+  /**
+   * Langues dans lesquelles l'assistant parle, le français d'abord (SF-33, EX-AGT-047). Sur le
+   * domaine d'une agence, celles que son administrateur a réglées ; absent, toutes celles du portail.
+   */
+  languages?: string[];
 }
 
 export interface AssistantCriteria {

@@ -52,6 +52,8 @@ public class AgentPreviewService {
     public record Handoff(String publisher, String text) {}
 
     /**
+     * @param language langue dans laquelle l'assistant répond : celle demandée, ou le français en
+     *     mode {@code AGENCY} quand l'agence ne propose pas l'arabe sur son domaine
      * @param agencyKey clé publique de l'agence : en mode {@code AGENCY}, la recherche s'y limite
      * @param ai un modèle répondrait ; toujours faux tant que l'assistant du portail est sans IA
      * @param handoff le passage de main essayé ; null quand aucune annonce n'est donnée
@@ -131,7 +133,12 @@ public class AgentPreviewService {
                                         request.annonceId(),
                                         request.criteria(),
                                         request.steps()));
+        // EX-AGT-047 : sur son domaine, l'assistant ne parle arabe que si l'agence le propose.
+        String language =
+                "AGENCY".equals(request.mode()) && !agents.portalArabic(orgId)
+                        ? "fr"
+                        : request.language();
         return new Preview(
-                key, request.mode(), request.language(), brand.key(), brand.name(), false, handoff);
+                key, request.mode(), language, brand.key(), brand.name(), false, handoff);
     }
 }

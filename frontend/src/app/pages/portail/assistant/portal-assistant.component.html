@@ -143,7 +143,7 @@
               }
               <!-- Avant tout champ : le visiteur le lit avant de donner ses coordonnées (EX-AGT-046). -->
               <p class="pa-hint pa-warn"><strong>{{ 'Ne payez rien avant d’avoir visité le bien.' | t }}</strong></p>
-              <p class="pa-hint">{{ 'Votre demande et cette conversation seront transmises à {annonceur}.' | t: { annonceur: publisher() } }}</p>
+              <p class="pa-hint">{{ 'Votre demande sera transmise à {annonceur}, avec vos questions et vos messages sur cette annonce.' | t: { annonceur: publisher() } }}</p>
               <div class="at-form-group">
                 <label class="at-form-label" for="pa-name">{{ 'Votre nom' | t }} <span class="at-req">*</span></label>
                 <input id="pa-name" name="name" class="at-form-input" autocomplete="name" maxlength="255" [(ngModel)]="form.name"/>

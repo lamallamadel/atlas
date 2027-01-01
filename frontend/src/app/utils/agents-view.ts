@@ -186,6 +186,8 @@ const CHANGES: Record<AgentChange, string> = {
   AI_ON: 'IA allumée',
   AI_OFF: 'IA coupée',
   DAILY_CAP: 'Plafond du jour réglé',
+  ARABIC_ON: 'Arabe proposé sur votre domaine',
+  ARABIC_OFF: 'Arabe retiré de votre domaine',
 };
 const MOMENT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -198,7 +200,7 @@ export function historyEvents(entries: AgentHistoryEntry[]): DsTimelineEvent[] {
       dateDisplay: when && !Number.isNaN(when.getTime()) ? spaces(MOMENT.format(when)) : 'Date inconnue',
       title: e.change === 'DAILY_CAP' && e.value ? `Plafond du jour réglé à ${e.value} conversations` : (CHANGES[e.change] ?? e.change),
       description: e.by ? `Par ${e.by}` : 'Par l’administrateur de l’agence',
-      variant: e.change === 'SWITCHED_ON' || e.change === 'AI_ON' ? 'marine' : 'muted',
+      variant: e.change === 'SWITCHED_ON' || e.change === 'AI_ON' || e.change === 'ARABIC_ON' ? 'marine' : 'muted',
     };
   });
 }

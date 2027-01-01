@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
@@ -560,27 +561,118 @@ class AgentsBackendE2ETest extends BaseBackendE2ETest {
      */
     @Test
     void onlyTheAdminOfAWritableAgencySetsTheDailyCap() throws Exception {
-        String cap = "{\"settings\":{\"dailyCap\":150}}";
+        onlyTheAdminOfAWritableAgencySets("{\"settings\":{\"dailyCap\":150}}");
+    }
+
+    /** Les langues se règlent comme le plafond. */
+    @Test
+    void onlyTheAdminOfAWritableAgencyChoosesTheLanguages() throws Exception {
+        onlyTheAdminOfAWritableAgencySets("{\"settings\":{\"arabic\":false}}");
+        assertThat(agents.portalArabic(A)).isTrue();
+    }
+
+    private void onlyTheAdminOfAWritableAgencySets(String setting) throws Exception {
         for (String role : List.of("MANAGER", "AGENT", "ACCOUNTANT")) {
-            change(A, "portal", cap, role).andExpect(status().isForbidden());
+            change(A, "portal", setting, role).andExpect(status().isForbidden());
         }
         // L'équipe Atlas ne règle pas à la place de l'agence.
-        change(A, "portal", cap, "SUPER_ADMIN", "ADMIN").andExpect(status().isForbidden());
+        change(A, "portal", setting, "SUPER_ADMIN", "ADMIN").andExpect(status().isForbidden());
 
         agencies.readOnly(A);
         try {
-            refused(change(A, "portal", cap, "ADMIN"), 402, "SUBSCRIPTION_READ_ONLY");
+            refused(change(A, "portal", setting, "ADMIN"), 402, "SUBSCRIPTION_READ_ONLY");
         } finally {
             agencies.active(A);
         }
         agencies.moduleOff(A, Feature.MODULE_AGENT_PORTAL);
         try {
-            refused(change(A, "portal", cap, "ADMIN"), 403, "FEATURE_DISABLED");
+            refused(change(A, "portal", setting, "ADMIN"), 403, "FEATURE_DISABLED");
         } finally {
             agencies.moduleOn(A, Feature.MODULE_AGENT_PORTAL);
         }
 
         assertThat(stored(A)).isNull();
         assertThat(events(A)).isEmpty();
+    }
+
+    /**
+     * EX-AGT-047 : les langues de l'assistant du portail sur le domaine de l'agence. Le français ne
+     * se retire pas ; l'arabe est proposé sans réglage. L'administrateur le retire ou le remet, le
+     * changement est relu, tracé une fois, et rejoué il n'écrit rien. Le plafond du jour ne bouge
+     * pas ; l'agence voisine garde ses langues.
+     */
+    @Test
+    void theAdminChoosesTheLanguagesOfThePortalAssistant() throws Exception {
+        read(A, "ADMIN")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.agents[0].key").value("PORTAL"))
+                .andExpect(jsonPath("$.agents[0].settings.arabic").value(true));
+        assertThat(agents.portalArabic(A)).isTrue();
+
+        change(A, "portal", "{\"settings\":{\"arabic\":false}}", "ADMIN")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.settings.arabic").value(false))
+                .andExpect(jsonPath("$.settings.dailyCap").value(200))
+                // Régler n'allume pas.
+                .andExpect(jsonPath("$.enabled").value(false));
+
+        read(A, "MANAGER").andExpect(jsonPath("$.agents[0].settings.arabic").value(false));
+        assertThat(agents.portalArabic(A)).isFalse();
+        assertThat(agents.portalDailyCap(A)).isEqualTo(200);
+        assertThat(events(A)).hasSize(1);
+        history(A, "portal", "MANAGER")
+                .andExpect(jsonPath("$[*].change").value(contains("ARABIC_OFF")))
+                .andExpect(jsonPath("$[0].by").value("u-ADMIN"));
+
+        // Rejeu : même valeur, rien de plus.
+        change(A, "portal", "{\"settings\":{\"arabic\":false}}", "ADMIN")
+                .andExpect(status().isOk());
+        assertThat(events(A)).hasSize(1);
+
+        // Allumer ensuite garde le réglage ; régler le plafond aussi.
+        switchOn(A, "portal").andExpect(jsonPath("$.settings.arabic").value(false));
+        change(A, "portal", "{\"settings\":{\"dailyCap\":150}}", "ADMIN")
+                .andExpect(jsonPath("$.settings.arabic").value(false))
+                .andExpect(jsonPath("$.settings.dailyCap").value(150));
+        assertThat(agents.portalArabic(A)).isFalse();
+
+        // Les deux réglages ensemble : deux lignes de trace.
+        int before = events(A).size();
+        change(A, "portal", "{\"settings\":{\"dailyCap\":120,\"arabic\":true}}", "ADMIN")
+                .andExpect(jsonPath("$.settings.arabic").value(true))
+                .andExpect(jsonPath("$.settings.dailyCap").value(120));
+        assertThat(events(A)).hasSize(before + 2);
+        assertThat(agents.portalArabic(A)).isTrue();
+        history(A, "portal", "ADMIN")
+                .andExpect(jsonPath("$[*].change").value(hasItems("ARABIC_ON", "ARABIC_OFF")));
+
+        // L'agence voisine n'a rien reçu.
+        read(B, "ADMIN").andExpect(jsonPath("$.agents[0].settings.arabic").value(true));
+        assertThat(stored(B)).isNull();
+    }
+
+    /** Une langue mal écrite, inconnue, ou posée sur un autre agent IA : 400, rien n'est écrit. */
+    @Test
+    void anInvalidLanguageChoiceWritesNothing() throws Exception {
+        for (String body :
+                List.of(
+                        "{\"settings\":{\"arabic\":\"non\"}}",
+                        "{\"settings\":{\"arabic\":0}}",
+                        "{\"settings\":{\"arabic\":null}}",
+                        // Le français ne se retire pas : ce n'est pas un réglage.
+                        "{\"settings\":{\"french\":false}}",
+                        // Un réglage refusé annule aussi celui qui l'accompagne.
+                        "{\"settings\":{\"dailyCap\":150,\"arabic\":\"non\"}}")) {
+            refused(change(A, "portal", body, "ADMIN"), 400, "AGENT_SETTINGS");
+        }
+        refused(
+                change(A, "follow_up", "{\"settings\":{\"arabic\":false}}", "ADMIN"),
+                400,
+                "AGENT_SETTINGS");
+
+        assertThat(stored(A)).isNull();
+        assertThat(events(A)).isEmpty();
+        assertThat(agents.portalArabic(A)).isTrue();
+        assertThat(agents.portalDailyCap(A)).isEqualTo(200);
     }
 }

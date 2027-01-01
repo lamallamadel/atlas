@@ -6,7 +6,8 @@ import { Router, RouterLink } from '@angular/router';
 import { DsIconComponent } from '../../../design-system/icons/ds-icon.component';
 import { TranslatePipe } from '../../../i18n/t.pipe';
 import { PortalI18nService } from '../../../i18n/portal-i18n.service';
-import { FilterState, Listing, PortailService, REPORT_REASONS } from '../../../services/portail.service';
+import { AssistantI18n } from './assistant-i18n';
+import { FilterState, Listing, PortailService, REPORT_REASONS, formatPortalPrice } from '../../../services/portail.service';
 import { ASSISTANT_CONSENT_VERSION, AssistantStep, AssistantTrial, PortalAssistantConfig, PortalAssistantService } from '../../../services/portal-assistant.service';
 import { publicLeadErrorMessage } from '../../../services/vitrine.service';
 import { FactTopic, TOPIC_CODE, budgetPresets, factAnswer, stepsOf } from './assistant-answers';
@@ -79,10 +80,16 @@ export function carriesAtlasBadge(l: Pick<Listing, 'privateSeller' | 'agency'>):
   imports: [FormsModule, NgTemplateOutlet, RouterLink, TranslatePipe, DsIconComponent],
   templateUrl: './portal-assistant.component.html',
   styleUrl: './portal-assistant.component.scss',
-  host: { '[class.pa-embedded]': '!!trialSig()' },
+  // La fenêtre a sa propre langue : celle de la page, sauf l'arabe quand l'assistant ne le parle pas ici.
+  providers: [AssistantI18n, { provide: PortalI18nService, useExisting: AssistantI18n }],
+  host: {
+    '[class.pa-embedded]': '!!trialSig()',
+    '[attr.lang]': 'french() ? "fr" : null',
+    '[attr.dir]': 'french() ? "ltr" : null',
+  },
 })
 export class PortalAssistantComponent implements OnInit {
-  private readonly i18n = inject(PortalI18nService);
+  private readonly i18n = inject(AssistantI18n);
   private readonly portail = inject(PortailService);
   private readonly assistant = inject(PortalAssistantService);
   private readonly router = inject(Router);
@@ -110,6 +117,8 @@ export class PortalAssistantComponent implements OnInit {
     const t = this.trialSig();
     return t ? { enabled: true, mode: t.mode, ai: false, agencyKey: t.agencyKey, agencyName: t.agencyName } : this.served();
   });
+  /** L'assistant répond en français dans une page en arabe (EX-AGT-047) : la fenêtre se lit de gauche à droite. */
+  readonly french = computed(() => this.i18n.frenchInAnArabicPage());
   /** Essai : l'annonce ouverte est-elle à l'agence qui essaie ? Le passage de main ne s'essaie que sur les siennes. */
   readonly trialForeign = computed(() => {
     const t = this.trialSig();
@@ -211,6 +220,7 @@ export class PortalAssistantComponent implements OnInit {
   readonly budgets = computed(() => budgetPresets(this.criteria.tx === 'location' ? 'location' : 'vente'));
 
   constructor() {
+    this.i18n.speaks(() => this.config()?.languages);
     // Nouveau message ou nouveaux choix : on y descend, le dernier échange en haut de la fenêtre.
     effect(() => {
       this.messages(); this.step(); this.cities();
@@ -328,7 +338,7 @@ export class PortalAssistantComponent implements OnInit {
     if (!l) return;
     this.note({ kind: 'QUESTION', topic: TOPIC_CODE[topic], typed });
     this.asked.update(a => [...a, topic]);
-    this.say(factAnswer(topic, l, this.i18n, (p, tx) => this.portail.formatPrice(p, tx)));
+    this.say(factAnswer(topic, l, this.i18n, (p, tx) => this.price(p, tx)));
   }
 
   steps(kind: 'achat' | 'location'): void {
@@ -362,7 +372,7 @@ export class PortalAssistantComponent implements OnInit {
   startContact(typed = ''): void {
     this.hear(typed || this.i18n.t('Être recontacté(e)'));
     if (typed) this.noteText(typed);
-    this.toContact(this.i18n.t('Avec votre accord, je transmets votre demande et cette conversation à {annonceur}.', { annonceur: this.publisher() }));
+    this.toContact(this.i18n.t('Avec votre accord, je transmets à {annonceur} votre demande, avec vos questions et vos messages sur cette annonce.', { annonceur: this.publisher() }));
   }
 
   /**
@@ -586,8 +596,13 @@ export class PortalAssistantComponent implements OnInit {
     this.search();
   }
 
+  /** Prix dans la langue de la fenêtre, qui n'est pas toujours celle de la page. */
+  private price(price: number, tx: 'vente' | 'location'): string {
+    return formatPortalPrice(this.i18n, price, tx);
+  }
+
   budgetLabel(b: number): string {
-    return this.portail.formatPrice(b, this.criteria.tx === 'location' ? 'location' : 'vente');
+    return this.price(b, this.criteria.tx === 'location' ? 'location' : 'vente');
   }
 
   /** Mêmes règles que la recherche du portail (critères, date) : aucune agence favorisée. */
@@ -608,7 +623,7 @@ export class PortalAssistantComponent implements OnInit {
         const links = res.content.slice(0, 3).map(l => ({
           id: String(l.id),
           title: l.title,
-          price: this.portail.formatPrice(l.price, l.tx),
+          price: this.price(l.price, l.tx),
           meta: [this.i18n.t(l.city), c?.mode === 'AGENCY' ? null : (l.agency?.name ?? this.i18n.t('Particulier'))].filter(Boolean).join(' · '),
           url: '/annonces/' + l.id,
           verified: carriesAtlasBadge(l),
@@ -717,7 +732,7 @@ export class PortalAssistantComponent implements OnInit {
       consent: this.form.consent,
       // La case que cette fenêtre a montrée : le serveur ne garde de preuve que pour celle-là.
       consentVersion: ASSISTANT_CONSENT_VERSION,
-      language: this.i18n.lang(),
+      language: this.i18n.isArabic() ? 'ar' : 'fr',
       criteria: tx ? {
         transaction: tx === 'vente' ? 'SALE' : 'RENT',
         city: this.criteria.city || null,

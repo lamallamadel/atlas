@@ -7,7 +7,7 @@ const AR_NEW = {
   'J’accepte d’être recontacté(e) par {annonceur} au sujet de ma demande, par téléphone, WhatsApp ou e-mail.': 'أوافق على أن يتواصل معي {annonceur} بخصوص طلبي، عبر الهاتف أو واتساب أو البريد الإلكتروني.',
   'Cette annonce n’est plus disponible.': 'هذا الإعلان لم يعد متاحاً.',
   'Indiquez un téléphone ou un e-mail.': 'أدخلوا رقم هاتف أو بريداً إلكترونياً.',
-  'Cette annonce porte le badge « Vérifié Atlas » : Atlas a vérifié l’annonceur.': 'يحمل هذا الإعلان شارة «موثّق من Atlas»: تحقق Atlas من المعلن.',
+  'Cette annonce porte le badge « Vérifié Atlas » : Atlas a vérifié l’annonceur.': 'يحمل هذا الإعلان شارة «موثّق من Atlas»: تحققت Atlas من المعلن.',
   'Pour cette annonce, utilisez le formulaire de contact de la fiche.': 'بخصوص هذا الإعلان، استعمل استمارة الاتصال الموجودة في البطاقة.',
   'Ouvrir le formulaire de contact': 'فتح استمارة الاتصال',
   'Assistant avec IA : il répond avec ce qui est écrit sur les annonces. La conversation est anonyme, gardée 24 heures au plus et limitée à 30 messages.': 'مساعد بالذكاء الاصطناعي: يجيب بما هو مكتوب في الإعلانات. المحادثة مجهولة، تُحفظ 24 ساعة على الأكثر ولا تتجاوز 30 رسالة.',
@@ -137,7 +137,7 @@ function linkCard(id) {
 function handoffForm(preview) {
   const p = S.pa, l = current(), who = advertiser(l), f = p.form;
   return `<form class="pa-form" data-form="pa" novalidate><p class="pa-hint"><strong>${t('Ne payez rien avant d’avoir visité le bien.')}</strong></p>
-    <p class="pa-hint">${t('Votre demande et cette conversation seront transmises à {annonceur}.', { annonceur: who })}</p>
+    <p class="pa-hint">${t('Votre demande sera transmise à {annonceur}, avec vos questions et vos messages sur cette annonce.', { annonceur: who })}</p>
     <div class="field"><label for="pa-name">${t('Votre nom')}</label><input id="pa-name" name="name" autocomplete="name" value="${esc(f.name || '')}" ${f.err === 'name' ? 'aria-invalid="true" aria-describedby="pa-e"' : ''}></div>
     <div class="field"><label for="pa-phone">${t('Téléphone (WhatsApp)')}</label><input id="pa-phone" name="phone" type="tel" autocomplete="tel" dir="ltr" value="${esc(f.phone || '')}" ${f.err === 'contact' ? 'aria-invalid="true" aria-describedby="pa-e"' : ''}></div>
     <div class="field"><label for="pa-mail">${t('Email')}</label><input id="pa-mail" name="email" type="email" autocomplete="email" dir="ltr" value="${esc(f.email || '')}"></div>
@@ -222,7 +222,7 @@ Object.assign(act, {
   paContact: () => {
     const l = current(); hear(t('Être recontacté(e)'));
     if (agencyOff() && l.by === AGENCY && S.screen === 'portail') { say(t('Pour cette annonce, utilisez le formulaire de contact de la fiche.'), { cta: true }); return render(); }
-    say(t('Avec votre accord, je transmets votre demande et cette conversation à {annonceur}.', { annonceur: advertiser(l) })); S.pa.form = {}; render(); $('#pa-name')?.focus();
+    say(t('Avec votre accord, je transmets à {annonceur} votre demande, avec vos questions et vos messages sur cette annonce.', { annonceur: advertiser(l) })); S.pa.form = {}; render(); $('#pa-name')?.focus();
   },
   paContactForm: () => { S.page = 'fiche'; S.pa.open = false; render(); $('#c-name')?.focus(); },
   paCancel: () => { S.pa.form = null; render(); },
