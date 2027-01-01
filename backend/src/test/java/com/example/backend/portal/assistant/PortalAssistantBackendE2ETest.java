@@ -1,6 +1,7 @@
 package com.example.backend.portal.assistant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -1097,6 +1098,40 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
         settings.setEnabled(false);
         open("localhost").andExpect(status().isNotFound());
         assertThat(counted(platformOrgId)).containsExactly(2, 0, 1, 0);
+    }
+
+    /**
+     * EX-AGT-047 : la fenêtre apprend du serveur dans quelles langues l'assistant parle. Sur le
+     * portail commun, français et arabe. Sur le domaine d'une agence, ce que son administrateur a
+     * réglé : l'arabe retiré, il ne reste que le français, pour cette agence seulement. Coupé,
+     * l'assistant ne dit aucune langue.
+     */
+    @Test
+    void languages_theAgencyChoosesThemOnItsDomainOnly() throws Exception {
+        configOn("localhost").andExpect(jsonPath("$.languages").isEmpty());
+
+        settings.setEnabled(true);
+        agency(AGENCY_A, "Immo Assist");
+        agency(AGENCY_B, "Agence Océan");
+        domainOf(AGENCY_A, DOMAIN_A);
+        domainOf(AGENCY_B, "agence-ocean.atlas-test.invalid");
+        switchOn(AGENCY_A);
+        switchOn(AGENCY_B);
+
+        configOn("localhost").andExpect(jsonPath("$.languages").value(contains("fr", "ar")));
+        configOn(DOMAIN_A).andExpect(jsonPath("$.languages").value(contains("fr", "ar")));
+
+        agent(AGENCY_A, "{\"settings\":{\"arabic\":false}}");
+
+        configOn(DOMAIN_A)
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.languages").value(contains("fr")));
+        configOn("localhost").andExpect(jsonPath("$.languages").value(contains("fr", "ar")));
+        configOn("agence-ocean.atlas-test.invalid")
+                .andExpect(jsonPath("$.languages").value(contains("fr", "ar")));
+
+        agent(AGENCY_A, "{\"settings\":{\"arabic\":true}}");
+        configOn(DOMAIN_A).andExpect(jsonPath("$.languages").value(contains("fr", "ar")));
     }
 
     /**

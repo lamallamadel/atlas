@@ -208,6 +208,20 @@
 .pa-send[disabled] { opacity: .45; cursor: not-allowed; }
 :host-context([dir='rtl']) .pa-send ds-icon { transform: scaleX(-1); }
 
+/*
+ * L'agence a retiré l'arabe de son domaine : la fenêtre parle français dans une page restée en
+ * arabe (EX-AGT-047). L'hôte porte alors `lang="fr" dir="ltr"` ; ce que la page arabe fait hériter
+ * (alignement à droite, polices arabes, icône et flèche retournées) est remis à gauche.
+ */
+:host([dir='ltr']) {
+  --ds-font-display: 'Playfair Display', Georgia, serif;
+  --ds-font-body: 'Plus Jakarta Sans', -apple-system, system-ui, sans-serif;
+  font-family: var(--ds-font-body);
+  text-align: left;
+}
+:host([dir='ltr']) .pa-send ds-icon { transform: none; }
+:host([dir='ltr']) .at-form-select { background-position: right 10px center; }
+
 .pa-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 @media (max-width: 480px) {

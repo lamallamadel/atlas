@@ -42,14 +42,25 @@ export function wantsSearch(text: string): boolean {
   return /\bcherch|recherch|autres? (bien|annonce|logement)|ابحث|أبحث|البحث/.test(normalize(text));
 }
 
-/** La phrase nomme un genre de bien (« appartement à Tanger »). */
+/** Lettres arabes : `\b` ne les connaît pas, un mot arabe est borné par ce qui n'en est pas une. */
+const AR = '\\u0621-\\u064A';
+/**
+ * Les mêmes genres de bien qu'en français, au singulier et au pluriel, avec l'article et les
+ * particules collées (« الشقة », « بالشقة », « للأرض »). `normalize` a déjà retiré les hamzas.
+ */
+const PROPERTY_AR = new RegExp(
+  `(?<![${AR}])[وبلكف]?(?:ال|لل)?(?:شقة|شقق|فيلا|فيلات|منزل|منازل|رياض|استوديو|ستوديو|ارض|اراضي|بقعة|بقع|مكتب|مكاتب|محل|محلات|دوبلكس)(?![${AR}])`,
+);
+
+/** La phrase nomme un genre de bien (« appartement à Tanger », « شقة في طنجة »). */
 export function namesProperty(text: string): boolean {
-  return /\b(appartements?|apparts?|studios?|villas?|maisons?|riads?|duplex|terrains?|bureaux?|locaux)\b|شقة|شقق|فيلا|منزل|رياض|استوديو/.test(normalize(text));
+  const t = normalize(text);
+  return /\b(appartements?|apparts?|studios?|villas?|maisons?|riads?|duplex|terrains?|bureaux?|locaux)\b/.test(t) || PROPERTY_AR.test(t);
 }
 
 export function transactionOf(text: string): 'vente' | 'location' | null {
   const t = normalize(text);
-  const buy = /achet|\bachat|\bvente|شراء|اشتري/.test(t);
+  const buy = /achet|\bachat|\bvente|شراء|اشتري|للبيع/.test(t);
   const rent = /\blouer|\blocation|كراء|ايجار|اكتري/.test(t);
   return buy === rent ? null : buy ? 'vente' : 'location';
 }

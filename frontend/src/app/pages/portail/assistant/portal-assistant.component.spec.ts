@@ -9,7 +9,7 @@ import { vi } from 'vitest';
 import { PortalI18nService } from '../../../i18n/portal-i18n.service';
 import { AssistantTrial, PortalAssistantConfig } from '../../../services/portal-assistant.service';
 import { factAnswer, stepsOf } from './assistant-answers';
-import { budgetOf, cityOf, roomsOf, topicsOf, transactionOf, wantsReport } from './assistant-understanding';
+import { budgetOf, cityOf, namesProperty, roomsOf, topicsOf, transactionOf, wantsReport } from './assistant-understanding';
 
 const LISTING: Listing = {
   id: '42', slug: 'annonce-42', title: 'Appartement Maârif', tx: 'vente', price: 1450000,
@@ -281,7 +281,7 @@ describe('PortalAssistantComponent', () => {
     // Rien n'est demandé au visiteur tant que le serveur n'a pas dit que l'annonceur le reçoit.
     expect(el.querySelector('#pa-name')).toBeNull();
     receives(fixture);
-    expect(text(el)).toContain('seront transmises à Agence Océan');
+    expect(text(el)).toContain('sera transmise à Agence Océan');
     // Les champs d'un formulaire s'enregistrent après le premier rendu.
     await fixture.whenStable();
 
@@ -463,7 +463,7 @@ describe('PortalAssistantComponent', () => {
     fixture.detectChanges();
     receives(fixture);
     expect(el.querySelector('#pa-name')).not.toBeNull();
-    expect(text(el)).toContain('seront transmises à Agence Océan');
+    expect(text(el)).toContain('sera transmise à Agence Océan');
     // Formulaire ouvert : le bouton n'a plus lieu d'être.
     expect(button(el, CONTACT)).toBeUndefined();
   });
@@ -498,7 +498,10 @@ describe('PortalAssistantComponent', () => {
     await type(fixture, 'Rappelez-moi plutôt');
     receives(fixture);
     expect(el.querySelector('#pa-name')).not.toBeNull();
-    expect(text(el)).toContain('Avec votre accord, je transmets votre demande et cette conversation à Agence Océan.');
+    // Le dossier ne reçoit que les questions choisies et les textes saisis : la fenêtre ne promet pas « cette conversation ».
+    expect(text(el)).toContain('Avec votre accord, je transmets à Agence Océan votre demande, avec vos questions et vos messages sur cette annonce.');
+    expect(text(el)).toContain('Votre demande sera transmise à Agence Océan, avec vos questions et vos messages sur cette annonce.');
+    expect(text(el)).not.toContain('cette conversation seront');
   });
 
   it('does not offer « Être recontacté(e) » while no listing is chosen', () => {
@@ -915,7 +918,7 @@ describe('PortalAssistantComponent', () => {
     el.querySelector<HTMLButtonElement>('.pa-launcher')!.click();
     httpMock.match(OPENING).forEach(r => r.flush(null, { status: 204, statusText: 'No Content' }));
     fixture.detectChanges();
-    expect(text(el)).toContain('يحمل هذا الإعلان شارة «موثّق من Atlas»: تحقق Atlas من المعلن.');
+    expect(text(el)).toContain('يحمل هذا الإعلان شارة «موثّق من Atlas»: تحققت Atlas من المعلن.');
     button(el, 'الإبلاغ عن هذا الإعلان').click();
     fixture.detectChanges();
     expect(text(el)).toContain('لأي سبب تبلّغ عن هذا الإعلان؟');
@@ -927,6 +930,61 @@ describe('PortalAssistantComponent', () => {
     receives(fixture);
     expect(text(el.querySelector('.pa-form strong') as HTMLElement)).toBe('لا تدفع أي مبلغ قبل زيارة العقار.');
     french();
+  });
+  // EX-AGT-047 : l'agence règle les langues de l'assistant sur son domaine.
+  const OCEAN: PortalAssistantConfig = { enabled: true, mode: 'AGENCY', ai: false, agencyKey: 'k3m9p2qa', agencyName: 'Agence Océan' };
+  const ARABIC = /[\u0600-\u06FF]/;
+
+  it('speaks French on the domain of an agency that removed Arabic, even on a portal read in Arabic (EX-AGT-047)', async () => {
+    const i18n = TestBed.inject(PortalI18nService);
+    i18n.lang.set('ar');
+    i18n.active.set(true);
+    try {
+      const fixture = create({ ...OCEAN, languages: ['fr'] });
+      const el: HTMLElement = fixture.nativeElement;
+      // La fenêtre se lit de gauche à droite, dans une page qui se lit de droite à gauche.
+      expect(el.getAttribute('lang')).toBe('fr');
+      expect(el.getAttribute('dir')).toBe('ltr');
+      openPanel(fixture);
+      expect(text(el)).toContain('Bonjour, je suis l’assistant automatique de Agence Océan');
+      button(el, 'Le prix').click();
+      fixture.detectChanges();
+      expect(text(el)).toContain('1.45 M MAD');
+      button(el, CONTACT).click();
+      fixture.detectChanges();
+      receives(fixture);
+      expect(text(el)).not.toMatch(ARABIC);
+      // La preuve d'accord garde la langue que le visiteur a lue.
+      expect((await handBody(fixture)).language).toBe('fr');
+    } finally {
+      i18n.lang.set('fr');
+      i18n.active.set(false);
+    }
+  });
+
+  it.each([
+    ['the agency offers Arabic', { ...OCEAN, languages: ['fr', 'ar'] }],
+    ['the common portal', { ...ATLAS, languages: ['fr', 'ar'] }],
+    ['a server that does not say its languages', OCEAN],
+  ] as [string, PortalAssistantConfig][])('speaks Arabic on a portal read in Arabic: %s', async (_case, config) => {
+    const i18n = TestBed.inject(PortalI18nService);
+    i18n.lang.set('ar');
+    i18n.active.set(true);
+    try {
+      const fixture = create(config);
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.getAttribute('lang')).toBeNull();
+      expect(el.getAttribute('dir')).toBeNull();
+      button(el, 'سؤال؟ المساعد يجيب').click();
+      httpMock.match(OPENING).forEach(r => r.flush(null, { status: 204, statusText: 'No Content' }));
+      fixture.detectChanges();
+      const log = text(el.querySelector('.pa-log') as HTMLElement);
+      expect(log).toMatch(ARABIC);
+      expect(log).not.toContain('Bonjour');
+    } finally {
+      i18n.lang.set('fr');
+      i18n.active.set(false);
+    }
   });
 });
 
@@ -1171,9 +1229,20 @@ describe('assistant understanding', () => {
     expect(['Quel est le prix ?', 'Où se trouve la signalétique ?', 'ما هو الثمن؟'].map(wantsReport)).toEqual([false, false, false]);
   });
 
+  it('reads the same kinds of property in Arabic as in French, never inside another word (EX-AGT-047)', () => {
+    const named = ['شقة في طنجة', 'فيلا', 'منازل', 'ستوديو', 'أرض للبيع', 'بقعة أرضية', 'الأراضي', 'مكتب', 'محل تجاري', 'محلات', 'دوبلكس'];
+    expect(named.map(namesProperty)).toEqual(named.map(() => true));
+    // « طابق أرضي » est un rez-de-chaussée, « مكتبة » une bibliothèque, « محلي » veut dire local au sens de « du pays ».
+    const other = ['طابق أرضي', 'قرب المكتبة', 'منتوج محلي', 'ما هو الثمن؟'];
+    expect(other.map(namesProperty)).toEqual(other.map(() => false));
+    expect(['appartement à Tanger', 'un terrain', 'des bureaux'].map(namesProperty)).toEqual([true, true, true]);
+  });
+
   it('reads the kind of search, never when both are said', () => {
     expect(transactionOf('je veux louer')).toBe('location');
     expect(transactionOf('شراء شقة')).toBe('vente');
+    expect(transactionOf('شقة للبيع')).toBe('vente');
+    expect(transactionOf('شقة للكراء')).toBe('location');
     expect(transactionOf('acheter ou louer')).toBeNull();
   });
 

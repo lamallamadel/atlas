@@ -274,6 +274,30 @@ class AgentPreviewBackendE2ETest extends BaseBackendE2ETest {
     }
 
     /**
+     * EX-AGT-047 : l'essai parle comme le portail. L'arabe retiré des réglages, l'essai du domaine
+     * de l'agence répond en français, même demandé en arabe ; celui du portail commun garde
+     * l'arabe.
+     */
+    @Test
+    void theTrialOnTheAgencyDomainSpeaksFrenchOnceArabicIsRemoved() throws Exception {
+        mockMvc.perform(
+                        put("/api/v1/agents/portal")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "u-ADMIN", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"settings\":{\"arabic\":false}}"))
+                .andExpect(status().isOk());
+
+        preview(A, "portal", trial("AGENCY", "ar"), "ADMIN")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.language").value("fr"));
+        preview(A, "portal", trial("AGENCY", "fr"), "MANAGER")
+                .andExpect(jsonPath("$.language").value("fr"));
+        preview(A, "portal", trial("ATLAS", "ar"), "ADMIN")
+                .andExpect(jsonPath("$.language").value("ar"));
+    }
+
+    /**
      * UC-AGT2 et R-AGT-25 : l'administrateur et le manager essaient ; l'agent, le comptable et le
      * propriétaire sont refusés ; l'équipe Atlas n'essaie pas, ni en accès support ni chez elle.
      */

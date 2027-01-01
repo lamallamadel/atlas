@@ -72,7 +72,7 @@ describe('AgentSettingsComponent', () => {
     expect(text()).toContain('Non utilisée : les textes viennent des modèles');
     // L'assistant du portail a son plafond du jour ; le reste de ses réglages arrive ensuite.
     expect(text()).toContain('Sur votre domaine');
-    expect(text()).toContain('Les langues et l’interrupteur de l’IA de cet agent IA arrivent avec la suite des agents IA.');
+    expect(text()).toContain('L’interrupteur de l’IA de cet agent IA arrive avec la suite des agents IA.');
     expect(text()).not.toContain('Jeu d’essai');
   });
 
@@ -202,6 +202,84 @@ describe('AgentSettingsComponent', () => {
     expect(cap().value).toBe('200');
     expect(cap().disabled).toBe(true);
     expect(save()).toBeUndefined();
+  });
+
+  // EX-AGT-047 : les langues de l'assistant sur le domaine de l'agence.
+  const langs = () => [...el().querySelectorAll<HTMLInputElement>('.ag-langs input[type=checkbox]')];
+  const portal = (settings: AgentCard['settings']) => view({ agents: [card('PORTAL', { settings })] });
+
+  it('laisse l’administrateur retirer l’arabe de l’assistant du portail, jamais le français (EX-AGT-047)', async () => {
+    open('portal', null, portal({ dailyCap: 200, arabic: true }));
+    await settle();
+    expect(el().querySelector('.ag-langs legend')!.textContent!.trim()).toBe('Langues');
+    expect(el().querySelector('.ag-langs')!.textContent).toContain('Français');
+    expect(el().querySelector('.ag-langs')!.textContent).toContain('Arabe, de droite à gauche');
+    const [french, arabic] = langs();
+    expect([french.checked, french.disabled]).toEqual([true, true]);
+    expect([arabic.checked, arabic.disabled]).toEqual([true, false]);
+    expect(save()!.disabled).toBe(true);
+
+    arabic.checked = false;
+    arabic.dispatchEvent(new Event('change'));
+    f.detectChanges();
+    expect(text()).toContain('Sur votre domaine, l’assistant répondra en français à un visiteur qui lit le portail en arabe.');
+    expect(save()!.disabled).toBe(false);
+    save()!.click();
+    f.detectChanges();
+    const put = http.expectOne({ method: 'PUT', url: '/api/v1/agents/portal' });
+    // Seul ce qui change part : ni le plafond, ni l'interrupteur.
+    expect(put.request.body).toEqual({ settings: { arabic: false } });
+    put.flush(card('PORTAL', { settings: { dailyCap: 200, arabic: false } }));
+    expect(toasts.success).toHaveBeenCalledWith('Langues enregistrées : français seulement.');
+    load().flush(portal({ dailyCap: 200, arabic: false }));
+    f.detectChanges();
+    await settle();
+    expect(langs()[1].checked).toBe(false);
+    expect(save()!.disabled).toBe(true);
+  });
+
+  it('enregistre ensemble le plafond et les langues changés', async () => {
+    open('portal', null, portal({ dailyCap: 200, arabic: false }));
+    await typeCap('150');
+    const arabic = langs()[1];
+    arabic.checked = true;
+    arabic.dispatchEvent(new Event('change'));
+    f.detectChanges();
+    save()!.click();
+    f.detectChanges();
+    const put = http.expectOne({ method: 'PUT', url: '/api/v1/agents/portal' });
+    expect(put.request.body).toEqual({ settings: { dailyCap: 150, arabic: true } });
+    put.flush(card('PORTAL', { settings: { dailyCap: 150, arabic: true } }));
+    expect(toasts.success).toHaveBeenCalledWith('Réglages enregistrés : 150 conversations par jour, français et arabe.');
+    load().flush(portal({ dailyCap: 150, arabic: true }));
+  });
+
+  it('montre les langues au manager et à l’accès support, sans les laisser les changer', async () => {
+    open('portal', null, { ...portal({ dailyCap: 200, arabic: false }), editable: false });
+    await settle();
+    const [french, arabic] = langs();
+    expect([french.checked, french.disabled]).toEqual([true, true]);
+    expect([arabic.checked, arabic.disabled]).toEqual([false, true]);
+    expect(save()).toBeUndefined();
+  });
+
+  it('ne montre pas les langues tant que le serveur ne les rend pas', async () => {
+    open('portal');
+    await settle();
+    expect(el().querySelector('.ag-langs')).toBeNull();
+    expect(cap().value).toBe('200');
+  });
+
+  it('dit les langues dans l’historique', () => {
+    open('portal', 'historique');
+    http.expectOne({ method: 'GET', url: '/api/v1/agents/portal/history' }).flush([
+      { at: '2027-01-01T10:05:00Z', change: 'ARABIC_ON', by: 'Salma B.' },
+      { at: '2026-12-31T09:00:00Z', change: 'ARABIC_OFF', by: 'Salma B.' },
+    ]);
+    f.detectChanges();
+    const titles = [...el().querySelectorAll('ds-timeline li')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
+    expect(titles[0]).toContain('Arabe proposé sur votre domaine');
+    expect(titles[1]).toContain('Arabe retiré de votre domaine');
   });
 
   it('lit l’historique à l’ouverture de son onglet, du plus récent au plus ancien', () => {

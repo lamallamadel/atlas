@@ -105,7 +105,7 @@ public class AgentsService {
      * Une ligne de l'historique d'un agent IA.
      *
      * @param change {@code SWITCHED_ON}, {@code SWITCHED_OFF}, {@code AI_ON}, {@code AI_OFF} ou
-     *     {@code DAILY_CAP}
+     *     {@code DAILY_CAP}, {@code ARABIC_ON}, {@code ARABIC_OFF}
      * @param by nom de l'auteur au moment du changement ; null s'il n'a pas été gardé
      * @param value nouvelle valeur d'un réglage ({@code DAILY_CAP}) ; null pour un interrupteur
      */
@@ -154,6 +154,11 @@ public class AgentsService {
     public static final int DAILY_CAP_MIN = 10;
     public static final int DAILY_CAP_MAX = 2000;
     public static final int DAILY_CAP_DEFAULT = 200;
+
+    /**
+     * Assistant du portail : l'arabe est proposé sur le domaine de l'agence, en plus du français.
+     */
+    public static final String ARABIC = "arabic";
 
     /** Ce qui vaut pour toute l'agence, lu une fois par appel. */
     private record Agency(
@@ -300,6 +305,19 @@ public class AgentsService {
         return dailyCap(stored(orgId).get(AgentKey.PORTAL));
     }
 
+    /**
+     * L'assistant du portail parle aussi arabe sur le domaine de l'agence (EX-AGT-047) : le réglage
+     * de son administrateur, oui sans réglage. Le français ne se retire pas.
+     */
+    @Transactional(readOnly = true)
+    public boolean portalArabic(String orgId) {
+        return arabic(stored(orgId).get(AgentKey.PORTAL));
+    }
+
+    private static boolean arabic(Stored s) {
+        return !Boolean.FALSE.equals(s.settings().get(ARABIC));
+    }
+
     private static int dailyCap(Stored s) {
         return s.settings().get(DAILY_CAP) instanceof Number n
                 ? Math.min(Math.max(n.intValue(), DAILY_CAP_MIN), DAILY_CAP_MAX)
@@ -308,7 +326,13 @@ public class AgentsService {
 
     /** Réglages propres à l'agent IA tels que l'écran les montre, valeurs par défaut comprises. */
     private static Map<String, Object> ownSettings(AgentKey key, Stored s) {
-        return key == AgentKey.PORTAL ? Map.of(DAILY_CAP, dailyCap(s)) : Map.of();
+        if (key != AgentKey.PORTAL) {
+            return Map.of();
+        }
+        Map<String, Object> own = new LinkedHashMap<>();
+        own.put(DAILY_CAP, dailyCap(s));
+        own.put(ARABIC, arabic(s));
+        return own;
     }
 
     /**
@@ -322,7 +346,8 @@ public class AgentsService {
             return next;
         }
         for (Map.Entry<String, Object> e : asked.entrySet()) {
-            if (key != AgentKey.PORTAL || !DAILY_CAP.equals(e.getKey())) {
+            if (key != AgentKey.PORTAL
+                    || !(DAILY_CAP.equals(e.getKey()) || ARABIC.equals(e.getKey()))) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "AGENT_SETTINGS: « "
@@ -332,6 +357,15 @@ public class AgentsService {
                                 + ".");
             }
             Object v = e.getValue();
+            if (ARABIC.equals(e.getKey())) {
+                if (!(v instanceof Boolean)) {
+                    throw new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "AGENT_SETTINGS: « arabic » vaut true ou false.");
+                }
+                next.put(ARABIC, v);
+                continue;
+            }
             boolean whole =
                     (v instanceof Integer || v instanceof Long)
                             && ((Number) v).longValue() >= DAILY_CAP_MIN
@@ -411,6 +445,8 @@ public class AgentsService {
         } else if (DAILY_CAP.equals(field) && raw instanceof Number n) {
             change = "DAILY_CAP";
             value = String.valueOf(n.longValue());
+        } else if (ARABIC.equals(field)) {
+            change = on ? "ARABIC_ON" : "ARABIC_OFF";
         } else {
             return null;
         }
@@ -473,14 +509,18 @@ public class AgentsService {
                                 + ").");
             }
         }
-        if (enabled == old.enabled() && ai == old.ai() && !capChanged) {
+        boolean arabicChanged =
+                key == AgentKey.PORTAL
+                        && own.containsKey(ARABIC)
+                        && !own.get(ARABIC).equals(arabic(old));
+        if (enabled == old.enabled() && ai == old.ai() && !capChanged && !arabicChanged) {
             return card(key, old, agency);
         }
         Stored next =
                 new Stored(
                         enabled,
                         ai,
-                        capChanged ? own : old.settings(),
+                        capChanged || arabicChanged ? own : old.settings(),
                         LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString(),
                         CurrentUser.id().orElse("inconnu"),
                         CurrentUser.displayName().orElse(null));
@@ -514,6 +554,19 @@ public class AgentsService {
                             + " : plafond du jour réglé à "
                             + own.get(DAILY_CAP)
                             + " conversations");
+        }
+        if (arabicChanged) {
+            boolean spoken = Boolean.TRUE.equals(own.get(ARABIC));
+            log(
+                    orgId,
+                    key,
+                    AuditAction.UPDATE,
+                    ARABIC,
+                    spoken,
+                    key.label()
+                            + (spoken
+                                    ? " : arabe proposé sur le domaine de l'agence"
+                                    : " : arabe retiré du domaine de l'agence"));
         }
         return card(key, next, agency);
     }

@@ -436,7 +436,7 @@ export const PORTAL_AR: Record<string, string> = {
   'Internet / fibre': 'إنترنت / ألياف',
   'Accès PMR': 'ولوج لذوي الإعاقة',
 
-  // ── Assistant du portail (lot 1, sans IA) : à relire par un locuteur natif
+  // ── Assistant du portail (sans IA). Relu pour la cohérence (lot 2) ; la relecture par un locuteur natif reste à faire (EX-AGT-047 ; fiche : docs/atlas-immobilier/02_fonctionnel/specs/SF-33_relecture_arabe.md).
   'Une question ? L’assistant répond': 'سؤال؟ المساعد يجيب',
   'Fermer l’assistant': 'إغلاق المساعد',
   'Assistant automatique, sans IA : il répond seulement avec ce qui est écrit sur les annonces. Rien n’est gardé tant que vous ne demandez pas à être recontacté(e).':
@@ -475,7 +475,8 @@ export const PORTAL_AR: Record<string, string> = {
   'Je n’ai pas compris ce montant. Écrivez-le en dirhams, par exemple {exemple}.': 'لم أفهم هذا المبلغ. اكتبه بالدرهم، مثلاً {exemple}.',
   'Écrivez un nombre de pièces, par exemple 3.': 'اكتب عدد الغرف، مثلاً 3.',
   'Envoyer': 'إرسال',
-  'Votre demande et cette conversation seront transmises à {annonceur}.': 'سيتم إرسال طلبك وهذه المحادثة إلى {annonceur}.',
+  'Votre demande sera transmise à {annonceur}, avec vos questions et vos messages sur cette annonce.':
+    'سيُرسَل طلبك إلى {annonceur}، مع أسئلتك ورسائلك حول هذا الإعلان.',
   'Un téléphone ou un e-mail suffit.': 'يكفي رقم هاتف أو بريد إلكتروني.',
   'Envoi…': 'جارٍ الإرسال…',
   'Transmettre ma demande': 'إرسال طلبي',
@@ -497,7 +498,8 @@ export const PORTAL_AR: Record<string, string> = {
   'J’ouvre la réservation en ligne : choisissez un créneau libre.': 'أفتح الحجز عبر الإنترنت: اختر موعداً متاحاً.',
   'Les visites de cette annonce ne se réservent pas en ligne. Laissez vos coordonnées : l’annonceur vous propose un créneau.':
     'لا يمكن حجز زيارة هذا الإعلان عبر الإنترنت. اترك معلومات الاتصال بك وسيقترح عليك المعلن موعداً.',
-  'Avec votre accord, je transmets votre demande et cette conversation à {annonceur}.': 'بموافقتك، أرسل طلبك وهذه المحادثة إلى {annonceur}.',
+  'Avec votre accord, je transmets à {annonceur} votre demande, avec vos questions et vos messages sur cette annonce.':
+    'بموافقتك، أرسل إلى {annonceur} طلبك، مع أسئلتك ورسائلك حول هذا الإعلان.',
   'Je réponds seulement avec ce qui est écrit sur la fiche. Je peux transmettre votre question à {annonceur} si vous laissez vos coordonnées.':
     'أجيب فقط بما هو مكتوب في البطاقة. يمكنني إرسال سؤالك إلى {annonceur} إذا تركت معلومات الاتصال بك.',
   'Je réponds seulement avec ce qui est écrit sur les annonces. Ouvrez une annonce pour transmettre votre question à son annonceur.':
@@ -541,11 +543,11 @@ export const PORTAL_AR: Record<string, string> = {
     'لا أقدّم العنوان الدقيق. يمنحك إياه المعلن، مثلاً عند الزيارة.',
   // SF-33, EX-AGT-046 et EX-AGT-114 : badge, rappel avant le passage de main, signalement.
   'Cette annonce porte le badge « Vérifié Atlas » : Atlas a vérifié l’annonceur.':
-    'يحمل هذا الإعلان شارة «موثّق من Atlas»: تحقق Atlas من المعلن.',
+    'يحمل هذا الإعلان شارة «موثّق من Atlas»: تحققت Atlas من المعلن.',
   'Ne payez rien avant d’avoir visité le bien.': 'لا تدفع أي مبلغ قبل زيارة العقار.',
   'Signaler cette annonce': 'الإبلاغ عن هذا الإعلان',
   'Pour quel motif signalez-vous cette annonce ?': 'لأي سبب تبلّغ عن هذا الإعلان؟',
   'Rien de cette conversation n’est joint au signalement.': 'لا يُرفق أي شيء من هذه المحادثة بالبلاغ.',
-  'Signalement envoyé à l’équipe de modération d’Atlas. Merci.': 'تم إرسال البلاغ إلى فريق الإشراف في Atlas. شكرًا.',
-  'Le signalement n’a pas pu être envoyé. Réessayez dans un instant.': 'تعذّر إرسال البلاغ. أعد المحاولة بعد لحظات.',
+  'Signalement envoyé à l’équipe de modération d’Atlas. Merci.': 'تم إرسال البلاغ إلى فريق الإشراف في Atlas. شكراً.',
+  'Le signalement n’a pas pu être envoyé. Réessayez dans un instant.': 'تعذّر إرسال البلاغ. أعد المحاولة بعد لحظة.',
 };

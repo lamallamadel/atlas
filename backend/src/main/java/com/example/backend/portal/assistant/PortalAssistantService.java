@@ -61,12 +61,25 @@ public class PortalAssistantService {
     /** Place laissée au texte de passage de main dans {@link PortalLeadRequest#getMessage()}. */
     static final int MESSAGE_MAX = 4000;
 
+    /**
+     * @param languages langues dans lesquelles la fenêtre parle, le français d'abord ; sur le
+     *     domaine d'une agence, celles que son administrateur a réglées (EX-AGT-047). Vide quand
+     *     l'assistant est coupé.
+     */
     public record AssistantConfig(
-            boolean enabled, String mode, boolean ai, String agencyKey, String agencyName) {
+            boolean enabled,
+            String mode,
+            boolean ai,
+            String agencyKey,
+            String agencyName,
+            List<String> languages) {
         static AssistantConfig off() {
-            return new AssistantConfig(false, null, false, null, null);
+            return new AssistantConfig(false, null, false, null, null, List.of());
         }
     }
+
+    static final List<String> FRENCH_AND_ARABIC = List.of("fr", "ar");
+    static final List<String> FRENCH_ONLY = List.of("fr");
 
     /** Ce que le visiteur a fait : poser une question prévue, ou taper un texte. */
     public enum StepKind {
@@ -185,12 +198,18 @@ public class PortalAssistantService {
         if (agency.isEmpty()) {
             return days.reached(platformOrgId, settings.dailyCap())
                     ? AssistantConfig.off()
-                    : new AssistantConfig(true, MODE_ATLAS, false, null, null);
+                    : new AssistantConfig(true, MODE_ATLAS, false, null, null, FRENCH_AND_ARABIC);
         }
         AgencyBrand b = agency.get();
         return agents.running(b.orgId(), AgentKey.PORTAL)
                         && !days.reached(b.orgId(), agents.portalDailyCap(b.orgId()))
-                ? new AssistantConfig(true, MODE_AGENCY, false, b.key(), b.name())
+                ? new AssistantConfig(
+                        true,
+                        MODE_AGENCY,
+                        false,
+                        b.key(),
+                        b.name(),
+                        agents.portalArabic(b.orgId()) ? FRENCH_AND_ARABIC : FRENCH_ONLY)
                 : AssistantConfig.off();
     }
 

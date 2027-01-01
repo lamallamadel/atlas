@@ -42,13 +42,16 @@ type Lang = 'fr' | 'ar';
             <ds-select label="Langue" [options]="langs" [ngModel]="lang()" (ngModelChange)="setLang($event)"></ds-select>
           </div>
           <p class="pro-muted">{{ modeLine() }}</p>
+          @if (spoken() !== lang() && !loading()) {
+            <p class="pro-muted" role="status">L’arabe est décoché dans les réglages : sur votre domaine, l’assistant répond en français.</p>
+          }
           <div>
             <ds-button variant="ghost" size="sm" prefixIcon="refresh" [disabled]="loading()" (dsClick)="restart()">Recommencer la conversation</ds-button>
           </div>
         </section>
       </ds-card>
 
-      <div [attr.lang]="lang()" [attr.dir]="lang() === 'ar' ? 'rtl' : 'ltr'">
+      <div [attr.lang]="spoken()" [attr.dir]="spoken() === 'ar' ? 'rtl' : 'ltr'">
         @if (problem(); as why) {
           <ds-empty-state icon="alert-circle" title="L’essai ne peut pas démarrer" [description]="why" ctaLabel="Réessayer" (ctaClick)="restart()"></ds-empty-state>
         } @else {
@@ -76,6 +79,8 @@ export class AgentPortalTrialComponent implements OnInit {
 
   readonly mode = signal<Mode>('ATLAS');
   readonly lang = signal<Lang>('fr');
+  /** Langue dans laquelle l'assistant répond : celle choisie, ou le français quand l'agence a retiré l'arabe de son domaine. */
+  readonly spoken = signal<Lang>('fr');
   readonly loading = signal(false);
   readonly problem = signal<string | null>(null);
   /** L'essai en cours ; un nouvel objet recrée la fenêtre, donc la conversation. */
@@ -120,7 +125,9 @@ export class AgentPortalTrialComponent implements OnInit {
         if (turn !== this.asked) return;
         this.loading.set(false);
         this.agency.set(p.agencyName);
-        this.i18n.lang.set(language);
+        const spoken: Lang = p.language === 'ar' ? 'ar' : 'fr';
+        this.spoken.set(spoken);
+        this.i18n.lang.set(spoken);
         this.session.set({
           mode, agencyKey: p.agencyKey, agencyName: p.agencyName,
           handoff: (body) => this.api.preview('PORTAL', { mode, language, ...body }).pipe(map((r) => r.handoff?.text ?? '')),

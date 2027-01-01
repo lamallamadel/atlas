@@ -11,7 +11,8 @@ const ficheAgence = (api: Api, nom: string) =>
  * Parcours 51 — Agents IA de l'agence (SF-33, UC-AGT1 et UC-AGT2 ; CA-AGT-001, 002, 008, 061, 063 ; EX-AGT-040).
  * L'administrateur d'une agence sans réglage voit ses agents IA éteints, allume l'assistant du
  * portail, puis l'essaie comme un visiteur : en arabe sur le domaine de l'agence, puis jusqu'au
- * passage de main, qui ne crée aucun dossier, et règle enfin le plafond du jour de son domaine.
+ * passage de main, qui ne crée aucun dossier, règle le plafond du jour de son domaine, puis en retire
+ * l'arabe.
  * Chaque état est relu auprès du serveur.
  */
 test('agents IA : allumer l’assistant du portail, l’essayer en arabe, passer la main sans créer de dossier', async ({ page, apiPour }) => {
@@ -108,12 +109,39 @@ test('agents IA : allumer l’assistant du portail, l’essayer en arabe, passer
   await expect(page.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
   await plafond.fill('50');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByText('Plafond du jour enregistré : 50 conversations par jour.')).toBeVisible();
+  await expect(page.getByText('Plafond du jour enregistré : 50 conversations par jour.', { exact: true })).toBeVisible();
   expect((await portail()).settings.dailyCap).toBe(50);
   await sansViolationAxe(page, 'main');
   await page.getByRole('tab', { name: 'Historique' }).click();
   await expect(historique.getByRole('listitem')).toHaveCount(2);
   await expect(historique.getByRole('listitem').first()).toContainText('Plafond du jour réglé à 50 conversations');
+
+  // 9. Il retire l'arabe de son domaine : le français reste, le serveur et l'historique le gardent (EX-AGT-047).
+  await page.getByRole('tab', { name: 'Réglages' }).click();
+  expect((await portail()).settings.arabic).toBe(true);
+  const langues = page.getByRole('group', { name: 'Langues' });
+  await expect(langues.getByLabel('Français')).toBeChecked();
+  await expect(langues.getByLabel('Français')).toBeDisabled();
+  await langues.getByLabel('Arabe, de droite à gauche').press('Space');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Langues enregistrées : français seulement.', { exact: true })).toBeVisible();
+  expect((await portail()).settings).toMatchObject({ dailyCap: 50, arabic: false });
+  await sansViolationAxe(page, 'main');
+
+  // 10. L'essai le montre : sur le domaine de l'agence, l'assistant répond en français à qui demande l'arabe ;
+  //     sur le portail commun, l'arabe reste.
+  await page.getByRole('tab', { name: 'Essayer' }).click();
+  await page.getByLabel('Mode', { exact: true }).selectOption({ label: 'Domaine de l’agence' });
+  await page.getByLabel('Langue', { exact: true }).selectOption({ label: 'العربية' });
+  await expect(page.getByText('L’arabe est décoché dans les réglages : sur votre domaine, l’assistant répond en français.')).toBeVisible();
+  await expect(fenetre).toHaveCSS('direction', 'ltr');
+  await expect(fenetre.getByText(`assistant automatique de ${agence}, pas une personne`)).toBeVisible();
+  await page.getByLabel('Mode', { exact: true }).selectOption({ label: 'Portail commun' });
+  await expect(fenetre).toHaveCSS('direction', 'rtl');
+  await expect(page.getByText('L’arabe est décoché dans les réglages')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Historique' }).click();
+  await expect(historique.getByRole('listitem')).toHaveCount(3);
+  await expect(historique.getByRole('listitem').first()).toContainText('Arabe retiré de votre domaine');
 });
 
 /**

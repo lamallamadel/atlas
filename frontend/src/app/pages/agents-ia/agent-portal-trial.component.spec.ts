@@ -73,6 +73,30 @@ describe('AgentPortalTrialComponent', () => {
     expect(text()).toContain('Conversez comme un visiteur');
   });
 
+  it('répond en français sur le domaine de l’agence quand elle a retiré l’arabe, et le dit (EX-AGT-047)', () => {
+    answer();
+    f.componentInstance.setMode('AGENCY');
+    f.detectChanges();
+    answer();
+    f.componentInstance.setLang('ar');
+    f.detectChanges();
+    // Le serveur rend la langue dans laquelle l'assistant répond sur le domaine de l'agence.
+    expect(answer({ language: 'fr' })).toEqual({ mode: 'AGENCY', language: 'ar' });
+    expect(box().getAttribute('lang')).toBe('fr');
+    expect(box().getAttribute('dir')).toBe('ltr');
+    const log = el().querySelector('.pa-log')!.textContent!;
+    expect(log).toContain('Bonjour');
+    expect(log).not.toMatch(/[\u0600-\u06FF]/);
+    expect(text()).toContain('L’arabe est décoché dans les réglages : sur votre domaine, l’assistant répond en français.');
+
+    // Sur le portail commun, l'arabe reste.
+    f.componentInstance.setMode('ATLAS');
+    f.detectChanges();
+    answer();
+    expect(box().getAttribute('dir')).toBe('rtl');
+    expect(text()).not.toContain('L’arabe est décoché');
+  });
+
   it('demande le passage de main au serveur de l’essai, avec le mode et la langue choisis', () => {
     answer();
     const trial = f.componentInstance.sessions()[0];

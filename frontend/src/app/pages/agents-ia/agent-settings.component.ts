@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, catchError, combineLatest, map, of, startWith, switchMap, tap } from 'rxjs';
 import {
-  DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsInputComponent, DsSelectComponent, DsSkeletonComponent,
+  DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsInputComponent, DsSelectComponent, DsSkeletonComponent,
   DsSwitchComponent, DsTab, DsTabsComponent, DsTimelineEvent, DsToastService, PageHeaderComponent, TimelineComponent,
 } from '../../design-system';
 import { AgentCard, AgentKey, AgentsApiService, AgentsView, DAILY_CAP_MAX, DAILY_CAP_MIN, agentOfPath, agentPath } from '../../services/agents-api.service';
@@ -18,15 +18,15 @@ type Tab = 'reglages' | 'essai' | 'historique';
 /**
  * Page d'un agent IA (SF-33) : ses réglages, son essai (UC-AGT2) et son historique.
  * L'administrateur allume et éteint ; le manager lit et lance l'essai ; l'accès support lit.
- * L'assistant du portail a son plafond du jour (lot 2) ; les langues et l'interrupteur de l'IA
- * arrivent avec le lot de chaque agent IA, le jeu d'essai avec le lot 7.
+ * L'assistant du portail a son plafond du jour et ses langues (lot 2) ; l'interrupteur de l'IA
+ * arrive avec le lot de chaque agent IA, le jeu d'essai avec le lot 7.
  */
 @Component({
   selector: 'app-agent-settings',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsInputComponent,
+    FormsModule, RouterLink, DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsInputComponent,
     DsSelectComponent, DsSkeletonComponent, DsSwitchComponent, DsTabsComponent, PageHeaderComponent, TimelineComponent, AgentPortalTrialComponent,
   ],
   template: `
@@ -124,19 +124,29 @@ type Tab = 'reglages' | 'essai' | 'historique';
                 <section class="ag-section" aria-labelledby="ag-domain">
                   <h2 class="ag-h2" id="ag-domain">Sur votre domaine</h2>
                   <p>Sur votre domaine, l’assistant parle au nom de votre agence et ne cite que vos annonces. Éteint, il disparaît de votre domaine ; sur le portail commun, vos annonces restent citées et le visiteur est envoyé vers le formulaire de contact de la fiche.</p>
-                  <form class="ag-cap" (ngSubmit)="saveCap(c)">
+                  <form class="ag-cap" (ngSubmit)="saveOwn(c)">
                     <div class="ag-cap__field">
                       <ds-input label="Conversations par jour, au plus" type="number" name="dailyCap" [ngModel]="cap(c)" (ngModelChange)="capDraft.set($event)" [disabled]="!v.editable || capSaving()" [error]="capError(c)"></ds-input>
                       <p class="pro-muted">Au-delà, la fenêtre n’est plus proposée ; le formulaire de contact reste.</p>
                     </div>
+                    @if (c.settings.arabic !== undefined) {
+                      <fieldset class="ag-langs">
+                        <legend>Langues</legend>
+                        <ds-checkbox label="Français" [checked]="true" [disabled]="true"></ds-checkbox>
+                        <ds-checkbox label="Arabe, de droite à gauche" [checked]="arabic(c)" [disabled]="!v.editable || capSaving()" (checkedChange)="arabicDraft.set($event)"></ds-checkbox>
+                        <p class="pro-muted">{{ arabic(c)
+                          ? 'Sur votre domaine, l’assistant répond dans la langue du portail que lit le visiteur.'
+                          : 'Sur votre domaine, l’assistant répondra en français à un visiteur qui lit le portail en arabe.' }}</p>
+                      </fieldset>
+                    }
                     @if (v.editable) {
-                      <ds-button variant="marine" size="md" nativeType="submit" [loading]="capSaving()" [disabled]="!capChanged(c) || !!capError(c)">Enregistrer</ds-button>
+                      <ds-button variant="marine" size="md" nativeType="submit" [loading]="capSaving()" [disabled]="!ownChanged(c) || !!capError(c)">Enregistrer</ds-button>
                     }
                   </form>
                 </section>
               </ds-card>
               <div class="ag-note" role="note">
-                <p>Les langues et l’interrupteur de l’IA de cet agent IA arrivent avec la suite des agents IA.</p>
+                <p>L’interrupteur de l’IA de cet agent IA arrive avec la suite des agents IA.</p>
               </div>
             } @else {
               <div class="ag-note" role="note">
@@ -157,6 +167,10 @@ type Tab = 'reglages' | 'essai' | 'historique';
     .ag-cap__field { flex: 1 1 260px; max-width: 360px; display: grid; gap: var(--ds-space-1); }
     .ag-cap__field p { margin: 0; font-size: 13px; line-height: 1.5; }
     .ag-cap ds-button { margin-top: 26px; }
+    .ag-langs { flex: 1 1 260px; max-width: 420px; min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: var(--ds-space-2); }
+    /* Même libellé que celui du champ voisin (ds-input). */
+    .ag-langs legend { padding: 0; margin-bottom: var(--ds-space-2); font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ds-text-muted); }
+    .ag-langs p { margin: 0; font-size: 13px; line-height: 1.5; }
   `],
 })
 export class AgentSettingsComponent {
@@ -202,6 +216,8 @@ export class AgentSettingsComponent {
   /** Plafond du jour en cours de saisie ; `undefined` tant que l'administrateur n'a rien saisi. */
   readonly capDraft = signal<number | string | null | undefined>(undefined);
   readonly capSaving = signal(false);
+  /** Arabe coché ou décoché, pas encore enregistré ; `undefined` tant que l'administrateur n'y a pas touché. */
+  readonly arabicDraft = signal<boolean | undefined>(undefined);
 
   /** `null` tant que l'historique charge. */
   readonly history = signal<DsTimelineEvent[] | null>(null);
@@ -248,6 +264,7 @@ export class AgentSettingsComponent {
 
   pick(key: AgentKey): void {
     this.capDraft.set(undefined);
+    this.arabicDraft.set(undefined);
     if (key !== this.key()) void this.router.navigate(['/pro/agents-ia', agentPath(key)]);
   }
 
@@ -286,18 +303,40 @@ export class AgentSettingsComponent {
     return asked !== null && asked !== card.settings.dailyCap;
   }
 
-  saveCap(card: AgentCard): void {
-    const asked = this.capAsked(card);
-    if (asked === null || asked === card.settings.dailyCap || this.capSaving()) return;
+  /** L'arabe tel que la case le montre : le choix en cours, sinon le réglage enregistré. */
+  arabic(card: AgentCard): boolean {
+    return this.arabicDraft() ?? card.settings.arabic ?? true;
+  }
+
+  private arabicChanged(card: AgentCard): boolean {
+    return card.settings.arabic !== undefined && this.arabic(card) !== card.settings.arabic;
+  }
+
+  /** Il y a quelque chose à enregistrer : le plafond, les langues, ou les deux. */
+  ownChanged(card: AgentCard): boolean {
+    return this.capChanged(card) || this.arabicChanged(card);
+  }
+
+  /** Enregistre ce qui a changé, et seulement cela : ni l'interrupteur, ni un réglage laissé tel quel. */
+  saveOwn(card: AgentCard): void {
+    if (this.capSaving() || this.capError(card) || !this.ownChanged(card)) return;
+    const cap = this.capChanged(card) ? this.capAsked(card) : null;
+    const arabic = this.arabicChanged(card) ? this.arabic(card) : null;
+    const settings = { ...(cap !== null ? { dailyCap: cap } : {}), ...(arabic !== null ? { arabic } : {}) };
+    const spoken = arabic ? 'français et arabe' : 'français seulement';
     this.capSaving.set(true);
     this.api
-      .configure(card.key, { dailyCap: asked })
+      .configure(card.key, settings)
       .pipe(takeUntilDestroyed(this.destroyed))
       .subscribe({
         next: () => {
           this.capSaving.set(false);
           this.capDraft.set(undefined);
-          this.toasts.success(`Plafond du jour enregistré : ${asked} conversations par jour.`);
+          this.arabicDraft.set(undefined);
+          this.toasts.success(
+            arabic === null ? `Plafond du jour enregistré : ${cap} conversations par jour.`
+            : cap === null ? `Langues enregistrées : ${spoken}.`
+            : `Réglages enregistrés : ${cap} conversations par jour, ${spoken}.`);
           this.reload();
         },
         error: (e) => {
