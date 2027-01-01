@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { AnnonceApiService, AnnonceResponse, AnnonceStatus, ListingWork, Page } from '../../services/annonce-api.service';
 import { ListingImportResult } from '../../services/listing-import-api.service';
@@ -9,12 +9,16 @@ import { ListingImportDialogComponent } from '../../components/listing-import-di
 import { ListingPreviewComponent } from '../../components/listing-preview.component';
 import { ListingThumbComponent } from '../../components/listing-thumb.component';
 import { WriteActionDirective } from '../../directives/write-action.directive';
+import { AuthService } from '../../services/auth.service';
+import { FeatureService } from '../../services/feature.service';
+import { ListingAlertApiService, ListingAlertView, SYNDICATION_FEATURE } from '../../services/listing-alert-api.service';
+import { ListingAlertsListComponent } from './listing-alerts-list.component';
 import { CATEGORY_OPTIONS, TYPE_OPTIONS, categoryLabel, typeLabel } from '../../utils/annonce-referentials';
 import { annonceStatusLabel, formatAnnoncePrice } from '../../utils/annonce-format';
 import { buyersLabel, listingTodo } from '../../utils/listing-todo';
 import {
   DsBadgeComponent, DsBadgeStatus, DsButtonComponent, DsCardComponent, DsDialogService, DsEmptyStateComponent,
-  DsFilterOption, DsIconComponent, DsInputComponent, DsSelectComponent, DsSelectOption, DsSkeletonComponent,
+  DsFilterOption, DsIconComponent, DsInputComponent, DsSelectComponent, DsSelectOption, DsSkeletonComponent, DsTab, DsTabsComponent,
   FilterBarComponent, PageHeaderComponent,
 } from '../../design-system';
 
@@ -47,13 +51,39 @@ function savedView(): ListingView {
   imports: [
     FormsModule, RouterLink, WriteActionDirective, PageHeaderComponent, FilterBarComponent, DsBadgeComponent,
     DsButtonComponent, DsCardComponent, DsEmptyStateComponent, DsIconComponent, DsInputComponent, DsSelectComponent,
-    DsSkeletonComponent, AnnonceAiBadgesComponent, ListingPreviewComponent, ListingThumbComponent,
+    DsSkeletonComponent, DsTabsComponent, AnnonceAiBadgesComponent, ListingPreviewComponent, ListingThumbComponent,
+    ListingAlertsListComponent,
   ],
 })
 export class AnnoncesComponent implements OnInit {
   private readonly api = inject(AnnonceApiService);
   private readonly router = inject(Router);
   private readonly dialog = inject(DsDialogService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly auth = inject(AuthService);
+  private readonly features = inject(FeatureService);
+  private readonly listingAlerts = inject(ListingAlertApiService);
+
+  /**
+   * Alertes de diffusion (SF-33, lot 3) : l'onglet existe quand le module de l'agent de diffusion
+   * est ouvert à l'agence et que le serveur a répondu. Son chiffre est le nombre d'alertes à
+   * traiter que la personne a le droit de lire.
+   */
+  readonly tab = signal<'toutes' | 'alertes'>('toutes');
+  readonly alerts = signal<ListingAlertView | null>(null);
+  readonly alertsFailed = signal(false);
+  /** Le serveur a refusé la liste (module fermé, rôle sans accès) : pas d'onglet. */
+  private readonly alertsRefused = signal(false);
+  readonly tabs = computed<DsTab[]>(() => {
+    if (this.alertsRefused() || !this.features.isEnabled(SYNDICATION_FEATURE)) return [];
+    return [
+      { value: 'toutes', label: 'Toutes les annonces' },
+      { value: 'alertes', label: 'Alertes de diffusion', badge: this.alerts()?.alerts.length || undefined },
+    ];
+  });
+  readonly onAlerts = computed(() => this.tab() === 'alertes' && this.tabs().length > 0);
+  readonly direction = this.auth.hasRole('ADMIN') || this.auth.hasRole('MANAGER') || this.auth.hasRole('SUPER_ADMIN');
+  readonly admin = this.auth.hasRole('ADMIN') || this.auth.hasRole('SUPER_ADMIN');
 
   readonly page = signal<Page<AnnonceResponse> | null>(null);
   readonly annonces = computed(() => this.page()?.content ?? []);
@@ -96,7 +126,9 @@ export class AnnoncesComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.route.snapshot.queryParamMap?.get('onglet') === 'alertes') this.tab.set('alertes');
     this.load();
+    this.loadAlerts();
     this.countToCheck();
     this.api.getDistinctCities().subscribe({
       next: cities => this.cityOptions.set([{ value: '', label: 'Toutes' }, ...cities.filter(Boolean).map(c => ({ value: c, label: c }))]),
@@ -155,6 +187,32 @@ export class AnnoncesComponent implements OnInit {
       },
       error: () => undefined,
     });
+  }
+
+  loadAlerts(): void {
+    if (!this.features.isEnabled(SYNDICATION_FEATURE)) return;
+    this.alertsFailed.set(false);
+    this.listingAlerts.list({ status: 'OPEN' }).subscribe({
+      next: view => this.alerts.set(view),
+      error: err => {
+        if (err?.status === 403 || err?.status === 404) this.alertsRefused.set(true);
+        else this.alertsFailed.set(true);
+      },
+    });
+  }
+
+  /** L'onglet reste dans l'adresse : un lien ou un retour y ramène. */
+  selectTab(tab: string): void {
+    this.tab.set(tab === 'alertes' ? 'alertes' : 'toutes');
+    this.router.navigate([], {
+      relativeTo: this.route, queryParams: { onglet: tab === 'alertes' ? 'alertes' : null }, queryParamsHandling: 'merge', replaceUrl: true,
+    });
+  }
+
+  /** Une annonce dépubliée depuis une alerte sort aussi de la liste des annonces en ligne. */
+  onAlertsChanged(): void {
+    this.loadAlerts();
+    this.load();
   }
 
   private countToCheck(): void {

@@ -67,6 +67,12 @@ public class AnnoncePublicationService {
     static final String FRAUD_CONFIRMED = "FRAUDULEUX";
     static final String META_SUSPENSION = "suspension";
 
+    /**
+     * Date de la dernière publication, dans {@code meta} : le contrôle de nuit de la diffusion en
+     * part pour dire qu'une annonce n'a reçu aucune demande depuis 30 jours (SF-33, EX-AGT-101).
+     */
+    public static final String META_PUBLISHED_AT = "publishedAt";
+
     /** Une transition proposée à l'écran, avec ce qui l'empêche le cas échéant. */
     public record TransitionOption(
             String code,
@@ -178,6 +184,7 @@ public class AnnoncePublicationService {
         }
         if (T_PUBLISH.equals(transitionCode)) {
             meta(annonce).remove(META_SUSPENSION);
+            meta(annonce).put(META_PUBLISHED_AT, LocalDateTime.now().toString());
         }
         annonce.setStatus(option.targetStatus());
         if (T_PUBLISH.equals(transitionCode) && annonce.getId() != null) {

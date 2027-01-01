@@ -119,6 +119,19 @@ type Tab = 'reglages' | 'essai' | 'historique';
                 </dl>
               </section>
             </ds-card>
+            @if (texts[c.key].facts; as facts) {
+              <ds-card>
+                <section class="ag-section" aria-labelledby="ag-checks">
+                  <h2 class="ag-h2" id="ag-checks">Ce qu’il contrôle</h2>
+                  <dl class="ag-facts">
+                    @for (f of facts; track f.label) { <div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div> }
+                  </dl>
+                  @if (texts[c.key].todoLink; as l) {
+                    <p><a class="ag-link" [routerLink]="l.route" [queryParams]="l.query">{{ l.label }}</a></p>
+                  }
+                </section>
+              </ds-card>
+            }
             @if (c.key === 'PORTAL' && c.settings.dailyCap !== undefined) {
               <ds-card>
                 <section class="ag-section" aria-labelledby="ag-domain">

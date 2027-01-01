@@ -116,6 +116,9 @@ import { AGENT_STYLES } from './agents-ia.styles';
                   <div class="ag-card__foot">
                     @if (c.todo > 0) {
                       <span><strong>{{ number(c.todo) }}</strong> À traiter{{ texts[c.key].todo ? ' : ' + texts[c.key].todo : '' }}</span>
+                      @if (texts[c.key].todoLink; as l) {
+                        <a class="ag-link" [routerLink]="l.route" [queryParams]="l.query" [attr.aria-label]="l.label + ' : ' + c.name">{{ l.label }}</a>
+                      }
                     } @else {
                       <span class="pro-muted">Rien à traiter</span>
                     }

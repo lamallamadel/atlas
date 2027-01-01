@@ -346,4 +346,21 @@ public interface DossierRepository
     /** Dossiers d'un contact, archivés compris : sa fiche reste tant que l'un d'eux la cite. */
     @Query(value = "SELECT COUNT(*) FROM dossier WHERE contact_id = :contactId", nativeQuery = true)
     long countByContactWithArchived(@Param("contactId") Long contactId);
+
+    /**
+     * Dossiers gagnés de l'agence conclus sur cette annonce, le plus ancien d'abord. L'annonce
+     * conclue est celle choisie à « Conclure la vente » (gardée sur l'affaire) : un acheteur entré
+     * par une annonce peut en acheter une autre, ou un bien hors d'Atlas. Sans vente saisie, c'est
+     * l'annonce du dossier.
+     */
+    @Query(
+            "SELECT d.id FROM Dossier d LEFT JOIN OpportunityEntity o ON o.id = d.opportunityId"
+                    + " WHERE d.orgId = :orgId AND d.status = :status"
+                    + " AND ((o.finalPrice IS NOT NULL AND o.annonceId = :annonceId)"
+                    + " OR (o.finalPrice IS NULL AND d.annonceId = :annonceId))"
+                    + " ORDER BY d.id ASC")
+    List<Long> findConcludedOnAnnonce(
+            @Param("orgId") String orgId,
+            @Param("annonceId") Long annonceId,
+            @Param("status") DossierStatus status);
 }

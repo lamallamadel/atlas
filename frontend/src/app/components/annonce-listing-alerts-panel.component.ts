@@ -15,25 +15,19 @@ import {
   LISTING_ALERT_KIND_LABELS,
   LISTING_ALERT_SEVERITY,
   ListingAlert,
+  ListingAlertAction,
   ListingAlertApiService,
+  listingAlertAction,
   listingAlertText,
 } from '../services/listing-alert-api.service';
+import { ListingAlertUnpublishService } from '../services/listing-alert-unpublish.service';
 import { serverMessage } from './annonce-publication-panel.component';
 import { ListingAlertIgnoreDialogComponent } from './listing-alert-ignore-dialog.component';
 
-/** Où mène le bouton qui corrige : la page de modification, l'onglet des photos, l'autre annonce. */
-interface AlertFix {
-  label: string;
-  /** Le bouton mène à une modification : arrêté quand l'agence est en lecture seule. */
-  write?: boolean;
-  link?: (string | number)[];
-  tab?: string;
-}
-
 /**
  * Onglet « Alertes » de la fiche d'annonce (SF-33, lot 3) : ce que le contrôle a relevé sur l'annonce
- * publiée. Une alerte se corrige dans l'annonce, ou s'ignore avec un motif ; elle ne change jamais
- * l'annonce d'elle-même et se referme seule au contrôle qui suit la correction.
+ * publiée. Une alerte se corrige dans l'annonce, se règle en dépubliant l'annonce, ou s'ignore avec
+ * un motif ; elle ne change jamais l'annonce d'elle-même et se referme seule au contrôle qui suit.
  */
 @Component({
   selector: 'app-annonce-listing-alerts-panel',
@@ -72,9 +66,9 @@ interface AlertFix {
                   <div class="la-actions">
                     @if (fix(a); as f) {
                       @if (f.write) {
-                        <ds-button appWriteAction variant="marine" size="sm" (dsClick)="go(f)">{{ f.label }}</ds-button>
+                        <ds-button appWriteAction variant="marine" size="sm" [disabled]="busy()" (dsClick)="go(a, f)">{{ f.label }}</ds-button>
                       } @else {
-                        <ds-button variant="marine" size="sm" (dsClick)="go(f)">{{ f.label }}</ds-button>
+                        <ds-button variant="marine" size="sm" (dsClick)="go(a, f)">{{ f.label }}</ds-button>
                       }
                     }
                     <ds-button appWriteAction variant="ghost" size="sm" [disabled]="busy()"
@@ -93,7 +87,7 @@ interface AlertFix {
               description="Les alertes ignorées restent ci-dessous, avec leur motif."></ds-empty-state>
           } @else {
             <ds-empty-state icon="check" title="Aucune alerte de diffusion" [compact]="true"
-              description="Le contrôle n’a rien relevé sur cette annonce : photos, prix, champs des flux et doublons."></ds-empty-state>
+              description="Le contrôle n’a rien relevé sur cette annonce : photos, prix, champs des flux, doublons, bien conclu, demandes reçues."></ds-empty-state>
           }
         </ds-card>
       }
@@ -144,11 +138,14 @@ export class AnnonceListingAlertsPanelComponent implements OnInit {
   readonly changed = output<void>();
   /** « Ajouter des photos » ouvre l'onglet des photos de la fiche. */
   readonly openTab = output<string>();
+  /** L'annonce vient d'être dépubliée depuis une alerte : la fiche relit son statut. */
+  readonly unpublished = output<void>();
 
   private readonly api = inject(ListingAlertApiService);
   private readonly dialog = inject(DsDialogService);
   private readonly toast = inject(DsToastService);
   private readonly router = inject(Router);
+  private readonly unpublisher = inject(ListingAlertUnpublishService);
 
   readonly alerts = signal<ListingAlert[]>([]);
   readonly running = signal(true);
@@ -210,19 +207,19 @@ export class AnnonceListingAlertsPanelComponent implements OnInit {
     return listingAlertText(a);
   }
 
-  go(fix: AlertFix): void {
-    if (fix.link) this.router.navigate(fix.link);
+  /** Corriger mène à la page de modification ou à un onglet de la fiche ; dépublier se confirme. */
+  go(alert: ListingAlert, fix: ListingAlertAction): void {
+    if (fix.unpublish) {
+      this.unpublisher.unpublish(alert).subscribe(done => {
+        if (!done) return;
+        this.load();
+        this.unpublished.emit();
+      });
+    } else if (fix.link) this.router.navigate(fix.link);
     else if (fix.tab) this.openTab.emit(fix.tab);
   }
 
-  fix(a: ListingAlert): AlertFix | null {
-    const edit = ['/pro/annonces', a.annonceId, 'edit'];
-    switch (a.kind) {
-      case 'PRICE_OUTLIER': return { label: 'Corriger le prix', link: edit, write: true };
-      case 'MISSING_FIELD': return { label: 'Corriger', link: edit, write: true };
-      case 'PHOTOS': return { label: 'Ajouter des photos', tab: 'photos', write: true };
-      case 'DUPLICATE': return a.detail?.annonceId ? { label: 'Comparer', link: ['/pro/annonces', a.detail.annonceId] } : null;
-      default: return null;
-    }
+  fix(a: ListingAlert): ListingAlertAction | null {
+    return listingAlertAction(a);
   }
 }

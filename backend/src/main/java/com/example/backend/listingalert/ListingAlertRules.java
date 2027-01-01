@@ -2,18 +2,22 @@ package com.example.backend.listingalert;
 
 import com.example.backend.entity.Annonce;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
  * Contrôles de diffusion faits sans IA sur une annonce publiée (SF-33, EX-AGT-100) : champs que le
  * flux d'un portail écrit, photos, doublon dans l'agence, prix hors de la fourchette du quartier.
- * Des faits en entrée, des constats en sortie : rien n'est lu ni écrit ici.
+ * Le contrôle de nuit y ajoute ce qui ne tient pas à une écriture de l'annonce (EX-AGT-101) : flux
+ * non lu, bien conclu encore publié, annonce sans demande. Des faits en entrée, des constats en
+ * sortie : rien n'est lu ni écrit ici.
  */
 public final class ListingAlertRules {
 
@@ -27,6 +31,16 @@ public final class ListingAlertRules {
                     ListingAlertKind.PHOTOS,
                     ListingAlertKind.DUPLICATE,
                     ListingAlertKind.PRICE_OUTLIER);
+
+    /** Natures relevées la nuit sur une annonce publiée. */
+    public static final Set<ListingAlertKind> NIGHT =
+            Set.of(ListingAlertKind.SOLD_STILL_PUBLISHED, ListingAlertKind.NO_REQUEST_30D);
+
+    /** Au-delà, un flux que son portail n'a pas lu est signalé. */
+    public static final int FEED_STALE_HOURS = 48;
+
+    /** Au-delà, une annonce publiée qui n'a reçu aucune demande est signalée. */
+    public static final int NO_REQUEST_DAYS = 30;
 
     /**
      * Portails servis par un flux, avec les champs que ce flux écrit pour chaque annonce ({@code
@@ -65,6 +79,21 @@ public final class ListingAlertRules {
             int outlierPercent) {}
 
     /**
+     * Flux de l'agence vers un portail. {@code lastFetchedAt} est la seule chose qu'Atlas sait du
+     * portail : la date de sa dernière lecture ; {@code null}, il ne l'a jamais lu.
+     */
+    public record Feed(Portal portal, LocalDateTime createdAt, LocalDateTime lastFetchedAt) {}
+
+    /**
+     * @param wonDossierId dossier gagné de l'agence conclu sur cette annonce ; {@code null} s'il
+     *     n'y en a pas
+     * @param publishedAt dernière publication de l'annonce
+     * @param requests demandes reçues sur l'annonce depuis {@link #NO_REQUEST_DAYS} jours
+     */
+    public record NightFacts(
+            Long wonDossierId, LocalDateTime publishedAt, long requests, LocalDateTime now) {}
+
+    /**
      * {@code signature} résume le constat ; {@code detail} porte les valeurs que l'écran affiche.
      */
     public record Finding(ListingAlertKind kind, String signature, Map<String, Object> detail) {}
@@ -77,6 +106,59 @@ public final class ListingAlertRules {
         photos(f, out);
         duplicate(f, out);
         priceOutlier(f, out);
+        return out;
+    }
+
+    /**
+     * Flux que son portail n'a pas lu depuis {@link #FEED_STALE_HOURS} heures, ou jamais lu depuis
+     * sa création. La signature retient la dernière lecture : ignorée, l'alerte ne revient qu'après
+     * une nouvelle lecture suivie d'un nouveau silence.
+     */
+    public static Optional<Finding> feedStale(Feed feed, LocalDateTime now) {
+        LocalDateTime last = feed.lastFetchedAt();
+        LocalDateTime silentSince = last != null ? last : feed.createdAt();
+        if (silentSince == null || !silentSince.isBefore(now.minusHours(FEED_STALE_HOURS))) {
+            return Optional.empty();
+        }
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("portal", feed.portal().name());
+        detail.put("lastFetchedAt", last == null ? null : last.toString());
+        detail.put("hours", FEED_STALE_HOURS);
+        return Optional.of(
+                new Finding(
+                        ListingAlertKind.FEED_STALE,
+                        last == null ? "never" : "read:" + last,
+                        detail));
+    }
+
+    /**
+     * Constats de nuit sur une annonce publiée. Un bien conclu ne reçoit pas en plus l'alerte «
+     * sans demande » : la seule chose à faire est de dépublier.
+     */
+    public static List<Finding> night(NightFacts f) {
+        List<Finding> out = new ArrayList<>();
+        if (f.wonDossierId() != null) {
+            Map<String, Object> detail = new LinkedHashMap<>();
+            detail.put("dossierId", f.wonDossierId());
+            out.add(
+                    new Finding(
+                            ListingAlertKind.SOLD_STILL_PUBLISHED,
+                            "dossier:" + f.wonDossierId(),
+                            detail));
+            return out;
+        }
+        if (f.publishedAt() != null
+                && f.requests() == 0
+                && !f.publishedAt().isAfter(f.now().minusDays(NO_REQUEST_DAYS))) {
+            Map<String, Object> detail = new LinkedHashMap<>();
+            detail.put("publishedAt", f.publishedAt().toLocalDate().toString());
+            detail.put("days", NO_REQUEST_DAYS);
+            out.add(
+                    new Finding(
+                            ListingAlertKind.NO_REQUEST_30D,
+                            "published:" + f.publishedAt().toLocalDate(),
+                            detail));
+        }
         return out;
     }
 

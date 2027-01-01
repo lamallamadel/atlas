@@ -3,11 +3,14 @@ package com.example.backend.listingalert;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.backend.listingalert.ListingAlertRules.Facts;
+import com.example.backend.listingalert.ListingAlertRules.Feed;
 import com.example.backend.listingalert.ListingAlertRules.Finding;
+import com.example.backend.listingalert.ListingAlertRules.NightFacts;
 import com.example.backend.listingalert.ListingAlertRules.Portal;
 import com.example.backend.listingalert.ListingAlertRules.PriceRange;
 import com.example.backend.listingalert.ListingAlertRules.Twin;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -230,5 +233,74 @@ class ListingAlertRulesTest {
                 .isEqualTo(ListingAlertRules.canonical(readBack));
         assertThat(ListingAlertRules.canonical(Map.of("price", 1950001)))
                 .isNotEqualTo(ListingAlertRules.canonical(Map.of("price", 1950000)));
+    }
+
+    // ── Contrôle de nuit (EX-AGT-101, CA-AGT-049) ─────────────────────────────
+
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 28, 3, 30);
+
+    /** CA-AGT-049 : un flux lu il y a 49 heures est signalé ; à 47 heures, non. */
+    @Test
+    void aFeedReadFortyNineHoursAgoIsStale() {
+        Finding f =
+                ListingAlertRules.feedStale(
+                                new Feed(Portal.AVITO, NOW.minusDays(60), NOW.minusHours(49)), NOW)
+                        .orElseThrow();
+        assertThat(f.kind()).isEqualTo(ListingAlertKind.FEED_STALE);
+        assertThat(f.kind().severity()).isEqualTo(ListingAlertSeverity.HIGH);
+        assertThat(f.signature()).isEqualTo("read:" + NOW.minusHours(49));
+        assertThat(f.detail())
+                .containsEntry("portal", "AVITO")
+                .containsEntry("lastFetchedAt", NOW.minusHours(49).toString())
+                .containsEntry("hours", 48);
+
+        assertThat(
+                        ListingAlertRules.feedStale(
+                                new Feed(Portal.AVITO, NOW.minusDays(60), NOW.minusHours(47)), NOW))
+                .isEmpty();
+    }
+
+    /** Un flux jamais lu n'est signalé que s'il existe depuis plus de 48 heures. */
+    @Test
+    void aFeedNeverReadIsStaleOnlyOnceItIsOldEnough() {
+        Finding f =
+                ListingAlertRules.feedStale(new Feed(Portal.MUBAWAB, NOW.minusHours(49), null), NOW)
+                        .orElseThrow();
+        assertThat(f.signature()).isEqualTo("never");
+        assertThat(f.detail()).containsEntry("lastFetchedAt", null);
+
+        assertThat(
+                        ListingAlertRules.feedStale(
+                                new Feed(Portal.MUBAWAB, NOW.minusHours(2), null), NOW))
+                .isEmpty();
+    }
+
+    /** CA-AGT-049 : un dossier gagné sur une annonce publiée, et rien d'autre à lui reprocher. */
+    @Test
+    void aWonDossierRaisesSoldStillPublishedAlone() {
+        List<Finding> found =
+                ListingAlertRules.night(new NightFacts(77L, NOW.minusDays(90), 0, NOW));
+        Finding f = only(found, ListingAlertKind.SOLD_STILL_PUBLISHED);
+        assertThat(f.kind().severity()).isEqualTo(ListingAlertSeverity.HIGH);
+        assertThat(f.signature()).isEqualTo("dossier:77");
+        assertThat(f.detail()).containsEntry("dossierId", 77L);
+    }
+
+    /** CA-AGT-049 : 31 jours sans demande ; pas à 29 jours, pas avec une demande. */
+    @Test
+    void thirtyOneDaysWithoutARequestIsRaised() {
+        Finding f =
+                only(
+                        ListingAlertRules.night(new NightFacts(null, NOW.minusDays(31), 0, NOW)),
+                        ListingAlertKind.NO_REQUEST_30D);
+        assertThat(f.kind().severity()).isEqualTo(ListingAlertSeverity.LOW);
+        assertThat(f.signature()).isEqualTo("published:2026-11-27");
+        assertThat(f.detail()).containsEntry("publishedAt", "2026-11-27").containsEntry("days", 30);
+
+        assertThat(ListingAlertRules.night(new NightFacts(null, NOW.minusDays(29), 0, NOW)))
+                .isEmpty();
+        assertThat(ListingAlertRules.night(new NightFacts(null, NOW.minusDays(31), 1, NOW)))
+                .isEmpty();
+        assertThat(ListingAlertRules.night(new NightFacts(null, null, 0, NOW))).isEmpty();
     }
 }

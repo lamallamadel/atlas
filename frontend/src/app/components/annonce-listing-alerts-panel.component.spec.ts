@@ -5,6 +5,7 @@ import { AnnonceListingAlertsPanelComponent } from './annonce-listing-alerts-pan
 import { ListingAlert, ListingAlertApiService, ListingAlertView } from '../services/listing-alert-api.service';
 import { DsDialogService, DsToastService } from '../design-system';
 import { ListingAlertIgnoreDialogComponent } from './listing-alert-ignore-dialog.component';
+import { ListingAlertUnpublishService } from '../services/listing-alert-unpublish.service';
 
 const PRICE: ListingAlert = {
   id: 31, annonceId: 7, kind: 'PRICE_OUTLIER', severity: 'MEDIUM', status: 'OPEN', detectedAt: '2027-01-01T09:00:00',
@@ -24,6 +25,14 @@ const FIELD: ListingAlert = {
 const IGNORED: ListingAlert = {
   ...PRICE, id: 35, status: 'IGNORED', ignoreReason: 'Prix voulu par le propriétaire.', closedByName: 'Leïla Berrada', closedAt: '2026-12-30T10:00:00',
 };
+const SOLD: ListingAlert = {
+  id: 37, annonceId: 7, annonceTitle: 'Duplex, Marshan', kind: 'SOLD_STILL_PUBLISHED', severity: 'HIGH', status: 'OPEN',
+  detectedAt: '2027-01-01T03:30:00', detail: { dossierId: 12 },
+};
+const QUIET: ListingAlert = {
+  id: 38, annonceId: 7, kind: 'NO_REQUEST_30D', severity: 'LOW', status: 'OPEN', detectedAt: '2027-01-01T03:30:00',
+  detail: { publishedAt: '2026-11-12', days: 30 },
+};
 const FIXED: ListingAlert = { ...PHOTOS, id: 36, status: 'FIXED', closedAt: '2026-12-29T10:00:00' };
 
 const view = (alerts: ListingAlert[], over: Partial<ListingAlertView> = {}): ListingAlertView => ({ running: true, readable: true, alerts, ...over });
@@ -33,6 +42,7 @@ describe('AnnonceListingAlertsPanelComponent', () => {
   let dialog: { open: ReturnType<typeof vi.fn> };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let router: { navigate: ReturnType<typeof vi.fn> };
+  let unpublisher: { unpublish: ReturnType<typeof vi.fn> };
 
   function create(v: ListingAlertView) {
     api.list.mockReturnValue(of(v));
@@ -53,6 +63,7 @@ describe('AnnonceListingAlertsPanelComponent', () => {
     dialog = { open: vi.fn() };
     toast = { success: vi.fn(), error: vi.fn() };
     router = { navigate: vi.fn() };
+    unpublisher = { unpublish: vi.fn() };
     TestBed.configureTestingModule({
       imports: [AnnonceListingAlertsPanelComponent],
       providers: [
@@ -60,6 +71,7 @@ describe('AnnonceListingAlertsPanelComponent', () => {
         { provide: DsDialogService, useValue: dialog },
         { provide: DsToastService, useValue: toast },
         { provide: Router, useValue: router },
+        { provide: ListingAlertUnpublishService, useValue: unpublisher },
       ],
     });
   });
@@ -98,6 +110,42 @@ describe('AnnonceListingAlertsPanelComponent', () => {
     expect(tabs).toEqual(['photos']);
     click(fixture, 'Comparer');
     expect(router.navigate).toHaveBeenLastCalledWith(['/pro/annonces', 4]);
+  });
+
+  // CA-AGT-049 : l'alerte propose de dépublier ; rien n'est retiré sans le clic et sa confirmation.
+  it('offers to unpublish a property sold or let, and reads the annonce again once it is done', () => {
+    const fixture = create(view([SOLD, QUIET]));
+    const text = textOf(fixture);
+    expect(text).toContain('Grave');
+    expect(text).toContain('Ce bien est vendu ou loué et son annonce est encore publiée.');
+    expect(text).toContain('À surveiller');
+    expect(text).toContain('Aucune demande depuis 30 jours. Publiée le 12 nov. 2026.');
+    expect(buttons(fixture)).toEqual(['Dépublier', 'Ignorer', 'Revoir l’annonce', 'Ignorer']);
+    expect(unpublisher.unpublish).not.toHaveBeenCalled();
+
+    let unpublished = 0;
+    fixture.componentInstance.unpublished.subscribe(() => unpublished++);
+    unpublisher.unpublish.mockReturnValue(of(true));
+    api.list.mockReturnValue(of(view([])));
+    click(fixture, 'Dépublier');
+    fixture.detectChanges();
+
+    expect(unpublisher.unpublish).toHaveBeenCalledWith(SOLD);
+    expect(unpublished).toBe(1);
+    expect(api.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('changes nothing when the member gives up unpublishing', () => {
+    const fixture = create(view([SOLD]));
+    let unpublished = 0;
+    fixture.componentInstance.unpublished.subscribe(() => unpublished++);
+    unpublisher.unpublish.mockReturnValue(of(false));
+
+    click(fixture, 'Dépublier');
+
+    expect(unpublished).toBe(0);
+    expect(api.list).toHaveBeenCalledTimes(1);
+    expect(buttons(fixture)).toEqual(['Dépublier', 'Ignorer']);
   });
 
   it('says that nothing was found when the annonce has no alert', () => {

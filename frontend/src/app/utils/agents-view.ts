@@ -24,6 +24,10 @@ export interface AgentText {
   figures: Record<string, string | undefined>;
   /** Ce qui attend un membre de l'agence ; `null` : cet agent IA ne laisse rien en file. */
   todo: string | null;
+  /** Où traiter ce qui attend, quand une page le liste. */
+  todoLink?: { label: string; route: string; query?: Record<string, string> };
+  /** Ce que l'agent IA contrôle et quand, dit sur sa page de réglages. */
+  facts?: { label: string; value: string }[];
 }
 
 export const AGENT_TEXTS: Record<AgentKey, AgentText> = {
@@ -57,7 +61,13 @@ export const AGENT_TEXTS: Record<AgentKey, AgentText> = {
     never: 'Ne modifie et ne dépublie jamais une annonce de lui-même.',
     off: 'Plus aucune annonce n’est contrôlée et les flux ne sont plus surveillés.',
     figures: { LISTINGS_CHECKED: 'Annonces contrôlées', ALERTS_OPEN: 'Alertes ouvertes', ALERTS_FIXED: 'Alertes corrigées' },
-    todo: 'alertes de diffusion à traiter',
+    todo: 'alertes de diffusion',
+    todoLink: { label: 'Voir les alertes', route: '/pro/annonces', query: { onglet: 'alertes' } },
+    facts: [
+      { label: 'À chaque enregistrement d’une annonce publiée', value: 'Champs vides dans vos flux, photos, doublons dans votre agence, prix très au-dessus ou très en dessous de la fourchette du quartier' },
+      { label: 'Chaque nuit', value: 'Flux non lu depuis 48 heures, bien vendu ou loué encore publié, annonce sans demande depuis 30 jours' },
+      { label: 'Ce qu’il ne fait pas', value: 'Aucune alerte ne modifie ni ne dépublie une annonce' },
+    ],
   },
 };
 

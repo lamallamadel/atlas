@@ -21,6 +21,10 @@ import org.hibernate.type.SqlTypes;
  * <p>{@code openSlot} vaut 1 tant que l'alerte est ouverte et {@code null} ensuite : avec la
  * contrainte d'unicité {@code (annonce_id, kind, open_slot)}, la base refuse une seconde alerte
  * ouverte de la même nature sur la même annonce.
+ *
+ * <p>L'alerte « flux non lu » porte sur le flux d'un portail et non sur une annonce : {@code
+ * annonceId} est alors {@code null} et {@code portal} dit lequel. Une seule est ouverte par agence
+ * et par portail, par la clé {@code (org_id, portal, kind, open_slot)}.
  */
 @Entity
 @Table(name = "listing_alert")
@@ -34,8 +38,14 @@ public class ListingAlert {
     @Column(name = "org_id", nullable = false)
     private String orgId;
 
-    @Column(name = "annonce_id", nullable = false)
+    /** {@code null} pour une alerte de flux. */
+    @Column(name = "annonce_id")
     private Long annonceId;
+
+    /** Portail du flux, pour une alerte de flux seulement. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "portal", length = 16)
+    private ListingAlertRules.Portal portal;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "kind", nullable = false, length = 30)
@@ -89,10 +99,23 @@ public class ListingAlert {
     protected ListingAlert() {}
 
     static ListingAlert open(String orgId, Long annonceId, ListingAlertRules.Finding finding) {
+        ListingAlert a = opened(orgId, finding);
+        a.annonceId = annonceId;
+        return a;
+    }
+
+    /** Alerte sur le flux d'un portail : aucune annonce. */
+    static ListingAlert openOnFeed(
+            String orgId, ListingAlertRules.Portal portal, ListingAlertRules.Finding finding) {
+        ListingAlert a = opened(orgId, finding);
+        a.portal = portal;
+        return a;
+    }
+
+    private static ListingAlert opened(String orgId, ListingAlertRules.Finding finding) {
         ListingAlert a = new ListingAlert();
         LocalDateTime now = LocalDateTime.now();
         a.orgId = orgId;
-        a.annonceId = annonceId;
         a.kind = finding.kind();
         a.severity = finding.kind().severity();
         a.status = ListingAlertStatus.OPEN;
@@ -142,6 +165,10 @@ public class ListingAlert {
 
     public Long getAnnonceId() {
         return annonceId;
+    }
+
+    public ListingAlertRules.Portal getPortal() {
+        return portal;
     }
 
     public ListingAlertKind getKind() {
