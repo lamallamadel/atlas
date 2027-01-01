@@ -724,7 +724,7 @@ class ValuationBackendE2ETest extends BaseBackendE2ETest {
     // ── Carte de l'écran Agents IA ────────────────────────────────────────────
 
     /**
-     * Estimations demandées et estimations sans chiffre, sur 7 jours ; les PDF ne sont pas comptés.
+     * Estimations demandées et estimations sans chiffre, sur 7 jours ; aucun PDF n'a été produit.
      */
     @Test
     void theAgentCardCountsValuationsAndThoseWithoutAFigure() throws Exception {
@@ -755,7 +755,7 @@ class ValuationBackendE2ETest extends BaseBackendE2ETest {
         assertThat(figures)
                 .containsEntry("VALUATIONS", 2L)
                 .containsEntry("VALUATIONS_WITHOUT_FIGURE", 1L)
-                .containsEntry("VALUATION_PDFS", null);
+                .containsEntry("VALUATION_PDFS", 0L);
         assertThat(valuations.count()).isEqualTo(2);
     }
 }

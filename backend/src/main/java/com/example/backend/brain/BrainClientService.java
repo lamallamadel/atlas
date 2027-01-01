@@ -154,8 +154,7 @@ public class BrainClientService {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getMatch().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
-            llmHeaders.apply(
-                    headers, TenantContext.getOrgId(), AiFunction.CRITERIA, sources(body));
+            llmHeaders.apply(headers, TenantContext.getOrgId(), AiFunction.CRITERIA, sources(body));
             ResponseEntity<Map> response =
                     restTemplate.postForEntity(
                             properties.getMatch().getBaseUrl() + "/api/match/extraire-criteres",
@@ -199,7 +198,10 @@ public class BrainClientService {
             headers.set(API_KEY_HEADER, properties.getMatch().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
             llmHeaders.apply(
-                    headers, TenantContext.getOrgId(), AiFunction.REPLY, List.of("message", "titre_bien"));
+                    headers,
+                    TenantContext.getOrgId(),
+                    AiFunction.REPLY,
+                    List.of("message", "titre_bien"));
             ResponseEntity<Map> response =
                     restTemplate.postForEntity(
                             properties.getMatch().getBaseUrl() + "/api/match/reponse",
@@ -220,7 +222,10 @@ public class BrainClientService {
             headers.set(API_KEY_HEADER, properties.getMatch().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
             llmHeaders.apply(
-                    headers, TenantContext.getOrgId(), AiFunction.PITCH, List.copyOf(body.keySet()));
+                    headers,
+                    TenantContext.getOrgId(),
+                    AiFunction.PITCH,
+                    List.copyOf(body.keySet()));
             ResponseEntity<Map> response =
                     restTemplate.postForEntity(
                             properties.getMatch().getBaseUrl() + "/api/match/proposition",
@@ -229,6 +234,42 @@ public class BrainClientService {
             return Optional.ofNullable((Map<String, Object>) response.getBody());
         } catch (Exception e) {
             log.warn("Pitch generation unavailable: {}", e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Argumentaire d'une estimation (brain /api/match/argumentaire-estimation). Le corps est le
+     * calcul et rien d'autre ; le nom de ses champs part au journal des appels, jamais leur
+     * contenu. Vide quand l'agence n'a pas d'IA, quand le brain ne répond pas ou quand il ne rend
+     * aucun texte : l'appelant garde alors son texte sans IA.
+     */
+    @SuppressWarnings("unchecked")
+    public Optional<String> writeValuationPitch(Map<String, Object> body) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.set(API_KEY_HEADER, properties.getMatch().getApiKey());
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            if (!llmHeaders.apply(
+                    headers,
+                    TenantContext.getOrgId(),
+                    AiFunction.ESTIMATE,
+                    List.copyOf(body.keySet()))) {
+                return Optional.empty();
+            }
+            ResponseEntity<Map> response =
+                    restTemplate.postForEntity(
+                            properties.getMatch().getBaseUrl()
+                                    + "/api/match/argumentaire-estimation",
+                            new HttpEntity<>(body, headers),
+                            Map.class);
+            Map<String, Object> answer = (Map<String, Object>) response.getBody();
+            Object text = answer == null ? null : answer.get("texte");
+            return text instanceof String s && !s.isBlank()
+                    ? Optional.of(s.trim())
+                    : Optional.empty();
+        } catch (Exception e) {
+            log.warn("Valuation pitch unavailable: {}", e.getMessage());
             return Optional.empty();
         }
     }
@@ -296,8 +337,7 @@ public class BrainClientService {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getClauses().getApiKey());
-            llmHeaders.apply(
-                    headers, TenantContext.getOrgId(), AiFunction.CLAUSES, List.of());
+            llmHeaders.apply(headers, TenantContext.getOrgId(), AiFunction.CLAUSES, List.of());
             ResponseEntity<java.util.Map> response =
                     restTemplate.exchange(
                             properties.getClauses().getBaseUrl() + "/api/document/capabilities",
@@ -322,7 +362,10 @@ public class BrainClientService {
             headers.set(API_KEY_HEADER, properties.getClauses().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
             llmHeaders.apply(
-                    headers, TenantContext.getOrgId(), AiFunction.CLAUSES, List.of("points", "type_dossier"));
+                    headers,
+                    TenantContext.getOrgId(),
+                    AiFunction.CLAUSES,
+                    List.of("points", "type_dossier"));
             java.util.Map<String, Object> body = new java.util.HashMap<>();
             body.put("points", points);
             body.put("context", context);

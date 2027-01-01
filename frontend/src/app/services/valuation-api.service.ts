@@ -10,6 +10,8 @@ export type ValuationScope = 'DISTRICT' | 'CITY';
 export type ValuationReliability = 'GOOD' | 'MEDIUM' | 'LOW';
 export type ValuationFloorBand = 'GROUND' | 'LOW' | 'HIGH_LIFT' | 'HIGH_NO_LIFT';
 export type ValuationCorrectionCode = 'SURFACE' | 'FLOOR' | 'CONDITION';
+/** Pourquoi le texte d'un modèle a été écarté au profit du texte sans IA (EX-AGT-087). */
+export type ValuationPitchRejection = 'AMOUNT' | 'ADVERTISER' | 'CONTACT' | 'LENGTH';
 
 /** Ce que l'agent confirme avant le calcul ; un champ absent prend la valeur de l'annonce. */
 export interface ValuationRequest {
@@ -82,6 +84,41 @@ export interface Valuation {
   reliability?: ValuationReliability | null;
   corrections: ValuationCorrection[];
   comparables: ValuationComparable[];
+  /** Argumentaire gardé avec l'estimation ; absent sans chiffre. */
+  pitch?: string | null;
+  /** Le texte a été rédigé par un modèle et a passé le garde-fou. */
+  pitchByAi?: boolean;
+  /** Un modèle a rédigé un texte, il a été écarté : le texte sans IA est gardé. */
+  pitchRejection?: ValuationPitchRejection | null;
+}
+
+/** En-tête de l'agence sur l'avis de valeur : son nom, son logo, ses couleurs, ses coordonnées. */
+export interface ValuationLetterhead {
+  /** Absent quand l'agence n'a ni profil ni organisation enregistrés : l'avis de valeur sort alors sans en-tête d'agence. */
+  name?: string | null;
+  logoDataUri?: string | null;
+  brandColor?: string | null;
+  accentColor?: string | null;
+  addressLine?: string | null;
+  city?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
+}
+
+/** Ce dont le navigateur a besoin pour l'aperçu et le PDF de l'avis de valeur (T-AGT-01). */
+export interface ValuationPdfContent {
+  valuation: Valuation;
+  annonceTitle?: string | null;
+  agency: ValuationLetterhead;
+}
+
+/** Un avis de valeur sorti en PDF : qui, quand. */
+export interface ValuationPdfRecord {
+  id: number;
+  valuationId: number;
+  createdAt: string;
+  createdByName?: string | null;
 }
 
 export interface ValuationPage {
@@ -108,5 +145,15 @@ export class ValuationApiService {
 
   get(id: number): Observable<Valuation> {
     return this.http.get<Valuation>(`/api/v1/valuations/${id}`);
+  }
+
+  /** Contenu de l'avis de valeur, pour l'aperçu : ne compte pas comme un PDF produit. */
+  pdfContent(id: number): Observable<ValuationPdfContent> {
+    return this.http.get<ValuationPdfContent>(`/api/v1/valuations/${id}/pdf`);
+  }
+
+  /** Un PDF va être téléchargé : le serveur en garde la trace. */
+  recordPdf(id: number): Observable<ValuationPdfRecord> {
+    return this.http.post<ValuationPdfRecord>(`/api/v1/valuations/${id}/pdf`, {});
   }
 }

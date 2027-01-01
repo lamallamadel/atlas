@@ -696,8 +696,8 @@ public class AgentsService {
      * <p>Diffusion des annonces (lot 3) : annonces contrôlées au moins une fois, alertes ouvertes
      * et alertes closes parce que leur cause a disparu, sur 7 jours.
      *
-     * <p>Estimation du bien (lot 4) : estimations demandées et, parmi elles, celles qui n'ont pas
-     * donné de chiffre, sur 7 jours. Les PDF envoyés se comptent avec le PDF.
+     * <p>Estimation du bien (lot 4) : estimations demandées, celles qui n'ont pas donné de chiffre
+     * et avis de valeur produits en PDF, sur 7 jours.
      */
     private List<Figure> figures(AgentKey key, String orgId) {
         if (key == AgentKey.SYNDICATION) {
@@ -712,7 +712,7 @@ public class AgentsService {
             return List.of(
                     new Figure("VALUATIONS", week.valuations()),
                     new Figure("VALUATIONS_WITHOUT_FIGURE", week.withoutFigure()),
-                    new Figure("VALUATION_PDFS", null));
+                    new Figure("VALUATION_PDFS", week.pdfs()));
         }
         if (key != AgentKey.PORTAL) {
             return FIGURES.get(key).stream().map(code -> new Figure(code, null)).toList();

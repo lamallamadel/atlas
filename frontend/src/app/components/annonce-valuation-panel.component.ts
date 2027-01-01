@@ -7,6 +7,7 @@ import {
   DsBadgeStatus,
   DsButtonComponent,
   DsCardComponent,
+  DsDialogService,
   DsEmptyStateComponent,
   DsInputComponent,
   DsSelectComponent,
@@ -20,25 +21,30 @@ import {
   ValuationApiService,
   ValuationCorrection,
   ValuationFloorBand,
+  ValuationPitchRejection,
   ValuationReliability,
   ValuationRequest,
   ValuationScope,
   ValuationTransaction,
 } from '../services/valuation-api.service';
 import { CATEGORY_OPTIONS, CONDITION_OPTIONS, categoryCode, categoryLabel, conditionLabel } from '../utils/annonce-referentials';
+import {
+  VALUATION_DISPLAYED_PRICES,
+  VALUATION_FLOOR_LABELS as FLOOR_LABELS,
+  VALUATION_RELIABILITY_LABELS,
+  valuationReliabilityNote,
+} from '../utils/valuation-pdf';
 import { serverMessage } from './annonce-publication-panel.component';
+import { ValuationPdfDialogComponent, ValuationPdfDialogData } from './valuation-pdf-dialog.component';
 
-const FLOOR_LABELS: Record<ValuationFloorBand, string> = {
-  GROUND: 'Rez-de-chaussée',
-  LOW: '1er à 3e',
-  HIGH_LIFT: '4e et plus, avec ascenseur',
-  HIGH_NO_LIFT: '4e et plus, sans ascenseur',
-};
+const RELIABILITY_STATUS: Record<ValuationReliability, DsBadgeStatus> = { GOOD: 'success', MEDIUM: 'warning', LOW: 'error' };
 
-const RELIABILITY: Record<ValuationReliability, { label: string; status: DsBadgeStatus }> = {
-  GOOD: { label: 'Fiabilité Bonne', status: 'success' },
-  MEDIUM: { label: 'Fiabilité Moyenne', status: 'warning' },
-  LOW: { label: 'Fiabilité Faible', status: 'error' },
+/** Ce que le texte de l'IA contenait, pour dire pourquoi il a été écarté (EX-AGT-087). */
+const REJECTIONS: Record<ValuationPitchRejection, string> = {
+  AMOUNT: 'il citait un montant absent du calcul',
+  ADVERTISER: 'il citait un autre annonceur',
+  CONTACT: 'il contenait un lien, une adresse ou un numéro de téléphone',
+  LENGTH: 'il était trop long',
 };
 
 const NOT_GIVEN = 'Non précisé';
@@ -57,7 +63,9 @@ export function valuationPercent(percent: number): string {
  * Onglet « Estimation » de la fiche d'annonce (SF-33, lot 4). L'agent confirme le bien, Atlas calcule
  * une fourchette à partir des annonces comparables. Sous trois comparables, aucun chiffre : l'agent
  * peut élargir à la ville. D'une annonce d'un autre annonceur, l'écran ne montre que le quartier, la
- * surface et le prix au m².
+ * surface et le prix au m². Avec un chiffre, l'estimation porte un argumentaire : le texte d'Atlas,
+ * ou celui d'un modèle quand il ne cite rien d'autre que le calcul. L'avis de valeur se télécharge
+ * en PDF, aux couleurs de l'agence.
  */
 @Component({
   selector: 'app-annonce-valuation-panel',
@@ -169,7 +177,7 @@ export function valuationPercent(percent: number): string {
                     </dl>
                   </div>
                   <p class="va-m2"><strong>{{ money(v.pricePerM2, v) }} par m²</strong></p>
-                  <p class="va-note va-note--off"><strong>Calculé sur des prix affichés, pas sur des prix de vente.</strong></p>
+                  <p class="va-note va-note--off"><strong>{{ mention }}</strong></p>
                   <div>
                     <h3 class="va-subtitle">Corrections appliquées</h3>
                     <dl class="va-facts">
@@ -181,6 +189,26 @@ export function valuationPercent(percent: number): string {
                   <p class="va-muted">{{ keptNote(v) }} · calcul du {{ v.createdAt | date: 'dd/MM/yyyy à HH:mm' }}@if (v.createdByName) { par {{ v.createdByName }} }. Relue plus tard, l’estimation reste identique, même si une annonce comparable est retirée.</p>
                 </section>
               </ds-card>
+              @if (v.pitch) {
+                <ds-card [pad]="true" elevation="xs">
+                  <section class="va-result" aria-labelledby="va-pitch">
+                    <div class="va-result__top">
+                      <h2 class="va-title" id="va-pitch">Argumentaire</h2>
+                      <ds-badge [status]="v.pitchByAi ? 'info' : 'neutral'" size="sm" [showDot]="false">{{ v.pitchByAi ? 'Rédigé par l’IA à partir du calcul' : 'Texte sans IA' }}</ds-badge>
+                    </div>
+                    @if (rejection(v); as why) {
+                      <p class="va-note va-note--warn"><strong>Le texte de l’IA a été écarté :</strong> {{ why }}. Le texte sans IA est gardé.</p>
+                    }
+                    <p class="va-pitch">{{ v.pitch }}</p>
+                    <p class="va-muted">{{ v.pitchByAi ? 'L’IA rédige le texte, jamais un chiffre : chaque montant vient du calcul.' : 'Texte construit par Atlas à partir du calcul, sans appel à un modèle.' }}</p>
+                  </section>
+                </ds-card>
+              }
+              @if (running()) {
+                <div class="va-actions">
+                  <ds-button appWriteAction variant="marine" size="md" prefixIcon="file-pdf" [loading]="opening()" (dsClick)="openPdf(v)">Aperçu de l’avis de valeur en PDF</ds-button>
+                </div>
+              }
             } @else {
               <ds-card [pad]="true" elevation="xs">
                 <ds-empty-state icon="gauge" title="Pas assez d’annonces comparables pour donner un chiffre." [description]="insufficientNote(v)"></ds-empty-state>
@@ -218,7 +246,9 @@ export function valuationPercent(percent: number): string {
     .va-muted { margin: 0; font-size: var(--ds-text-xs); font-weight: 400; color: var(--ds-text-muted); }
     .va-note { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
     .va-note--off { padding: var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface-2); }
+    .va-note--warn { padding: var(--ds-space-3); border: 1px solid var(--ds-warning); border-radius: var(--ds-radius-md); background: var(--ds-warning-hl); color: var(--ds-text); }
     .va-note strong { color: var(--ds-text); }
+    .va-pitch { margin: 0; font-size: var(--ds-text-sm); line-height: 1.6; color: var(--ds-text); white-space: pre-line; }
     .va-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-3); }
     .va-actions--center { justify-content: center; margin-top: var(--ds-space-3); }
     .va-result__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2) var(--ds-space-3); }
@@ -256,12 +286,17 @@ export class AnnonceValuationPanelComponent implements OnInit {
 
   private readonly api = inject(ValuationApiService);
   private readonly toast = inject(DsToastService);
+  private readonly dialog = inject(DsDialogService);
+
+  readonly mention = VALUATION_DISPLAYED_PRICES;
 
   readonly loading = signal(true);
   readonly failed = signal(false);
   readonly running = signal(true);
   readonly readable = signal(true);
   readonly busy = signal(false);
+  /** L'aperçu de l'avis de valeur se charge. */
+  readonly opening = signal(false);
   readonly shown = signal<Valuation | null>(null);
   readonly surfaceError = signal<string | null>(null);
   readonly cityError = signal<string | null>(null);
@@ -343,6 +378,27 @@ export class AnnonceValuationPanelComponent implements OnInit {
     });
   }
 
+  /** Ouvre l'aperçu de l'avis de valeur ; le PDF se télécharge depuis l'aperçu. */
+  openPdf(v: Valuation): void {
+    if (this.opening()) return;
+    this.opening.set(true);
+    this.api.pdfContent(v.id).subscribe({
+      next: content => {
+        this.opening.set(false);
+        this.dialog.open<boolean, ValuationPdfDialogData>(ValuationPdfDialogComponent, { data: { content }, width: '720px' });
+      },
+      error: err => {
+        this.opening.set(false);
+        this.toast.error(serverMessage(err, 'L’avis de valeur n’a pas pu être préparé.'));
+      },
+    });
+  }
+
+  /** Pourquoi le texte de l'IA a été écarté, ou null. */
+  rejection(v: Valuation): string | null {
+    return v.pitchRejection ? REJECTIONS[v.pitchRejection] ?? 'il ne suivait pas le calcul' : null;
+  }
+
   /** Même bien, à l'échelle de la ville. */
   widen(v: Valuation): void {
     this.city = v.city;
@@ -358,7 +414,7 @@ export class AnnonceValuationPanelComponent implements OnInit {
   }
 
   reliability(v: Valuation): { label: string; status: DsBadgeStatus } | null {
-    return v.reliability ? RELIABILITY[v.reliability] : null;
+    return v.reliability ? { label: VALUATION_RELIABILITY_LABELS[v.reliability], status: RELIABILITY_STATUS[v.reliability] } : null;
   }
 
   zone(v: Valuation): string {
@@ -366,8 +422,7 @@ export class AnnonceValuationPanelComponent implements OnInit {
   }
 
   reliabilityNote(v: Valuation): string {
-    const n = `${v.comparablesCount} comparable${v.comparablesCount > 1 ? 's' : ''}`;
-    return v.scope === 'CITY' ? `${n} : calcul à l’échelle de la ville` : `${n} dans le quartier`;
+    return valuationReliabilityNote(v);
   }
 
   keptNote(v: Valuation): string {

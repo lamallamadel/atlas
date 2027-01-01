@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, agenceNeuve, connecter, sansViolationAxe, test } from './support';
 
 /**
@@ -7,7 +8,10 @@ import { expect, agenceNeuve, connecter, sansViolationAxe, test } from './suppor
  * chiffre, et « Élargir à la ville ». À l'échelle de la ville, cinq comparables donnent la fourchette,
  * la médiane, le prix au m² et une fiabilité faible. D'une annonce de l'autre agence, l'écran ne montre
  * que le quartier, la surface et le prix au m². Une annonce comparable retirée ensuite ne change pas
- * l'estimation relue. Chaque état est relu auprès du serveur.
+ * l'estimation relue. L'estimation porte un argumentaire, écrit par Atlas à partir du calcul, et donne
+ * un avis de valeur en PDF (EX-AGT-086 à 088 ; CA-AGT-043, 044) : l'aperçu ne compte pas, le
+ * téléchargement est compté sur la carte de l'agent, et le fichier ne cite pas l'autre agence. Chaque
+ * état est relu auprès du serveur.
  *
  * La ville est propre au parcours : les annonces des autres parcours n'entrent pas dans le calcul.
  */
@@ -118,11 +122,78 @@ test('estimation : comparables insuffisants, élargir à la ville, rien ne dési
   await expect(comparables.getByRole('row')).toHaveCount(6);
   expect(await api.get(`/api/v1/valuations/${estimation.id}`)).toEqual(estimation);
 
-  // 8. La carte de l'agent compte les deux estimations de la semaine, dont une sans chiffre.
+  // 8. L'argumentaire : le texte d'Atlas, fait des chiffres du calcul, sans appel à un modèle.
+  const argumentaire = page.getByRole('region', { name: 'Argumentaire', exact: true });
+  await expect(argumentaire).toContainText('Texte sans IA');
+  await expect(argumentaire).toContainText(/Le bien est estimé entre 1\s300\s000 et 1\s500\s000\sMAD, avec une médiane de 1\s400\s000\sMAD, soit 14\s000\sMAD par m²\./);
+  await expect(argumentaire).toContainText(`Le calcul s’appuie sur 5 annonces comparables dans la ville de ${ville}.`);
+  await expect(argumentaire).toContainText('Texte construit par Atlas à partir du calcul, sans appel à un modèle.');
+  await expect(argumentaire).not.toContainText('Confrère');
+  expect([estimation.pitchByAi, estimation.pitchRejection ?? null]).toEqual([false, null]);
+  expect(estimation.pitch).toContain('5 annonces comparables');
+
+  // 9. L'aperçu de l'avis de valeur : le bien, la fourchette, le texte, les comparables réduits au
+  // quartier, à la surface et au prix au m², la mention. Rien ne désigne l'autre agence.
+  const pdfs = async () => ((await api.get('/api/v1/agents')).agents as any[]).find(a => a.key === 'VALUATION').figures.find((f: any) => f.code === 'VALUATION_PDFS').value;
+  await page.getByRole('button', { name: 'Aperçu de l’avis de valeur en PDF' }).click();
+  const apercu = page.getByRole('dialog', { name: 'Avis de valeur en PDF' });
+  await expect(apercu).toContainText(`Appartement à estimer ${suffixe}`);
+  await expect(apercu.getByRole('table', { name: 'Fourchette de l’estimation' })).toContainText(/1\s300\s000 MAD.*1\s400\s000 MAD.*1\s500\s000 MAD.*14\s000 MAD/s);
+  await expect(apercu).toContainText('5 annonces comparables dans la ville de');
+  const lignes = apercu.getByRole('table', { name: 'Annonces comparables (5)' });
+  await expect(lignes.getByRole('row')).toHaveCount(6);
+  await expect(lignes.getByRole('columnheader')).toHaveText(['Quartier', 'Surface', 'Prix au m²']);
+  await expect(apercu).toContainText('Calculé sur des prix affichés, pas sur des prix de vente.');
+  await expect(apercu).toContainText('Fiabilité Faible : 5 comparables : calcul à l’échelle de la ville. Règles version 1.');
+  await expect(apercu).toContainText('Il ne cite aucun autre annonceur : ni nom, ni référence, ni lien.');
+  await expect(apercu).not.toContainText('Confrère');
+  await expect(apercu).not.toContainText('Appartement voisin');
+  await expect(apercu).not.toContainText('Autre annonceur');
+  await expect(apercu).not.toContainText(autre.orgId);
+  await expect(apercu.getByRole('link')).toHaveCount(0);
+  // L'agence du parcours n'a ni profil ni organisation enregistrés : l'aperçu le dit, et le fichier sort quand même.
+  await expect(apercu).toContainText('Votre agence n’a pas de nom enregistré : le PDF sort sans en-tête d’agence.');
+  await sansViolationAxe(page, '[role="dialog"]');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(apercu.getByRole('button', { name: 'Télécharger le PDF' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await sansViolationAxe(page, '[role="dialog"]');
+  await page.setViewportSize(bureau);
+  // Regarder l'aperçu ne compte pas comme un PDF produit.
+  expect(await pdfs()).toBe(0);
+
+  // 10. Le téléchargement : un fichier au nom de l'estimation, qui porte la mention et ne cite pas
+  // l'autre agence ; le serveur en garde la trace.
+  const [fichier] = await Promise.all([
+    page.waitForEvent('download'),
+    apercu.getByRole('button', { name: 'Télécharger le PDF' }).click(),
+  ]);
+  expect(fichier.suggestedFilename()).toBe(`avis-de-valeur-${estimation.id}.pdf`);
+  const contenu = readFileSync((await fichier.path())!).toString('latin1');
+  expect(contenu.startsWith('%PDF-')).toBe(true);
+  expect(contenu).toContain('Calcul\u00e9 sur des prix affich\u00e9s, pas sur des prix de vente.');
+  expect(contenu).toContain(`Appartement \u00e0 estimer ${suffixe}`);
+  expect(contenu).toContain('1 400 000 MAD');
+  expect(contenu).not.toContain('Confr');
+  expect(contenu).not.toContain('Appartement voisin');
+  expect(contenu).not.toContain(autre.orgId);
+  expect(contenu).not.toContain('/URI');
+  await expect(page.getByText('Avis de valeur téléchargé.', { exact: true })).toBeVisible();
+  await expect(apercu).toHaveCount(0);
+  expect(await pdfs()).toBe(1);
+  // L'autre agence ne lit ni le contenu de cet avis de valeur, ni ne peut en produire un.
+  expect((await apiAutre.raw('GET', `/api/v1/valuations/${estimation.id}/pdf`)).status()).toBe(404);
+  expect((await apiAutre.raw('POST', `/api/v1/valuations/${estimation.id}/pdf`, {})).status()).toBe(404);
+  // Une estimation sans chiffre ne donne pas d'avis de valeur.
+  expect((await api.raw('GET', `/api/v1/valuations/${insuffisante.id}/pdf`)).status()).toBe(409);
+  expect(await pdfs()).toBe(1);
+
+  // 11. La carte de l'agent compte les deux estimations de la semaine, dont une sans chiffre, et
+  // l'avis de valeur téléchargé.
   await page.goto('/pro/agents-ia');
   const carte = page.getByRole('article', { name: /Estimation du bien/ });
-  await expect(carte).toContainText(/2\s*Estimations\s*1\s*Sans chiffre/);
+  await expect(carte).toContainText(/2\s*Estimations\s*1\s*Sans chiffre\s*1\s*Avis de valeur en PDF/);
   const agents = (await api.get('/api/v1/agents')).agents as any[];
   expect(agents.find(a => a.key === 'VALUATION').figures.map((f: any) => [f.code, f.value]))
-    .toEqual([['VALUATIONS', 2], ['VALUATIONS_WITHOUT_FIGURE', 1], ['VALUATION_PDFS', null]]);
+    .toEqual([['VALUATIONS', 2], ['VALUATIONS_WITHOUT_FIGURE', 1], ['VALUATION_PDFS', 1]]);
 });

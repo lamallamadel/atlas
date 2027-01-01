@@ -44,4 +44,19 @@ public class ValuationController {
     public ValuationService.View get(@PathVariable Long id) {
         return service.get(id);
     }
+
+    /** Contenu de l'avis de valeur : le navigateur en fait l'aperçu et le PDF (T-AGT-01). */
+    @GetMapping("/api/v1/valuations/{id}/pdf")
+    public ValuationService.PdfContent pdfContent(@PathVariable Long id) {
+        return service.pdfContent(id);
+    }
+
+    /**
+     * Un avis de valeur sort en PDF : la trace en est gardée avant que le fichier soit fabriqué.
+     */
+    @PostMapping("/api/v1/valuations/{id}/pdf")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ValuationService.PdfRecord recordPdf(@PathVariable Long id) {
+        return service.recordPdf(id);
+    }
 }
