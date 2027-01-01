@@ -138,11 +138,11 @@ Le client qui a un espace par lien personnel n'a pas d'assistant dans cette vers
 | EX-AGT-038 | Le dossier ne doit recevoir que les critères de recherche et les échanges sur l'annonce choisie ; aucune ligne sur une autre annonce. | 0, fait le 2026-12-31 (PR 311) |
 | EX-AGT-039 | Chaque agence doit avoir son interrupteur. Éteint, l'assistant disparaît de son domaine ; sur le portail commun, ses annonces restent citées et le visiteur est envoyé vers le formulaire de contact de la fiche. | 2, fait le 2027-01-01 |
 | EX-AGT-040 | Un plafond de conversations par jour doit s'appliquer par agence et pour le portail commun ; l'ouverture d'une fenêtre est comptée sans donnée personnelle. | 2, fait le 2027-01-01 (agence : 10 à 2 000, 200 par défaut ; portail commun : propriété du serveur, 1 500 par défaut) |
-| EX-AGT-041 | L'assistant doit être présent sur la page d'accueil. | 2 |
+| EX-AGT-041 | L'assistant doit être présent sur la page d'accueil. | 2, fait le 2027-01-01 (accueil du portail commun ; sur le domaine propre d'une agence, sa page, qui y tient lieu d'accueil) |
 | EX-AGT-042 | La case d'accord doit nommer l'agence, ou dire « le particulier qui publie cette annonce », avant l'envoi ; la preuve garde la version du texte. | 2 |
 | EX-AGT-043 | Une seconde demande du même visiteur sur la même annonce doit compléter le dossier ouvert, selon les règles de doublon de SF-31. | 2 |
 | EX-AGT-044 | Dès qu'une annonce est choisie, « Être recontacté(e) » doit rester visible à chaque étape. | 2 |
-| EX-AGT-045 | L'en-tête doit dire « Assistant du portail » ou « Assistant de [agence] », suivi de « automatique, sans IA » ou « avec IA ». | 2 |
+| EX-AGT-045 | L'en-tête doit dire « Assistant du portail » ou « Assistant de [agence] », suivi de « automatique, sans IA » ou « avec IA ». | 2, fait le 2027-01-01 (« avec IA » s'affiche quand le serveur le dit : lot 7) |
 | EX-AGT-046 | L'assistant doit citer le badge « Vérifié Atlas » seulement quand l'annonce le porte, proposer « Signaler cette annonce » et rappeler avant le passage de main : « Ne payez rien avant d'avoir visité le bien. » | 2 |
 | EX-AGT-047 | L'assistant doit exister en français et en arabe, lire les mots courants de darija, et s'afficher de droite à gauche en arabe. | A0 ; relecture par un locuteur natif au lot 2 |
 | EX-AGT-048 | Avec IA, le modèle ne doit recevoir que les champs publiés de la liste blanche et doit refuser conseil juridique, fiscal ou de crédit et promesse de disponibilité. | 7 |
@@ -393,7 +393,7 @@ Aucun composant nouveau et aucune couleur nouvelle : les couleurs restent réser
 
 ## 12. Critères d'acceptation
 
-Tests à écrire avec chaque lot. `Agents`, `FollowUpPlan`, `Valuation`, `ListingAlert` et `PlatformPortalAssistant` désignent `<nom>BackendE2ETest` ; `PortalAssistant` est `PortalAssistantBackendE2ETest`, qui existe. « Parcours 50 » est `e2e/parcours/50-assistant-portail.spec.ts`, « Parcours 51 » `51-agents-ia.spec.ts`, « Parcours 52 » `52-plan-de-suivi.spec.ts`.
+Tests à écrire avec chaque lot. `Agents`, `FollowUpPlan`, `Valuation`, `ListingAlert` et `PlatformPortalAssistant` désignent `<nom>BackendE2ETest` ; `PortalAssistant` est `PortalAssistantBackendE2ETest`, qui existe. « Parcours 51 » est `e2e/parcours/51-agents-ia.spec.ts`, « Parcours 52 » `52-assistant-portail.spec.ts` (à écrire avec la troisième demande de fusion du lot 2 ; le numéro 50 a été pris par `50-pieces-attendues.spec.ts`), « Parcours 53 » `53-plan-de-suivi.spec.ts`.
 
 | ID | Exigence | Critère | Test |
 |---|---|---|---|
@@ -416,11 +416,11 @@ Tests à écrire avec chaque lot. `Agents`, `FollowUpPlan`, `Valuation`, `Listin
 | CA-AGT-017 | EX-AGT-038 | Étant donné une conversation sur deux annonces de deux agences, quand le visiteur est transmis pour la seconde, alors le dossier ne contient aucune ligne sur la première. | `PortalAssistant` |
 | CA-AGT-018 | EX-AGT-039 | Étant donné l'agence A éteinte, alors `config` sur son domaine rend `enabled` faux ; sur le portail commun ses annonces sont citées et un passage de main vers A répond 409 `ASSISTANT_OFF` avec le renvoi au formulaire. | `PortalAssistantBackendE2ETest`, `portal-assistant.component.spec.ts` |
 | CA-AGT-019 | EX-AGT-040 | Étant donné un plafond de 2, quand une troisième fenêtre s'ouvre le même jour, alors 429 `ASSISTANT_DAILY_CAP` ; le lendemain, 204. | `PortalAssistantBackendE2ETest`, `AgentsBackendE2ETest` (réglage du plafond), `portal-assistant.component.spec.ts`, `agent-settings.component.spec.ts` |
-| CA-AGT-020 | EX-AGT-041, 044, 045 | Depuis l'accueil, le visiteur cherche, ouvre une annonce et voit « Être recontacté(e) » à chaque étape ; l'en-tête dit qui parle. | Parcours 50 |
-| CA-AGT-021 | EX-AGT-042 | Étant donné une annonce d'agence, alors la case nomme l'agence et la preuve garde la version du texte ; pour un particulier, « le particulier qui publie cette annonce ». | `PortalAssistant`, Parcours 50 |
+| CA-AGT-020 | EX-AGT-041, 044, 045 | Depuis l'accueil, le visiteur cherche, ouvre une annonce et voit « Être recontacté(e) » à chaque étape ; l'en-tête dit qui parle. | `portail-home.component.spec.ts`, `agency-page.component.spec.ts`, `portal-assistant.component.spec.ts` (accueil et en-tête, faits) ; Parcours 52 (à écrire, avec EX-AGT-044) |
+| CA-AGT-021 | EX-AGT-042 | Étant donné une annonce d'agence, alors la case nomme l'agence et la preuve garde la version du texte ; pour un particulier, « le particulier qui publie cette annonce ». | `PortalAssistant`, Parcours 52 |
 | CA-AGT-022 | EX-AGT-043 | Étant donné deux passages de main du même téléphone sur la même annonce, alors un seul dossier existe et il porte les deux demandes. | `PortalAssistant` |
 | CA-AGT-023 | EX-AGT-046, 114 | Étant donné une annonce sans badge, alors l'assistant ne dit pas « Vérifié Atlas » ; « Signaler cette annonce » crée un signalement dans la file du modérateur. | `portal-assistant.component.spec.ts`, `ModeratorRightsBackendE2ETest` |
-| CA-AGT-024 | EX-AGT-047 | En arabe, la fenêtre s'affiche de droite à gauche sans violation axe, à 390 px. | Parcours 50 |
+| CA-AGT-024 | EX-AGT-047 | En arabe, la fenêtre s'affiche de droite à gauche sans violation axe, à 390 px. | Parcours 52 |
 | CA-AGT-025 | EX-AGT-048, 123 | Étant donné l'IA allumée, alors la demande envoyée au modèle ne contient que des champs de la liste blanche et le journal porte la fonction `PORTAL`, sans contenu. | `PortalAssistant`, test du jeu d'essai |
 | CA-AGT-026 | EX-AGT-049 | Sans preuve d'humain, 403 ; au 31e message, 429 ; après 24 heures, la conversation n'existe plus. | `PortalAssistant` |
 | CA-AGT-027 | EX-AGT-050 | Étant donné une agence sans annexe IA, alors `config` sur son domaine rend `ai` faux même si son assistant est allumé. | `PortalAssistant`, `AiSettingsBackendE2ETest` |
@@ -493,7 +493,7 @@ Par agent IA et par agence, jamais par personne :
 | D-AGT-15 | Budget mensuel de l'IA du portail commun ? | À fixer avant le lot 7 | — | À décider |
 | D-AGT-16 | Liste des mots d'arrêt en darija ? | À établir avec le relecteur natif | — | À décider |
 | D-AGT-17 | Seuil d'alerte de neutralité, seuil de prix aberrant ? | Proposition : écart de 20 points sur 30 jours ; prix à plus de 40 % hors de la fourchette du quartier | — | À décider |
-| D-AGT-18 | L'assistant peut-il dire « au nom d'Atlas » alors que plusieurs agences s'appellent Atlas Immobilier ? | Proposition : « Assistant du portail » (EX-AGT-045), et vérification du nom par l'avocat | — | À décider |
+| D-AGT-18 | L'assistant peut-il dire « au nom d'Atlas » alors que plusieurs agences s'appellent Atlas Immobilier ? | Proposition : « Assistant du portail » (EX-AGT-045), et vérification du nom par l'avocat. L'en-tête le dit depuis le 2027-01-01 ; le message d'accueil dit encore « l'assistant automatique d'Atlas », à trancher avec l'avocat | — | À décider |
 | D-AGT-19 | Quelles heures d'envoi pour le plan de suivi ? | Proposition : les jours et heures de visite de l'agence (R-POR-04) ; à défaut, 9 h à 19 h du lundi au samedi | — | À décider |
 | D-AGT-20 | Le lien WhatsApp d'Atlas IA et le suivi des leads sont-ils compatibles avec la clause de Meta sur les fournisseurs d'IA ? | Proposition : oui pour le suivi (l'IA y est accessoire, un membre valide) ; à vérifier pour Atlas IA | — | À décider, avec l'avocat |
 
@@ -515,7 +515,9 @@ Par agent IA et par agence, jamais par personne :
 - Le dossier ne recopie pas la réponse « Autres informations » : il dit que l'assistant a cité les autres informations de la fiche. Les prix y sont écrits en entier (« 1 450 000 MAD ») alors que la fenêtre les abrège (« 1.45 M MAD »).
 - La fenêtre dit encore au visiteur que « cette conversation » est transmise, alors que le dossier ne reçoit que les questions choisies et les textes saisis sur l'annonce transmise : texte à revoir en français et en arabe (lot 2, avec la relecture de l'arabe).
 - « Stop » n'arrête aujourd'hui que les alertes du portail : EX-AGT-068.
-- L'assistant n'est monté que sur la recherche et la fiche : EX-AGT-041.
+- L'assistant est monté sur l'accueil, la recherche et la fiche. Sur le portail commun, la page d'une agence ne le porte pas : l'assistant du portail y citerait les annonces des autres agences. Sur le domaine propre d'une agence, sa page le porte, parce qu'elle y tient lieu d'accueil (SF-13).
+- Sans annonce ouverte, une phrase qui nomme un genre de bien (« appartement à Tanger ») lance la recherche guidée, et la ville dite n'est pas redemandée. La liste des mots reconnus est courte (appartement, studio, villa, maison, riad, duplex, terrain, bureau, local, et six mots arabes) : à relire avec l'arabe.
+- La conversation ne suit pas le visiteur d'une page à l'autre : ouvrir une annonce trouvée ferme la fenêtre, qui repart sur la fiche avec les questions de cette annonce.
 - Aucune preuve d'humain n'existe dans le dépôt, ni sur le portail ni sur le serveur : EX-AGT-049 en demande une, à choisir avant la déclaration à la CNDP (T-AGT-02).
 - Du lot 2 au lot 6, le portail commun n'a pas encore sa table de réglages : son interrupteur et son plafond restent des propriétés du serveur (`atlas.portal-assistant.enabled` et `atlas.portal-assistant.daily-cap`, 1 500 conversations par jour par défaut), que `portal_assistant_settings` remplace au lot 6 (T-AGT-03).
 - Le serveur ne sait pas produire de PDF : la route `/pdf` du § 8 attend T-AGT-01.
