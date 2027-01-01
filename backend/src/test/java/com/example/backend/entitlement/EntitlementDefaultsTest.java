@@ -36,13 +36,42 @@ class EntitlementDefaultsTest {
                 .contains("module.coop_habitat", "module.meeting")
                 // SF-33, EX-AGT-120 : chaque agent IA a sa clé, coupée tant que son lot n'est pas
                 // livré.
-                .contains("module.agent.portal", "module.agent.follow_up", "module.agent.valuation")
+                .contains("module.agent.portal", "module.agent.follow_up")
                 // Lot 3 livré : la diffusion des annonces est ouverte aux agences.
                 .doesNotContain("module.agent.syndication")
+                // Lot 4.3 livré : l'estimation du bien est ouverte aux agences (EX-AGT-097).
+                .doesNotContain("module.agent.valuation")
                 // SF-03, R-CRM-19 : financement et solvabilité, fermés tant que le juriste n'a pas
                 // validé.
                 .contains("module.dossier_finance")
                 .doesNotContain("addon.public_api");
+    }
+
+    /**
+     * CA-AGT-071 : avec la liste de {@code application.yml}, sans variable {@code
+     * ATLAS_FEATURES_OFF_BY_DEFAULT} et sans ligne {@code feature_flag}, l'estimation du bien est
+     * ouverte ; l'assistant du portail et le suivi des leads restent coupés.
+     */
+    @Test
+    void withTheShippedListAndNoRowTheValuationAgentIsOpen() {
+        Properties props = new Properties();
+        YamlPropertiesFactoryBean yaml = new YamlPropertiesFactoryBean();
+        yaml.setResources(new ClassPathResource("application.yml"));
+        props.putAll(yaml.getObject());
+        String raw = props.getProperty("atlas.features.off-by-default");
+        String prefix = "${ATLAS_FEATURES_OFF_BY_DEFAULT:";
+        assertThat(raw).startsWith(prefix).endsWith("}");
+        String shipped = raw.substring(prefix.length(), raw.length() - 1);
+        FeatureFlagRepository repo = mock(FeatureFlagRepository.class);
+        when(repo.findByOrgId(ORG)).thenReturn(List.of());
+        EntitlementService service = new EntitlementService(repo, shipped);
+
+        assertThat(service.enabledByDefault(Feature.MODULE_AGENT_VALUATION)).isTrue();
+        assertThat(service.isEnabled(ORG, Feature.MODULE_AGENT_VALUATION)).isTrue();
+        assertThat(service.isEnabled(ORG, Feature.MODULE_AGENT_SYNDICATION)).isTrue();
+        assertThat(service.isEnabled(ORG, Feature.MODULE_AGENT_PORTAL)).isFalse();
+        assertThat(service.isEnabled(ORG, Feature.MODULE_AGENT_FOLLOW_UP)).isFalse();
+        assertThat(service.isEnabled(ORG, Feature.MODULE_COOP_HABITAT)).isFalse();
     }
 
     @Test
