@@ -149,9 +149,13 @@ class AgentsBackendE2ETest extends BaseBackendE2ETest {
                         jsonPath("$.agents[*].preview").value(contains(true, false, false, false)))
                 // Éteinte, la carte nomme déjà ce que l'agent IA attendra.
                 .andExpect(jsonPath("$.agents[1].blockers").value(contains("WHATSAPP_NOT_LINKED")))
-                // Aucun compteur avant le lot de chaque agent IA : null, jamais zéro.
+                // L'assistant du portail compte ses fenêtres et ses visiteurs transmis (lot 2) ;
+                // ce qui n'est pas encore compté vaut null, jamais zéro.
                 .andExpect(jsonPath("$.agents[0].figures").value(hasSize(3)))
-                .andExpect(jsonPath("$.agents[0].figures[*].value").value(everyItem(nullValue())))
+                .andExpect(jsonPath("$.agents[0].figures[0].value").value(0))
+                .andExpect(jsonPath("$.agents[0].figures[1].value").value(0))
+                .andExpect(jsonPath("$.agents[0].figures[2].value").value(nullValue()))
+                .andExpect(jsonPath("$.agents[1].figures[*].value").value(everyItem(nullValue())))
                 .andExpect(jsonPath("$.agents[0].todo").value(nullValue()))
                 // Essai : quotas du niveau Agence pour trois utilisateurs.
                 .andExpect(jsonPath("$.consumption.plan").value(nullValue()))
@@ -480,5 +484,103 @@ class AgentsBackendE2ETest extends BaseBackendE2ETest {
         switchOn(A, "syndication")
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ORG_SUSPENDED"));
+    }
+
+    /**
+     * EX-AGT-040 : le plafond du jour de l'assistant du portail. Sans réglage il vaut 200 ;
+     * l'administrateur le règle entre 10 et 2 000, le changement est relu, tracé une fois, et
+     * rejoué il n'écrit rien. Le manager le lit sans le régler ; l'agence voisine garde le sien.
+     */
+    @Test
+    void theAdminSetsTheDailyCapOfThePortalAssistant() throws Exception {
+        read(A, "ADMIN")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.agents[0].key").value("PORTAL"))
+                .andExpect(jsonPath("$.agents[0].settings.dailyCap").value(200))
+                .andExpect(jsonPath("$.agents[1].settings").isEmpty());
+        assertThat(agents.portalDailyCap(A)).isEqualTo(200);
+
+        change(A, "portal", "{\"settings\":{\"dailyCap\":150}}", "ADMIN")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.settings.dailyCap").value(150))
+                // Régler n'allume pas.
+                .andExpect(jsonPath("$.enabled").value(false));
+
+        read(A, "MANAGER").andExpect(jsonPath("$.agents[0].settings.dailyCap").value(150));
+        assertThat(agents.portalDailyCap(A)).isEqualTo(150);
+        assertThat(events(A)).hasSize(1);
+        history(A, "portal", "MANAGER")
+                .andExpect(jsonPath("$[*].change").value(contains("DAILY_CAP")))
+                .andExpect(jsonPath("$[0].value").value("150"))
+                .andExpect(jsonPath("$[0].by").value("u-ADMIN"));
+
+        // Rejeu : même valeur, rien de plus.
+        change(A, "portal", "{\"settings\":{\"dailyCap\":150}}", "ADMIN")
+                .andExpect(status().isOk());
+        assertThat(events(A)).hasSize(1);
+
+        // Allumer ensuite garde le réglage.
+        switchOn(A, "portal").andExpect(jsonPath("$.settings.dailyCap").value(150));
+        assertThat(agents.portalDailyCap(A)).isEqualTo(150);
+
+        // L'agence voisine n'a rien reçu.
+        read(B, "ADMIN").andExpect(jsonPath("$.agents[0].settings.dailyCap").value(200));
+        assertThat(stored(B)).isNull();
+    }
+
+    /** Un plafond hors bornes, mal écrit ou posé sur un autre agent IA : 400, rien n'est écrit. */
+    @Test
+    void anInvalidDailyCapWritesNothing() throws Exception {
+        for (String body :
+                List.of(
+                        "{\"settings\":{\"dailyCap\":9}}",
+                        "{\"settings\":{\"dailyCap\":2001}}",
+                        "{\"settings\":{\"dailyCap\":12.5}}",
+                        "{\"settings\":{\"dailyCap\":\"beaucoup\"}}",
+                        "{\"settings\":{\"dailyCap\":null}}",
+                        "{\"settings\":{\"inconnu\":1}}",
+                        "{\"settings\":{}}",
+                        // Un réglage refusé annule aussi l'allumage demandé avec lui.
+                        "{\"enabled\":true,\"settings\":{\"dailyCap\":5}}")) {
+            refused(change(A, "portal", body, "ADMIN"), 400, "AGENT_SETTINGS");
+        }
+        refused(
+                change(A, "follow_up", "{\"settings\":{\"dailyCap\":150}}", "ADMIN"),
+                400,
+                "AGENT_SETTINGS");
+
+        assertThat(stored(A)).isNull();
+        assertThat(events(A)).isEmpty();
+        assertThat(agents.portalDailyCap(A)).isEqualTo(200);
+    }
+
+    /**
+     * Le plafond se règle comme l'interrupteur : l'administrateur de l'agence seul (R-AGT-23),
+     * jamais en lecture seule, jamais module coupé. Un refus n'écrit rien.
+     */
+    @Test
+    void onlyTheAdminOfAWritableAgencySetsTheDailyCap() throws Exception {
+        String cap = "{\"settings\":{\"dailyCap\":150}}";
+        for (String role : List.of("MANAGER", "AGENT", "ACCOUNTANT")) {
+            change(A, "portal", cap, role).andExpect(status().isForbidden());
+        }
+        // L'équipe Atlas ne règle pas à la place de l'agence.
+        change(A, "portal", cap, "SUPER_ADMIN", "ADMIN").andExpect(status().isForbidden());
+
+        agencies.readOnly(A);
+        try {
+            refused(change(A, "portal", cap, "ADMIN"), 402, "SUBSCRIPTION_READ_ONLY");
+        } finally {
+            agencies.active(A);
+        }
+        agencies.moduleOff(A, Feature.MODULE_AGENT_PORTAL);
+        try {
+            refused(change(A, "portal", cap, "ADMIN"), 403, "FEATURE_DISABLED");
+        } finally {
+            agencies.moduleOn(A, Feature.MODULE_AGENT_PORTAL);
+        }
+
+        assertThat(stored(A)).isNull();
+        assertThat(events(A)).isEmpty();
     }
 }

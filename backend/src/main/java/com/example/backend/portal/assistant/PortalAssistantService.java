@@ -7,6 +7,8 @@ import com.example.backend.branding.AgencyBrandService;
 import com.example.backend.dto.PortalLeadRequest;
 import com.example.backend.dto.PublicAnnonceResponse;
 import com.example.backend.entity.Annonce;
+import com.example.backend.portal.PortalAnnonceSearch;
+import com.example.backend.service.AnnonceService;
 import com.example.backend.service.CustomDomainService;
 import com.example.backend.service.PublicLeadService;
 import jakarta.validation.Valid;
@@ -17,16 +19,19 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Assistant du portail, lot 1 : version sans IA (recherche guidée, faits de la fiche, visite,
- * passage de main). Deux modes selon l'hôte de la page :
+ * Assistant du portail, version sans IA (recherche guidée, faits de la fiche, visite, passage de
+ * main). Deux modes selon l'hôte de la page :
  *
  * <ul>
  *   <li>{@code ATLAS} sur le portail commun : l'assistant parle au nom d'Atlas, sur les annonces de
@@ -34,6 +39,11 @@ import org.springframework.web.server.ResponseStatusException;
  *   <li>{@code AGENCY} sur le domaine propre et vérifié d'une agence : il ne parle que de ses
  *       annonces, et un passage de main sur l'annonce d'une autre agence est refusé.
  * </ul>
+ *
+ * <p>Chaque agence a son interrupteur, dans l'écran Agents IA : il vaut pour son domaine et pour
+ * les visiteurs qui lui sont transmis, d'où qu'ils viennent (SF-33, R-AGT-27). Un plafond de
+ * conversations par jour borne l'ouverture des fenêtres, par agence et pour le portail commun
+ * ({@link PortalAssistantDays}).
  *
  * <p>Aucun modèle de langue n'est appelé dans ce lot ({@code ai} vaut toujours {@code false}). La
  * conversation reste dans le navigateur du visiteur ; le serveur n'en reçoit les étapes qu'avec son
@@ -105,30 +115,62 @@ public class PortalAssistantService {
             @Valid Criteria criteria,
             @Size(max = 40) List<@Valid @NotNull Step> steps) {}
 
+    /**
+     * Passage de main fait.
+     *
+     * @param agency nom de l'annonceur montré au visiteur ; null pour un particulier
+     * @param orgId organisation qui reçoit le dossier
+     */
+    public record Handoff(String agency, String orgId) {}
+
+    /** Ce que la recherche de l'assistant accepte : les critères que la fenêtre propose. */
+    public record SearchRequest(
+            String type,
+            String city,
+            String district,
+            BigDecimal priceMax,
+            Integer rooms,
+            String agency,
+            int page,
+            int size,
+            String sort) {}
+
     private final PortalAssistantSettings settings;
     private final CustomDomainService domains;
     private final AgencyBrandService brands;
     private final PublicLeadService leads;
     private final AgentsService agents;
+    private final PortalAssistantDays days;
+    private final PortalAnnonceSearch search;
+    private final String platformOrgId;
 
     public PortalAssistantService(
             PortalAssistantSettings settings,
             CustomDomainService domains,
             AgencyBrandService brands,
             PublicLeadService leads,
-            AgentsService agents) {
+            AgentsService agents,
+            PortalAssistantDays days,
+            PortalAnnonceSearch search,
+            @Value("${atlas.portal.platform-org-id:ORG-001}") String platformOrgId) {
         this.settings = settings;
         this.domains = domains;
         this.brands = brands;
         this.leads = leads;
         this.agents = agents;
+        this.days = days;
+        this.search = search;
+        this.platformOrgId = platformOrgId;
     }
 
     /**
      * La propriété du serveur reste le coupe-circuit général. Sur le domaine d'une agence, la
      * fenêtre n'apparaît que si son administrateur a allumé l'assistant du portail et que rien ne
-     * l'arrête (module, forfait, lecture seule, suspension : SF-33, EX-AGT-008, 120 et 122). Sur le
-     * portail commun, l'équipe Atlas pilote l'assistant (lot 6).
+     * l'arrête (module, forfait, lecture seule, suspension : SF-33, EX-AGT-008, 039, 120 et 122).
+     * Sur le portail commun, l'équipe Atlas pilote l'assistant (lot 6).
+     *
+     * <p>Plafond du jour atteint (EX-AGT-040) : la fenêtre n'est plus proposée, le formulaire de
+     * contact des fiches reste.
      */
     @Transactional(readOnly = true)
     public AssistantConfig config(String host) {
@@ -137,30 +179,110 @@ public class PortalAssistantService {
         }
         Optional<AgencyBrand> agency = agencyOfDomain(host);
         if (agency.isEmpty()) {
-            return new AssistantConfig(true, MODE_ATLAS, false, null, null);
+            return days.reached(platformOrgId, settings.dailyCap())
+                    ? AssistantConfig.off()
+                    : new AssistantConfig(true, MODE_ATLAS, false, null, null);
         }
         AgencyBrand b = agency.get();
         return agents.running(b.orgId(), AgentKey.PORTAL)
+                        && !days.reached(b.orgId(), agents.portalDailyCap(b.orgId()))
                 ? new AssistantConfig(true, MODE_AGENCY, false, b.key(), b.name())
                 : AssistantConfig.off();
     }
 
     /**
-     * Crée le dossier dans l'agence de l'annonce et renvoie le nom de l'annonceur montré au
-     * visiteur (null pour un particulier).
+     * Le visiteur ouvre la fenêtre : l'ouverture est comptée pour le jour, sans rien garder de lui
+     * (EX-AGT-040). Sur le domaine d'une agence, elle compte pour l'agence ; ailleurs, pour le
+     * portail commun, porté par l'organisation de la plateforme.
+     *
+     * <p>Refus : 404 quand l'assistant est coupé ; 409 {@code ASSISTANT_OFF} quand l'agence du
+     * domaine l'a éteint ou ne peut pas le faire travailler ; 429 {@code ASSISTANT_DAILY_CAP} quand
+     * le plafond du jour est atteint. Un refus ne compte rien.
      */
     @Transactional
-    public String handoff(HandoffRequest request, String host, String ip, String userAgent) {
+    public void open(String host) {
         if (!settings.enabled()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        Annonce annonce =
-                leads.findPublicAnnonce(request.annonceId())
-                        .orElseThrow(PortalAssistantService::annonceNotFound);
-        Optional<AgencyBrand> domainAgency = agencyOfDomain(host);
-        if (domainAgency.isPresent() && !domainAgency.get().orgId().equals(annonce.getOrgId())) {
-            // Sur le domaine d'une agence, l'assistant ne parle que de ses annonces.
-            throw annonceNotFound();
+        Optional<AgencyBrand> agency = agencyOfDomain(host);
+        String orgId = agency.map(AgencyBrand::orgId).orElse(platformOrgId);
+        int cap;
+        if (agency.isPresent()) {
+            if (!agents.running(orgId, AgentKey.PORTAL)) {
+                throw assistantOff();
+            }
+            cap = agents.portalDailyCap(orgId);
+        } else {
+            cap = settings.dailyCap();
+        }
+        if (!days.open(orgId, cap)) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "ASSISTANT_DAILY_CAP: l'assistant a atteint son nombre de conversations du"
+                            + " jour. Le formulaire de contact des fiches reste ouvert.");
+        }
+    }
+
+    /**
+     * Recherche faite par la fenêtre : celle du portail, avec les mêmes critères et le même tri
+     * (R-AGT-05). Sur le domaine d'une agence, le serveur la borne à ses annonces d'après le
+     * domaine servi, quoi que l'écran envoie (EX-AGT-034). 404 quand l'assistant est coupé.
+     */
+    @Transactional(readOnly = true)
+    public Page<PublicAnnonceResponse> search(SearchRequest request, String host) {
+        if (!settings.enabled()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        String agencyOrgId =
+                domainOrgId(host).orElseGet(() -> search.agencyOrgId(request.agency()));
+        return search.search(
+                new PortalAnnonceSearch.Query(
+                        null,
+                        request.city(),
+                        request.type(),
+                        null,
+                        request.priceMax(),
+                        null,
+                        null,
+                        request.rooms(),
+                        null,
+                        request.district(),
+                        agencyOrgId,
+                        null,
+                        AnnonceService.MapBounds.of(null, null, null, null),
+                        request.page(),
+                        request.size(),
+                        request.sort()));
+    }
+
+    /**
+     * Le visiteur peut-il être transmis à l'annonceur de cette annonce ? Faux quand son agence a
+     * éteint l'assistant ou ne peut pas le faire travailler : la fenêtre renvoie alors au
+     * formulaire de contact de la fiche, avant de demander un nom et un téléphone (EX-AGT-039). 404
+     * pour une annonce qui n'est pas visible, ou qui n'est pas celle de l'agence du domaine.
+     */
+    @Transactional(readOnly = true)
+    public boolean handoffOpen(Long annonceId, String host) {
+        if (!settings.enabled()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return receives(visibleOn(annonceId, host));
+    }
+
+    /**
+     * Crée le dossier dans l'agence de l'annonce. Refus : 404 quand l'assistant est coupé ou que
+     * l'annonce n'est pas visible d'ici ; 409 {@code ASSISTANT_OFF} quand l'agence de l'annonce a
+     * éteint son assistant, est suspendue, en lecture seule, ou n'a pas le module (R-AGT-27) : ses
+     * annonces restent citées, le visiteur passe par le formulaire de contact de la fiche.
+     */
+    @Transactional
+    public Handoff handoff(HandoffRequest request, String host, String ip, String userAgent) {
+        if (!settings.enabled()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        Annonce annonce = visibleOn(request.annonceId(), host);
+        if (!receives(annonce)) {
+            throw assistantOff();
         }
         PortalLeadRequest lead = new PortalLeadRequest();
         lead.setAnnonceId(annonce.getId());
@@ -174,10 +296,39 @@ public class PortalAssistantService {
                 handoffText(
                         PublicAnnonceResponse.from(annonce), request.criteria(), request.steps()));
         leads.createLead(lead, ip, userAgent, true);
-        if ("OWNER".equals(annonce.getPublisherKind())) {
-            return null;
+        if (isOwner(annonce)) {
+            return new Handoff(null, annonce.getOrgId());
         }
-        return brands.brand(annonce.getOrgId()).map(AgencyBrand::name).orElse(null);
+        return new Handoff(
+                brands.brand(annonce.getOrgId()).map(AgencyBrand::name).orElse(null),
+                annonce.getOrgId());
+    }
+
+    /**
+     * Annonce publiée, et celle de l'agence du domaine quand la page est sur un domaine d'agence.
+     */
+    private Annonce visibleOn(Long annonceId, String host) {
+        Annonce annonce =
+                leads.findPublicAnnonce(annonceId)
+                        .orElseThrow(PortalAssistantService::annonceNotFound);
+        Optional<String> domainOrg = domainOrgId(host);
+        if (domainOrg.isPresent() && !domainOrg.get().equals(annonce.getOrgId())) {
+            // Sur le domaine d'une agence, l'assistant ne parle que de ses annonces.
+            throw annonceNotFound();
+        }
+        return annonce;
+    }
+
+    /**
+     * L'annonceur reçoit les visiteurs de l'assistant. Une agence : seulement si son assistant du
+     * portail travaille. Un particulier n'a pas d'interrupteur : le coupe-circuit général suffit.
+     */
+    private boolean receives(Annonce annonce) {
+        return isOwner(annonce) || agents.running(annonce.getOrgId(), AgentKey.PORTAL);
+    }
+
+    private static boolean isOwner(Annonce annonce) {
+        return "OWNER".equals(annonce.getPublisherKind());
     }
 
     /**
@@ -198,10 +349,22 @@ public class PortalAssistantService {
     }
 
     private Optional<AgencyBrand> agencyOfDomain(String host) {
+        return domainOrgId(host).flatMap(brands::brand);
+    }
+
+    /** Organisation dont le domaine propre, vérifié, sert cette page. */
+    private Optional<String> domainOrgId(String host) {
         if (host == null || host.isBlank()) {
             return Optional.empty();
         }
-        return domains.servedDomain(host).flatMap(m -> brands.brand(m.getOrgId()));
+        return domains.servedDomain(host).map(m -> m.getOrgId());
+    }
+
+    private static ResponseStatusException assistantOff() {
+        return new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "ASSISTANT_OFF: l'assistant ne transmet pas de visiteur à cette agence. Utilisez"
+                        + " le formulaire de contact de la fiche.");
     }
 
     private static ResponseStatusException annonceNotFound() {

@@ -238,6 +238,17 @@ class RateLimitFilterTest {
                 .isTrue();
         assertThat(RateLimitFilter.isPortalForm("GET", "/api/v1/portal/assistant/config"))
                 .isFalse();
+        // L'ouverture de la fenêtre a son compteur : elle ne prend rien sur les formulaires.
+        assertThat(RateLimitFilter.isPortalForm("POST", "/api/v1/portal/assistant/conversations"))
+                .isFalse();
+        assertThat(
+                        RateLimitFilter.isAssistantOpening(
+                                "POST", "/api/v1/portal/assistant/conversations"))
+                .isTrue();
+        assertThat(
+                        RateLimitFilter.isAssistantOpening(
+                                "GET", "/api/v1/portal/assistant/conversations"))
+                .isFalse();
         assertThat(RateLimitFilter.isPortalForm("POST", "/api/v1/portal/annonces/5/reports"))
                 .isTrue();
         assertThat(RateLimitFilter.isPortalForm("POST", "/api/v1/portal/annonces/5/visits"))

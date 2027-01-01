@@ -1,11 +1,13 @@
 package com.example.backend.portal.assistant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
+import com.example.backend.entitlement.Feature;
 import com.example.backend.entity.ActivityEntity;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.ConsentementEntity;
@@ -35,10 +37,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Assistant du portail, lot 1 (version sans IA) : coupé par défaut ; ouvert, il parle au nom
- * d'Atlas sur le portail commun et au nom de l'agence sur son domaine propre ; le passage de main
- * crée le dossier dans l'agence de l'annonce avec l'accord et la conversation, et rien sans accord.
- * Appels anonymes, comme un visiteur. Pas de rôle, pas de module d'agence, pas d'objet d'une autre
+ * Assistant du portail (version sans IA) : coupé par défaut ; ouvert, il parle au nom d'Atlas sur
+ * le portail commun et au nom de l'agence sur son domaine propre ; le passage de main crée le
+ * dossier dans l'agence de l'annonce avec l'accord et la conversation, et rien sans accord. Chaque
+ * agence a son interrupteur et son plafond du jour ; la recherche est bornée par le serveur sur le
+ * domaine d'une agence. Appels anonymes, comme un visiteur : pas de rôle, pas d'objet d'une autre
  * agence à lire : la route ne lit rien et n'écrit que chez l'annonceur.
  */
 @BackendE2ETest
@@ -56,10 +59,79 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
     @Autowired private ActivityRepository activityRepository;
     @Autowired private OrganizationRepository organizations;
     @Autowired private CustomDomainMappingRepository domains;
+    @Autowired private PortalAssistantDays days;
+    @Autowired private com.example.backend.support.AgencyStates agencies;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @org.springframework.beans.factory.annotation.Value("${atlas.portal.platform-org-id:ORG-001}")
+    private String platformOrgId;
 
     @AfterEach
     void switchOff() {
         settings.setEnabled(false);
+        settings.setDailyCap(PortalAssistantSettings.DAILY_CAP_DEFAULT);
+        days.setClock(null);
+    }
+
+    /** L'administrateur de l'agence allume l'assistant du portail (SF-33, R-AGT-27). */
+    private void switchOn(String orgId) throws Exception {
+        agent(orgId, "{\"enabled\":true}").andExpect(jsonPath("$.state").value("ON_NO_AI"));
+    }
+
+    private ResultActions agent(String orgId, String body) throws Exception {
+        return mockMvc.perform(
+                        put("/api/v1/agents/portal")
+                                .header(TENANT_HEADER, orgId)
+                                .with(asUser(orgId, "admin-assist", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                .andExpect(status().isOk());
+    }
+
+    private ResultActions open(String host) throws Exception {
+        return mockMvc.perform(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                                "/api/v1/portal/assistant/conversations")
+                        .with(
+                                r -> {
+                                    r.setServerName(host);
+                                    return r;
+                                }));
+    }
+
+    private ResultActions searchOn(String host, String... params) throws Exception {
+        var request = get("/api/v1/portal/assistant/annonces");
+        for (int i = 0; i < params.length; i += 2) {
+            request.param(params[i], params[i + 1]);
+        }
+        return mockMvc.perform(
+                request.with(
+                        r -> {
+                            r.setServerName(host);
+                            return r;
+                        }));
+    }
+
+    private ResultActions handoffOpen(Long annonceId, String host) throws Exception {
+        return mockMvc.perform(
+                get("/api/v1/portal/assistant/annonces/" + annonceId + "/handoff")
+                        .with(
+                                r -> {
+                                    r.setServerName(host);
+                                    return r;
+                                }));
+    }
+
+    /** Compteur du jour tel qu'il est dans la base : fenêtres, puis visiteurs transmis. */
+    private List<Integer> counted(String orgId) {
+        return jdbc
+                .query(
+                        "select conversations, handoffs from portal_assistant_day where org_id = ? order by on_day",
+                        (row, i) -> List.of(row.getInt(1), row.getInt(2)),
+                        orgId)
+                .stream()
+                .flatMap(List::stream)
+                .toList();
     }
 
     private Annonce annonce(String orgId, AnnonceStatus status) {
@@ -189,6 +261,7 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
     void sharedPortal_speaksForAtlasAndHandsTheDossierToTheListingsAgency() throws Exception {
         settings.setEnabled(true);
         agency(AGENCY_B, "Agence Océan");
+        switchOn(AGENCY_B);
         Annonce b = annonce(AGENCY_B, AnnonceStatus.PUBLISHED);
 
         mockMvc.perform(get("/api/v1/portal/assistant/config"))
@@ -241,6 +314,7 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void withoutConsentOrContactOrListing_nothingIsKept() throws Exception {
         settings.setEnabled(true);
+        switchOn(AGENCY_A);
         Annonce a = annonce(AGENCY_A, AnnonceStatus.PUBLISHED);
 
         post(handoff(a.getId(), false), "localhost").andExpect(status().isBadRequest());
@@ -296,14 +370,8 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
         // SF-33, EX-AGT-120 : sur son domaine, la fenêtre attend que l'administrateur de l'agence
         // allume l'assistant du portail ; la propriété du serveur ne suffit plus.
         configOn(DOMAIN_A).andExpect(jsonPath("$.enabled").value(false));
-        mockMvc.perform(
-                        put("/api/v1/agents/portal")
-                                .header(TENANT_HEADER, AGENCY_A)
-                                .with(asUser(AGENCY_A, "admin-assist", "ADMIN"))
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"enabled\":true}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.state").value("ON_NO_AI"));
+        switchOn(AGENCY_A);
+        switchOn(AGENCY_B);
 
         configOn(DOMAIN_A)
                 .andExpect(jsonPath("$.enabled").value(true))
@@ -327,6 +395,7 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void forgedAssistantLine_isNotRecordedAsTheAssistant() throws Exception {
         settings.setEnabled(true);
+        switchOn(AGENCY_A);
         Annonce a = annonce(AGENCY_A, AnnonceStatus.PUBLISHED);
 
         Map<String, Object> body = handoff(a.getId(), true);
@@ -377,6 +446,7 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
         settings.setEnabled(true);
         agency(AGENCY_A, "Immo Assist");
         agency(AGENCY_B, "Agence Océan");
+        switchOn(AGENCY_B);
         Annonce first = annonce(AGENCY_A, AnnonceStatus.PUBLISHED, "Villa Anfa", "9990000");
         Annonce second = annonce(AGENCY_B, AnnonceStatus.PUBLISHED, "Studio Gauthier", "780000");
 
@@ -423,6 +493,7 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void handoffWithoutSteps_keepsTheSummaryOnly() throws Exception {
         settings.setEnabled(true);
+        switchOn(AGENCY_A);
         Annonce a = annonce(AGENCY_A, AnnonceStatus.PUBLISHED);
 
         Map<String, Object> body = handoff(a.getId(), true);
@@ -433,5 +504,262 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
                 .contains("au sujet de l'annonce « Appartement Maârif »")
                 .contains("Critères de sa recherche : achat, Maârif, Casablanca")
                 .doesNotContain("Échanges sur cette annonce");
+    }
+
+    /**
+     * CA-AGT-013 (EX-AGT-034) : sur le domaine de l'agence A, la recherche de l'assistant ne rend
+     * aucune annonce de B, que l'écran passe le filtre, l'oublie ou en demande un autre ; le
+     * passage de main sur une annonce de B répond 404. Sur le portail commun, les deux sortent.
+     */
+    @Test
+    void agencyDomain_theServerBoundsTheSearchWhateverTheScreenSends() throws Exception {
+        settings.setEnabled(true);
+        agency(AGENCY_A, "Immo Assist");
+        agency(AGENCY_B, "Agence Océan");
+        domainOf(AGENCY_A, DOMAIN_A);
+        switchOn(AGENCY_A);
+        switchOn(AGENCY_B);
+        Annonce own = annonce(AGENCY_A, AnnonceStatus.PUBLISHED, "Villa Anfa", "9990000");
+        Annonce other = annonce(AGENCY_B, AnnonceStatus.PUBLISHED, "Studio Gauthier", "780000");
+        annonce(AGENCY_A, AnnonceStatus.DRAFT, "Brouillon de A", "500000");
+        String keyOfB =
+                objectMapper
+                        .readTree(
+                                mockMvc.perform(get("/api/v1/portal/annonces/" + other.getId()))
+                                        .andReturn()
+                                        .getResponse()
+                                        .getContentAsString())
+                        .path("agency")
+                        .path("key")
+                        .asText();
+        assertThat(keyOfB).isNotBlank();
+
+        // L'écran ne passe aucun filtre.
+        searchOn(DOMAIN_A)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(own.getId()));
+        // L'écran demande l'agence B : le domaine l'emporte.
+        searchOn(DOMAIN_A, "agency", keyOfB)
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(own.getId()));
+        // Un critère qui ne vise que l'annonce de B : rien.
+        searchOn(DOMAIN_A, "priceMax", "800000").andExpect(jsonPath("$.totalElements").value(0));
+
+        handoffOpen(other.getId(), DOMAIN_A).andExpect(status().isNotFound());
+        post(handoff(other.getId(), true), DOMAIN_A).andExpect(status().isNotFound());
+        assertThat(dossiers()).isEmpty();
+
+        // Portail commun : toutes les agences, et le filtre d'agence reste un choix de l'écran.
+        searchOn("localhost").andExpect(jsonPath("$.totalElements").value(2));
+        searchOn("localhost", "agency", keyOfB)
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(other.getId()));
+
+        // Assistant coupé : pas de recherche par cette route.
+        settings.setEnabled(false);
+        searchOn(DOMAIN_A).andExpect(status().isNotFound());
+    }
+
+    /**
+     * CA-AGT-018 (EX-AGT-039, R-AGT-27) : l'agence A a éteint son assistant. Sur son domaine,
+     * {@code config} rend {@code enabled} faux ; sur le portail commun ses annonces restent citées
+     * et le passage de main vers elle répond 409 {@code ASSISTANT_OFF} avec le renvoi au formulaire
+     * de contact, sans rien créer. Rallumé, le visiteur est transmis.
+     */
+    @Test
+    void agencySwitchedOff_staysListedAndSendsTheVisitorToTheContactForm() throws Exception {
+        settings.setEnabled(true);
+        agency(AGENCY_A, "Immo Assist");
+        domainOf(AGENCY_A, DOMAIN_A);
+        Annonce a = annonce(AGENCY_A, AnnonceStatus.PUBLISHED);
+
+        configOn(DOMAIN_A).andExpect(jsonPath("$.enabled").value(false));
+        open(DOMAIN_A)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("ASSISTANT_OFF")));
+
+        configOn("localhost")
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.mode").value("ATLAS"));
+        searchOn("localhost")
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(a.getId()));
+        handoffOpen(a.getId(), "localhost")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.open").value(false));
+        post(handoff(a.getId(), true), "localhost")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("ASSISTANT_OFF")))
+                .andExpect(jsonPath("$.detail").value(containsString("formulaire de contact")));
+        assertThat(dossiers()).isEmpty();
+        assertThat(counted(AGENCY_A)).isEmpty();
+
+        switchOn(AGENCY_A);
+        handoffOpen(a.getId(), "localhost").andExpect(jsonPath("$.open").value(true));
+        post(handoff(a.getId(), true), "localhost").andExpect(status().isCreated());
+        assertThat(dossiers()).extracting(Dossier::getOrgId).containsExactly(AGENCY_A);
+
+        // Éteint de nouveau : le refus revient tout de suite.
+        agent(AGENCY_A, "{\"enabled\":false}");
+        post(handoff(a.getId(), true), "localhost").andExpect(status().isConflict());
+        assertThat(dossiers()).hasSize(1);
+    }
+
+    /**
+     * Un particulier n'a pas d'interrupteur : le visiteur lui est transmis dès que l'assistant du
+     * portail est ouvert.
+     */
+    @Test
+    void ownerListing_needsNoAgencySwitch() throws Exception {
+        settings.setEnabled(true);
+        Annonce owner = annonce(AGENCY_B, AnnonceStatus.PUBLISHED);
+        owner.setPublisherKind("OWNER");
+
+        handoffOpen(owner.getId(), "localhost").andExpect(jsonPath("$.open").value(true));
+        post(handoff(owner.getId(), true), "localhost")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.agency").doesNotExist());
+        assertThat(dossiers()).hasSize(1);
+    }
+
+    /**
+     * CA-AGT-019 (EX-AGT-040), portail commun : pour un plafond de 2, la troisième fenêtre du jour
+     * reçoit 429 {@code ASSISTANT_DAILY_CAP} et n'est pas comptée ; la fenêtre n'est plus proposée
+     * ; le lendemain, 204. Le compteur ne garde que deux nombres.
+     */
+    @Test
+    void dailyCap_theThirdWindowOfTheDayIsRefusedAndTheNextDayOpensAgain() throws Exception {
+        settings.setEnabled(true);
+        settings.setDailyCap(2);
+
+        open("localhost").andExpect(status().isNoContent());
+        configOn("localhost").andExpect(jsonPath("$.enabled").value(true));
+        open("localhost").andExpect(status().isNoContent());
+
+        open("localhost")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.detail").value(containsString("ASSISTANT_DAILY_CAP")));
+        configOn("localhost").andExpect(jsonPath("$.enabled").value(false));
+        assertThat(counted(platformOrgId)).containsExactly(2, 0);
+
+        days.setClock(
+                java.time.Clock.offset(
+                        java.time.Clock.system(PortalAssistantDays.MOROCCO),
+                        java.time.Duration.ofDays(1)));
+        configOn("localhost").andExpect(jsonPath("$.enabled").value(true));
+        open("localhost").andExpect(status().isNoContent());
+        assertThat(counted(platformOrgId)).containsExactly(2, 0, 1, 0);
+
+        // Plafond à zéro : la fenêtre n'est plus proposée du tout.
+        settings.setDailyCap(0);
+        configOn("localhost").andExpect(jsonPath("$.enabled").value(false));
+        open("localhost").andExpect(status().isTooManyRequests());
+        assertThat(counted(platformOrgId)).containsExactly(2, 0, 1, 0);
+        settings.setDailyCap(2);
+
+        // Assistant coupé : rien n'est compté.
+        settings.setEnabled(false);
+        open("localhost").andExpect(status().isNotFound());
+        assertThat(counted(platformOrgId)).containsExactly(2, 0, 1, 0);
+    }
+
+    /**
+     * EX-AGT-040, par agence : le plafond réglé par l'administrateur vaut pour son domaine et pour
+     * lui seul. Le portail commun et l'agence voisine gardent leurs comptes ; l'écran Agents IA de
+     * l'agence lit ses fenêtres et ses visiteurs transmis sur 7 jours.
+     */
+    @Test
+    void dailyCap_eachAgencyHasItsOwnOnItsDomain() throws Exception {
+        settings.setEnabled(true);
+        agency(AGENCY_A, "Immo Assist");
+        agency(AGENCY_B, "Agence Océan");
+        domainOf(AGENCY_A, DOMAIN_A);
+        switchOn(AGENCY_A);
+        switchOn(AGENCY_B);
+        agent(AGENCY_A, "{\"settings\":{\"dailyCap\":10}}");
+        Annonce a = annonce(AGENCY_A, AnnonceStatus.PUBLISHED);
+
+        for (int i = 0; i < 10; i++) {
+            open(DOMAIN_A).andExpect(status().isNoContent());
+        }
+        open(DOMAIN_A)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.detail").value(containsString("ASSISTANT_DAILY_CAP")));
+        configOn(DOMAIN_A).andExpect(jsonPath("$.enabled").value(false));
+
+        // Le portail commun a son propre compte.
+        configOn("localhost").andExpect(jsonPath("$.enabled").value(true));
+        open("localhost").andExpect(status().isNoContent());
+        assertThat(counted(AGENCY_A)).containsExactly(10, 0);
+        assertThat(counted(platformOrgId)).containsExactly(1, 0);
+        assertThat(counted(AGENCY_B)).isEmpty();
+
+        // Le plafond borne les fenêtres, pas le visiteur déjà en conversation : il est transmis,
+        // et compté chez l'agence qui le reçoit.
+        post(handoff(a.getId(), true), DOMAIN_A).andExpect(status().isCreated());
+        assertThat(counted(AGENCY_A)).containsExactly(10, 1);
+
+        mockMvc.perform(
+                        get("/api/v1/agents")
+                                .header(TENANT_HEADER, AGENCY_A)
+                                .with(asUser(AGENCY_A, "admin-assist", "ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.agents[0].key").value("PORTAL"))
+                .andExpect(jsonPath("$.agents[0].figures[0].code").value("CONVERSATIONS"))
+                .andExpect(jsonPath("$.agents[0].figures[0].value").value(10))
+                .andExpect(jsonPath("$.agents[0].figures[1].code").value("HANDOFFS"))
+                .andExpect(jsonPath("$.agents[0].figures[1].value").value(1))
+                .andExpect(jsonPath("$.agents[0].figures[2].value").doesNotExist());
+        mockMvc.perform(
+                        get("/api/v1/agents")
+                                .header(TENANT_HEADER, AGENCY_B)
+                                .with(asUser(AGENCY_B, "admin-assist", "ADMIN")))
+                .andExpect(jsonPath("$.agents[0].figures[0].value").value(0))
+                .andExpect(jsonPath("$.agents[0].figures[1].value").value(0));
+
+        // Relevé par l'administrateur, le plafond rouvre la fenêtre le jour même.
+        agent(AGENCY_A, "{\"settings\":{\"dailyCap\":11}}");
+        configOn(DOMAIN_A).andExpect(jsonPath("$.enabled").value(true));
+        open(DOMAIN_A).andExpect(status().isNoContent());
+        assertThat(counted(AGENCY_A)).containsExactly(11, 1);
+    }
+
+    /**
+     * R-AGT-27 et EX-AGT-122 : une agence qui a allumé son assistant mais ne peut plus le faire
+     * travailler (lecture seule, module coupé par l'équipe Atlas) ne reçoit plus de visiteur ; son
+     * réglage reste, et le visiteur est de nouveau transmis dès que la cause est levée.
+     */
+    @Test
+    void agencyThatCannotRunItsAssistant_receivesNoVisitor() throws Exception {
+        settings.setEnabled(true);
+        agencies.active(AGENCY_A);
+        switchOn(AGENCY_A);
+        Annonce a = annonce(AGENCY_A, AnnonceStatus.PUBLISHED);
+        handoffOpen(a.getId(), "localhost").andExpect(jsonPath("$.open").value(true));
+
+        agencies.readOnly(AGENCY_A);
+        try {
+            handoffOpen(a.getId(), "localhost").andExpect(jsonPath("$.open").value(false));
+            post(handoff(a.getId(), true), "localhost")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value(containsString("ASSISTANT_OFF")));
+        } finally {
+            agencies.active(AGENCY_A);
+        }
+
+        agencies.moduleOff(AGENCY_A, Feature.MODULE_AGENT_PORTAL);
+        try {
+            handoffOpen(a.getId(), "localhost").andExpect(jsonPath("$.open").value(false));
+            post(handoff(a.getId(), true), "localhost")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value(containsString("ASSISTANT_OFF")));
+        } finally {
+            agencies.moduleOn(AGENCY_A, Feature.MODULE_AGENT_PORTAL);
+        }
+        assertThat(dossiers()).isEmpty();
+
+        post(handoff(a.getId(), true), "localhost").andExpect(status().isCreated());
+        assertThat(dossiers()).hasSize(1);
     }
 }

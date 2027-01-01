@@ -180,8 +180,28 @@ public class RateLimitFilter extends OncePerRequestFilter {
                     0)) {
                 return "IP address";
             }
+        } else if (isAssistantOpening(method, path)) {
+            if (!rateLimitService.tryConsumeForPortal(
+                    "assistant-open",
+                    ip,
+                    rateLimitConfig.getPortalFormsPerMinute(),
+                    rateLimitConfig.getPortalFormsPerHour(),
+                    0)) {
+                return "IP address";
+            }
         }
         return null;
+    }
+
+    /**
+     * Ouverture de la fenêtre de l'assistant du portail : elle entame le plafond du jour d'une
+     * agence (SF-33, EX-AGT-040). Même débit par IP que les formulaires, dans un compteur à part :
+     * ouvrir la fenêtre ne prend rien sur les demandes de contact, et une seule adresse ne vide pas
+     * le plafond d'une agence.
+     */
+    static boolean isAssistantOpening(String method, String path) {
+        return "POST".equalsIgnoreCase(method)
+                && path.equals("/api/v1/portal/assistant/conversations");
     }
 
     /**
