@@ -36,8 +36,8 @@ import org.springframework.web.server.ResponseStatusException;
  *
  * <p>Tout ce qui appartient à son organisation est effacé : annonces, photos, visiteurs, messages,
  * accords, journaux. Restent les mandats, même terminés, avec leur document signé, leur demande, la
- * proposition acceptée et la fiche du bien ; les dossiers des agences ne sont pas touchés. Un mandat
- * en cours doit d'abord être terminé.
+ * proposition acceptée et la fiche du bien ; les dossiers des agences ne sont pas touchés. Un
+ * mandat en cours doit d'abord être terminé.
  */
 @Service
 public class OwnerAccountDeletionService {
@@ -250,12 +250,19 @@ public class OwnerAccountDeletionService {
                         + mine
                         + " AND p.id NOT IN (SELECT m.proposal_id FROM mandate m WHERE"
                         + " m.owner_org_id = ?))";
-        jdbc.update(
-                "DELETE FROM marketplace_message WHERE proposal_id IN " + others, orgId, orgId);
-        List<Long> proposals = 
+        jdbc.update("DELETE FROM marketplace_message WHERE proposal_id IN " + others, orgId, orgId);
+        List<Long> proposals =
                 ids("SELECT p.id FROM mandate_proposal p WHERE p.id IN " + others, orgId, orgId);
         proposals.forEach(id -> jdbc.update("DELETE FROM mandate_proposal WHERE id = ?", id));
         jdbc.update("DELETE FROM mandate_invitation WHERE request_id IN " + mine, orgId);
+        // L'agence garde l'estimation qu'elle a faite du bien, sans lien vers la demande (SF-33,
+        // EX-AGT-095) : l'estimation ne porte rien du particulier.
+        jdbc.update(
+                "UPDATE valuation SET mandate_request_id = NULL WHERE mandate_request_id IN (SELECT"
+                        + " id FROM mandate_request WHERE owner_org_id = ? AND id NOT IN (SELECT"
+                        + " m.request_id FROM mandate m WHERE m.owner_org_id = ?))",
+                orgId,
+                orgId);
         jdbc.update(
                 "DELETE FROM mandate_request WHERE owner_org_id = ? AND id NOT IN (SELECT"
                         + " m.request_id FROM mandate m WHERE m.owner_org_id = ?)",

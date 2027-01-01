@@ -133,6 +133,8 @@ export interface OwnerProposal {
   createdAt: string;
   agencyRating: number | null;
   agencyReviews: number;
+  /** Les deux montants viennent du calcul d'Atlas sur des prix affichés : la mention le dit. */
+  estimateFromCalculation?: boolean;
 }
 
 export interface MandateOwnerInfo {

@@ -149,6 +149,7 @@ class TenantIsolationSweepBackendE2ETest extends BaseBackendE2ETest {
 
         entityManager.flush();
         ids.add(seedValuation(annonce));
+        ids.add(seedRequestValuation());
         ids.addAll(seedUnfilteredTables(dossier, annonce, ids.get(4)).values());
         entityManager.clear();
         return ids;
@@ -184,6 +185,28 @@ class TenantIsolationSweepBackendE2ETest extends BaseBackendE2ETest {
                 id,
                 "Agent " + MARK);
         return id;
+    }
+
+    /**
+     * SF-33, lot 4.3 : une estimation marquée de l'agence A sur le bien d'une demande de mandat,
+     * donc sans annonce. La demande a disparu ; l'estimation reste à A, et à A seulement.
+     */
+    private Long seedRequestValuation() {
+        jdbc.update(
+                "INSERT INTO valuation (org_id, subject_kind, transaction_kind, city, district,"
+                        + " surface, scope, comparables_count, low, median, high, price_per_m2,"
+                        + " reliability, rules_version, pitch, created_by_name)"
+                        + " VALUES (?, 'MANDATE_REQUEST', 'SALE', ?, ?, 80, 'DISTRICT', 5, 900000,"
+                        + " 1000000, 1100000, 12500, 'MEDIUM', 1, ?, ?)",
+                ORG_A,
+                "Ville " + MARK,
+                "Quartier " + MARK,
+                "Argumentaire " + MARK,
+                "Agent " + MARK);
+        return jdbc.queryForObject(
+                "SELECT id FROM valuation WHERE org_id = ? AND subject_kind = 'MANDATE_REQUEST'",
+                Long.class,
+                ORG_A);
     }
 
     /**

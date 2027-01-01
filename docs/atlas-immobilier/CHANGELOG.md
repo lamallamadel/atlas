@@ -1,3 +1,17 @@
+# Changelog — agents-ia-sf33-lot-4-3-2-estimation-demande-mandat-2027-01-01
+
+- Bourse aux mandats, réponse à une demande : nouveau bloc « Estimation », au-dessus de « Votre proposition ». Le type, la transaction, la ville, le quartier et la surface viennent de la demande du particulier ; l'agent choisit « Étage » et « État », puis « Estimer ce bien ». Quand la demande n'a ni quartier ni surface, deux champs les demandent.
+- Le bloc rend la fourchette en MAD (basse, médiane, haute), la fiabilité, le nombre d'annonces comparables et la version des règles. Sous trois annonces comparables : « Pas assez d’annonces comparables pour donner un chiffre. », avec « Élargir à la ville ».
+- « Reprendre la fourchette » remplit « Estimation basse (MAD) » et « Estimation haute (MAD) » de la proposition. L'agent peut encore les changer. Sous les champs, l'écran dit ce qui partira : « Fourchette reprise du calcul. Le propriétaire lira : « Calculé sur des prix affichés, pas sur des prix de vente. » » ou « Montants modifiés : la proposition partira avec vos montants, sans la mention du calcul. »
+- Rien ne part vers le particulier avant « Envoyer la proposition ». Il lit ensuite la fourchette de la proposition et, quand les deux montants viennent du calcul, la mention « Calculé sur des prix affichés, pas sur des prix de vente. », sur la proposition et dans la fenêtre « Confier mon bien à cette agence ». Il ne lit ni les annonces comparables, ni la fiabilité, ni l'argumentaire, ni l'avis de valeur en PDF, qui reste un document que l'agence remet elle-même.
+- L'estimation d'une demande ne garde du particulier que le bien : ni nom, ni coordonnées, ni numéro de titre foncier. Demande annulée, expirée ou compte supprimé, l'agence relit son estimation, sans lien vers la demande.
+- Le bloc n'est pas montré quand le module est coupé, quand le niveau de l'agence n'inclut pas l'estimation, ou quand l'agent IA est éteint et que rien n'a été estimé pour cette demande. Éteint après usage : « Estimation du bien est éteint pour votre agence. Les estimations déjà faites restent lisibles. »
+- Qui estime : l'administrateur, le manager et les agents de l'agence qui peut lire la demande. Le comptable et le particulier reçoivent 403 ; une agence qui ne peut pas lire la demande reçoit 404.
+- Serveur : migration `V279` (`valuation.subject_kind`, `valuation.mandate_request_id`, `valuation.annonce_id` facultatif, `mandate_proposal.estimate_from_valuation`) ; routes `GET` et `POST /api/v1/marketplace/requests/{id}/valuations` ; champ `valuationId` de la proposition, refusé par 400 `ESTIMATE_INVALID` quand l'estimation n'est pas celle de cette agence pour cette demande ou que les montants ne sont pas les siens.
+- Maquette : nouvel écran « Bourse aux mandats : estimation d'une demande », dix états, vu par l'agent, l'administrateur, le manager, le comptable, le particulier et l'accès support ; état « Agence en essai » sur l'écran Agents IA.
+- Pas encore là : l'ouverture du module aux agences et l'essai sans IA générative (troisième demande du lot 4.3).
+- SF-33 : EX-AGT-091, 092, 093, 095 ; R-AGT-30 ; CA-AGT-066, 067, 068 ; T-AGT-07 ; D-AGT-22 et 23 appliquées.
+
 # Changelog — agents-ia-sf33-lot-4-3-1-lecture-commune-comparables-2027-01-01
 
 - Le repère de prix du particulier et l'estimation de l'agence lisent désormais les mêmes annonces comparables. Pour un bien de mêmes type, transaction, ville, quartier et surface, sans correction, ils donnent les mêmes trois montants et le même nombre d'annonces.

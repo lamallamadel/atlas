@@ -53,11 +53,13 @@ function agentStatus(k) {
   if (st === 'attente' && k === 'follow_up') soft.push('WHATSAPP_NOT_LINKED', 'TEMPLATE_NOT_APPROVED');
   if ((st === 'attente' && k === 'portal') || (st === 'annexe') || !S.annex) ai.push('AI_ANNEX');
   const quota = st === 'quota';
+  /* Agence en essai : l'estimation s'allume, sans IA générative (EX-AGT-128). */
+  const trial = st === 'essai' && k === 'valuation';
   let code = 'OFF';
   if (hard.length) code = 'BLOCKED';
   else if (a.on && soft.length) code = 'WAITING';
-  else if (a.on) code = a.ai && !quota && !ai.length ? 'ON' : 'ON_NO_AI';
-  return { code, hard, soft, ai: a.on && !hard.length ? ai : [], quota: quota && a.on && a.ai };
+  else if (a.on) code = a.ai && !quota && !trial && !ai.length ? 'ON' : 'ON_NO_AI';
+  return { code, hard, soft, ai: a.on && !hard.length ? ai : [], quota: quota && a.on && a.ai, trial: trial && a.on };
 }
 const agentOff = (k) => !S.ag[k].on || S.state === 'eteint';
 const offLine = (k) => `${AGENTS[k].name} est éteint pour votre agence.`;
@@ -88,6 +90,7 @@ function agentCard(k) {
   if (waits.length) lines.push(note(s.hard.length ? 'error' : 'warning', `Cet agent IA attend : ${waits.map((b) => BLOCKER[b][0]).join(', ')}.`, waits.map((b) => btn(BLOCKER[b][1], 'blocker', { v: b + ':' + k, sm: true })).join('')));
   if (s.ai.length) lines.push(note('plain', `L’IA de cet agent attend : ${s.ai.map((b) => BLOCKER[b][0]).join(', ')}. En attendant, il marche sans IA.`, btn(BLOCKER.AI_ANNEX[1], 'blocker', { v: 'AI_ANNEX:' + k, sm: true })));
   if (s.quota) lines.push(note('warning', 'Quota d’IA du mois atteint : cet agent IA continue sans IA.'));
+  if (s.trial) lines.push(note('plain', 'Pendant l’essai, cet agent IA marche sans IA : l’argumentaire est le texte d’Atlas.'));
   return `<article class="card agent ${dead ? 'agent--off' : ''}" aria-labelledby="ag-${k}"><div class="pad">
     <div class="card__head"><span class="tile">${ic(a.icon)}</span><div class="agent__title"><h2 id="ag-${k}">${a.name}</h2>${stateBadge(k)}</div>
       ${isAdmin() ? sw('sw-' + k, `Allumer ${a.name}`, cfg.on, 'agent', { v: k, off: s.hard.length > 0, hide: true }) : ''}</div>
@@ -103,7 +106,7 @@ function usageCard() {
   const q = S.state === 'quota', none = S.state === 'eteint';
   const ai = q ? 2500 : none ? 310 : 1240, msg = q ? 412 : none ? 120 : 310;
   const rows = none ? [['Atlas IA', 310, '—']] : [['Suivi des leads', q ? 880 : 420, 96], ['Estimation du bien', q ? 190 : 85, '—'], ['Assistant du portail', 0, '—'], ['Diffusion des annonces', 0, '—'], ['Atlas IA', q ? 1430 : 735, '—']];
-  return `<section class="card pad" aria-labelledby="usage-t"><div class="row row--between" style="margin-bottom:14px"><h2 id="usage-t" style="margin:0">Consommation de décembre</h2><span class="small">Forfait Agence · 5 sièges · remise à zéro le 1er janvier</span></div>
+  return `<section class="card pad" aria-labelledby="usage-t"><div class="row row--between" style="margin-bottom:14px"><h2 id="usage-t" style="margin:0">Consommation de décembre</h2><span class="small">${S.state === 'essai' ? 'Essai jusqu’au 11 janvier · quota du forfait Agence' : 'Forfait Agence'} · 5 sièges · remise à zéro le 1er janvier</span></div>
     <div class="usage">${progress('Requêtes d’IA', ai, 2500)}${progress('Messages envoyés', msg, 500)}</div>
     <details style="margin-top:16px"><summary class="link" style="display:inline">Détail par agent IA</summary>
     ${table(['Agent IA', '#Requêtes d’IA', '#Messages'], rows.map(([n, a, m]) => [n, nb(a), m === '—' ? '—' : nb(m)]), 'Consommation par agent IA')}
@@ -118,6 +121,7 @@ VIEWS.agents = () => {
   if (S.state === 'erreur') return shell(head + `<div class="card empty">${ic('alert-circle')}<h2>Impossible de charger les agents IA</h2><p>Réessayez dans un instant.</p>${btn('Réessayer', 'state', { v: 'normal', k: 'marine', icon: 'refresh' })}</div>`);
   const banner = S.state === 'suspendue' ? note('error', '<strong>Votre agence est suspendue : aucun agent IA n’envoie de message.</strong> L’assistant du portail renvoie vos visiteurs au formulaire de contact.')
     : S.state === 'lecture' ? note('warning', '<strong>Votre abonnement est en lecture seule : les agents IA sont à l’arrêt.</strong> Ce qu’ils ont déjà produit reste lisible.', isAdmin() ? btn('Voir l’abonnement', 'out', { sm: true }) : '')
+    : S.state === 'essai' ? note('plain', '<strong>Votre agence est en essai jusqu’au 11 janvier 2027.</strong> L’estimation du bien s’allume dès maintenant, sans IA : elle calcule la fourchette et écrit l’argumentaire à partir du calcul. L’IA rédige l’argumentaire à partir du forfait Agence, une fois l’essai terminé.', isAdmin() ? btn('Voir les forfaits', 'out', { sm: true }) : '')
     : S.state === 'quota' ? note('warning', '<strong>Quota d’IA du mois atteint.</strong> Les agents IA continuent sans IA jusqu’au 1er janvier : les textes viennent des modèles, les contrôles et les calculs ne changent pas.') : '';
   const role = !isAdmin() ? note('plain', readOnly() ? 'Accès support : vous lisez cet écran sans rien pouvoir y changer. Seul l’administrateur de l’agence allume, éteint et règle un agent IA.' : 'Seul l’administrateur allume, éteint et règle un agent IA. Vous pouvez lire cet écran et lancer l’essai de chaque agent IA.') : '';
   const keys = AGENT_KEYS.filter((k) => !(S.state === 'module1' && k === 'valuation'));

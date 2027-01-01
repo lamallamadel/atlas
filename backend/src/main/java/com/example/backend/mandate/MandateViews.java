@@ -119,7 +119,8 @@ public class MandateViews {
                                                         p.getOwnerLastReadAt()),
                                                 p.getCreatedAt(),
                                                 agencies.rating(p.getAgencyOrgId()).average(),
-                                                agencies.rating(p.getAgencyOrgId()).count()))
+                                                agencies.rating(p.getAgencyOrgId()).count(),
+                                                p.isEstimateFromValuation()))
                         .toList();
         List<Mandate> mandateViews =
                 list.stream()
@@ -322,7 +323,23 @@ public class MandateViews {
                 property != null ? property.getSurface() : null,
                 property != null ? property.getRooms() : null,
                 r.getExpectedPrice(),
-                p.getUpdatedAt());
+                p.getUpdatedAt(),
+                p.isEstimateFromValuation());
+    }
+
+    /** Le bien d'une demande, sans rien du particulier, pour l'estimation d'une agence. */
+    public MarketplaceViews.EstimableProperty estimableProperty(MandateRequestEntity r) {
+        PropertyEntity property =
+                orgScope.unfiltered(() -> properties.findById(r.getPropertyId())).orElse(null);
+        return new MarketplaceViews.EstimableProperty(
+                r.getId(),
+                r.getPropertyId(),
+                r.getOwnerOrgId(),
+                property != null ? property.getPropertyType() : null,
+                r.getObjective(),
+                r.getCity(),
+                r.getDistrict(),
+                property != null ? property.getSurface() : null);
     }
 
     // ---------------------------------------------------------------- mandat

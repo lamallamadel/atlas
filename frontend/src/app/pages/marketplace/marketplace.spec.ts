@@ -120,6 +120,37 @@ describe('Bourse aux mandats', () => {
     expect(fixture.componentInstance.req()!.proposals[0].unread).toBe(0);
   });
 
+  it('le propriétaire lit la mention du calcul sous la fourchette, et rien sous une fourchette saisie', () => {
+    const { http } = setup({ id: '7' });
+    const fixture = TestBed.createComponent(OwnerRequestComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/owner/mandate-requests/7').flush({
+      ...OWNER_REQUEST, proposals: [{ ...PROPOSAL, estimateFromCalculation: true }, { ...PROPOSAL, id: 32, agencyName: 'Tanger Immo', estimateFromCalculation: false }],
+    });
+    http.expectOne('/api/v1/owner/mandate-requests/7/recommended').flush([]);
+    fixture.detectChanges();
+    const mentions = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('dd'))
+      .map(dd => text(dd)).filter(t => t.includes('1 350 000'));
+    expect(mentions).toEqual([
+      '1 350 000 – 1 500 000 MADCalculé sur des prix affichés, pas sur des prix de vente.',
+      '1 350 000 – 1 500 000 MAD',
+    ]);
+  });
+
+  it('la fenêtre « Confier mon bien » redit la mention du calcul', () => {
+    setup({}, [{ provide: DIALOG_DATA, useValue: { ...PROPOSAL, estimateFromCalculation: true } }]);
+    const fixture = TestBed.createComponent(OwnerAcceptDialogComponent);
+    fixture.detectChanges();
+    expect(text(fixture.nativeElement)).toContain('Calculé sur des prix affichés, pas sur des prix de vente.');
+  });
+
+  it('la fenêtre « Confier mon bien » ne dit rien du calcul pour une fourchette saisie', () => {
+    setup({}, [{ provide: DIALOG_DATA, useValue: PROPOSAL }]);
+    const fixture = TestBed.createComponent(OwnerAcceptDialogComponent);
+    fixture.detectChanges();
+    expect(text(fixture.nativeElement)).not.toContain('Calculé sur des prix affichés');
+  });
+
   it('accepter demande le code puis le confirme', () => {
     const { http, closed } = setup({}, [{ provide: DIALOG_DATA, useValue: PROPOSAL }]);
     const fixture = TestBed.createComponent(OwnerAcceptDialogComponent);

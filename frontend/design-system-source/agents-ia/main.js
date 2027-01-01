@@ -6,7 +6,12 @@ const STATE_NOTE = {
   'portail:limite': 'Avec IA : 30 messages atteints (429 au 31e).', 'portail:panne': 'Avec IA : le modèle ne répond pas (503) ; l’assistant continue sans IA.',
   'portail:indisponible': 'L’annonce a été retirée pendant la conversation : le passage de main est refusé (410).',
   'portail:aucun': 'La recherche ne rend aucune annonce.',
-  'agents:forfait': 'Proposition D-AGT-09 : suivi des leads et estimation à partir du forfait Agence.',
+  'agents:forfait': 'Estimation à partir du forfait Agence : décision D-AGT-09 du 2027-01-01 (carte à l’arrêt, 409 AGENT_BLOCKED, routes 403 PLAN_UPGRADE_REQUIRED). Pour le suivi des leads, D-AGT-09 reste une proposition.',
+  'agents:essai': 'Décision D-AGT-14 du 2027-01-01, pour l’estimation seulement : l’essai donne le calcul, pas l’IA générative. Aucun modèle n’est appelé (EX-AGT-128).',
+  'mandat:forfait': 'Niveau Essentiel : le bloc « Estimation » n’est pas montré, les routes répondent 403 PLAN_UPGRADE_REQUIRED. L’agent saisit lui-même les deux montants.',
+  'mandat:eteint': 'Agent IA éteint après usage : la dernière estimation reste lisible et peut encore être reprise ; « Estimer » répond 409 AGENT_OFF. Éteint sans aucune estimation, le bloc n’est pas montré.',
+  'mandat:retiree': 'Demande retirée, expirée, ou compte du particulier supprimé : l’agence relit son estimation, sans lien vers la demande (EX-AGT-095).',
+  'mandat:modifiee': 'Un montant changé après la reprise : la proposition part avec les montants de l’agent, sans la mention du calcul.',
   'plateforme:ecart': 'Proposition D-AGT-17 : seuil de 20 points sur 30 jours.',
   'dossier:manager': 'L’agence exige la validation du manager : valider ne donne aucun droit de plus.',
 };

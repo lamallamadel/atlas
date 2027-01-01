@@ -7,6 +7,7 @@ import { WriteActionDirective } from '../../directives/write-action.directive';
 import { SERVICE_LABELS, madLabel } from '../../services/mandate-api.service';
 import { AgencyProposal, MarketplaceApiService } from '../../services/marketplace-api.service';
 import { commissionText, isPending, propertyPlace, propertyPrice, propertyTitle, proposalTag, termsLabel } from '../../utils/marketplace-view';
+import { VALUATION_DISPLAYED_PRICES } from '../../utils/valuation-pdf';
 
 const OUTCOMES: Record<string, string> = {
   MPROP_DECLINED: 'Le propriétaire n’a pas retenu votre proposition',
@@ -35,7 +36,7 @@ const OUTCOMES: Record<string, string> = {
         <dl class="mk-facts">
           <dt>Mandat</dt><dd>{{ terms(p) }}</dd>
           <dt>Commission</dt><dd>{{ commission(p) }}</dd>
-          @if (estimate(); as e) { <dt>Estimation</dt><dd>{{ e }}</dd> }
+          @if (estimate(); as e) { <dt>Estimation</dt><dd>{{ e }}@if (p.estimateFromCalculation) { <span class="mk-muted mk-block">{{ mention }}</span> }</dd> }
           @if (p.services.length) { <dt>Services</dt><dd>{{ services() }}</dd> }
           <dt>Envoyée</dt><dd>{{ p.createdAt | date: 'd MMMM' }}{{ p.agentName ? ', par ' + p.agentName : '' }}</dd>
         </dl>
@@ -97,6 +98,7 @@ export class MarketplaceProposalComponent {
 
   readonly tag = computed(() => proposalTag(this.proposal().status));
   readonly canWithdraw = computed(() => isPending(this.proposal()));
+  readonly mention = VALUATION_DISPLAYED_PRICES;
   readonly outcome = computed(() => OUTCOMES[this.proposal().status] ?? this.tag().label);
   readonly services = computed(() => this.proposal().services.map(s => SERVICE_LABELS[s] ?? s).join(', '));
   readonly estimate = computed(() => {

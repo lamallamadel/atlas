@@ -11,6 +11,11 @@ public interface ValuationRepository extends JpaRepository<Valuation, Long> {
 
     long countByOrgIdAndAnnonceId(String orgId, Long annonceId);
 
+    Optional<Valuation> findFirstByOrgIdAndMandateRequestIdOrderByCreatedAtDescIdDesc(
+            String orgId, Long mandateRequestId);
+
+    long countByOrgIdAndMandateRequestId(String orgId, Long mandateRequestId);
+
     long countByOrgIdAndCreatedAtGreaterThanEqual(String orgId, LocalDateTime since);
 
     long countByOrgIdAndMedianIsNullAndCreatedAtGreaterThanEqual(String orgId, LocalDateTime since);

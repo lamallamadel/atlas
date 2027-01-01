@@ -12,6 +12,7 @@ import {
 } from '../../design-system';
 import { MANDATE_TYPE_LABELS, MandateView, OwnerMandateApiService, OwnerProposal, commissionLabel } from '../../services/mandate-api.service';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
+import { VALUATION_DISPLAYED_PRICES } from '../../utils/valuation-pdf';
 
 /**
  * Accepter une proposition (UC-P7) : récapitulatif, consentement explicite au partage des
@@ -30,7 +31,7 @@ import { serverMessage } from '../../components/annonce-publication-panel.compon
           <dt>Mandat</dt><dd>{{ typeLabel }} · {{ p.durationMonths }} mois</dd>
           <dt>Commission</dt><dd>{{ commission }}</dd>
           @if (p.estimateMin || p.estimateMax) {
-            <dt>Estimation</dt><dd>{{ estimate }}</dd>
+            <dt>Estimation</dt><dd>{{ estimate }}@if (p.estimateFromCalculation) { <span class="ad-hint">{{ mention }}</span> }</dd>
           }
         </dl>
         @if (p.mandateType === 'EXCLUSIVE') {
@@ -57,6 +58,7 @@ import { serverMessage } from '../../components/annonce-publication-panel.compon
     .ad-facts { display: grid; grid-template-columns: auto 1fr; gap: var(--ds-space-2) var(--ds-space-4); margin: 0; font-size: var(--ds-text-sm); }
     .ad-facts dt { color: var(--ds-text-muted); }
     .ad-facts dd { margin: 0; font-weight: 600; color: var(--ds-text); }
+    .ad-hint { display: block; margin-top: var(--ds-space-1); font-size: var(--ds-text-xs); font-weight: 400; color: var(--ds-text-muted); }
     .ad-warn ds-icon, .ad-consent ds-icon { flex: none; margin-top: 2px; }
     .ad-warn, .ad-consent { display: flex; gap: var(--ds-space-2); align-items: flex-start; margin: 0; font-size: var(--ds-text-sm); }
     .ad-warn { color: var(--ds-warning); }
@@ -74,6 +76,7 @@ export class OwnerAcceptDialogComponent {
   readonly channel = signal('SMS');
   readonly typeLabel = MANDATE_TYPE_LABELS[this.p.mandateType] ?? this.p.mandateType;
   readonly commission = commissionLabel(this.p.commissionKind, this.p.commissionValue, this.p.commissionPayer);
+  readonly mention = VALUATION_DISPLAYED_PRICES;
   readonly estimate = [this.p.estimateMin, this.p.estimateMax].filter(v => v != null).map(v => Number(v).toLocaleString('fr-FR')).join(' – ') + ' MAD';
   code = '';
 
