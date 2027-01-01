@@ -11,6 +11,19 @@
 - Pas encore là : les doublons, le badge « Vérifié Atlas » et le signalement depuis la conversation (fin de la demande 2.2) ; les langues, l'arabe relu et le parcours Playwright (2.3).
 - SF-33 : EX-AGT-042 et 044 faites ; CA-AGT-021, et CA-AGT-020 pour « Être recontacté(e) ».
 
+# Changelog — dossiers-par-type-lot-8-prix-mandat-2027-01-01
+
+- Mandat de vente : carte « Prix et positionnement » sur la fiche du dossier, sous « Diffusion ». Elle montre le prix affiché (celui de l'annonce ; à défaut le prix demandé par le propriétaire), le net vendeur, l'estimation de l'agence, une jauge du prix sur l'estimation haute avec une phrase de lecture, et l'écart au repère de prix.
+- Estimation de l'agence : une fourchette saisie dans le dossier (« Renseigner l'estimation », puis « Modifier »). Tant que rien n'est saisi, la carte reprend l'estimation de la proposition que le propriétaire a acceptée et le dit. L'estimation saisie dans le dossier reste à l'agence : le propriétaire ne la lit nulle part.
+- Net vendeur : le prix moins la part d'honoraires à la charge du vendeur, hors impôts et frais de notaire, avec le calcul de la bourse aux mandats. Il n'apparaît que pour un mandat signé sur Atlas ; les honoraires d'un mandat papier ou verbal ne sont pas enregistrés.
+- Repère de prix : « N % au-dessus du prix au m² des annonces comparables ». C'est le chiffre de la suggestion « Revoir le prix avec le vendeur », même calcul et même seuil de 15 %. Sans trois annonces comparables, la carte n'en dit rien.
+- Mandat de location : carte « Conditions de location ». Charges, dépôt de garantie (en mois et en dirhams), durée minimale du bail, date de disponibilité. Ce sont les conditions de l'annonce du bien : la carte les lit et les modifie sur l'annonce, le portail et la fiche imprimable montrent donc la même chose. Sans annonce de location, la carte dit où elles se renseignent.
+- Historique du dossier : « … a mis à jour l'estimation de l'agence » ou « … a mis à jour les conditions de location », sans montant.
+- Serveur : `GET`, `PUT /api/v1/dossiers/{id}/mandate-terms`, pour les rôles qui voient le dossier. Migration V272 : table `dossier_mandate_estimate`, une ligne au plus par dossier, supprimée avec lui. À passer à la main en production (ADR 0007). Aucune table pour les conditions de location.
+- Pas de module : la carte est ouverte à toutes les agences, elle ne porte aucune donnée personnelle. Décision D16 de SF-03.
+- Aide : la page « Dossiers » décrit les deux cartes, en français et en arabe.
+- SF-03 : EX-CRM-070 à 075 faites, R-CRM-20 à 22 tenues, CA-CRM-33 à 38. Parcours 52, et un contrôle ajouté au parcours 06.
+- Pas encore là : montrer l'estimation révisée au propriétaire (décision à prendre) ; le net vendeur d'un mandat papier ou verbal, faute d'honoraires enregistrés ; le workflow propre au mandat de location (question Q5).
 # Changelog — agents-ia-sf33-lot-2-accueil-en-tete-2027-01-01
 
 - L'assistant du portail est présent dès l'accueil. Le visiteur y lance une recherche, ouvre une annonce trouvée, et retrouve l'assistant sur la fiche avec « Être recontacté(e) ».

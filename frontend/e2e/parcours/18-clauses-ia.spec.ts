@@ -15,7 +15,8 @@ test('agent : conditions particulières rédigées par l’IA, relues et reprise
     const lead = await api.nouveauLead('Parcours Clauses', { caseType: 'CRM_MANDATE_SALE' });
 
     await page.goto(`/pro/dossiers/${lead.id}`);
-    await page.getByRole('tab', { name: 'Compromis et documents' }).click();
+    // Un mandat de vente : l'onglet des documents porte le nom du type (EX-CRM-054).
+    await page.getByRole('tab', { name: 'Mandat et documents' }).click();
     await page.getByLabel('Points convenus entre les parties').fill('- cuisine équipée laissée\n- départ du vendeur 2 mois après l’acte');
     await page.getByRole('button', { name: 'Rédiger les clauses avec l’IA' }).click();
 

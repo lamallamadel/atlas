@@ -212,7 +212,16 @@ public final class DataInvariants {
                                     + " f.monthly_net_income IS NOT NULL)) OR (f.down_payment IS"
                                     + " NULL AND f.loan_amount IS NULL AND f.bank_agreement IS"
                                     + " NULL AND f.employment_status IS NULL AND f.occupation IS"
-                                    + " NULL AND f.monthly_net_income IS NULL)"));
+                                    + " NULL AND f.monthly_net_income IS NULL)"),
+                    new Rule(
+                            "estimation-de-mandat-coherente",
+                            "une estimation de l'agence appartient à l'agence de son dossier,"
+                                    + " porte une fourchette positive et ordonnée, et ne vit que sur"
+                                    + " un mandat de vente (SF-03, EX-CRM-070)",
+                            "SELECT e.id FROM dossier_mandate_estimate e JOIN dossier d ON d.id ="
+                                    + " e.dossier_id WHERE e.org_id <> d.org_id OR e.estimate_low <="
+                                    + " 0 OR e.estimate_low > e.estimate_high OR d.case_type IS NULL"
+                                    + " OR d.case_type <> 'CRM_MANDATE_SALE'"));
 
     private final JdbcTemplate jdbc;
 
