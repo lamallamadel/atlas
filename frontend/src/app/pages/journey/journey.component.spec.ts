@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpRequest } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { JourneyComponent } from './journey.component';
-import { Journey, formatMinutes, pointsDelta } from '../../services/journey-api.service';
+import { Journey, JourneyStep, formatMinutes, pointsDelta } from '../../services/journey-api.service';
 
 const STEP = { base: 10, lostHere: 0, openHere: 0, medianDays: null, previousShare: null, fromPrevious: null };
 
@@ -90,6 +90,20 @@ describe('JourneyComponent', () => {
     expect(el.querySelectorAll('table').length).toBe(2);
     fixture.componentInstance.selectPeriod(12);
     httpMock.expectOne(URL(12, 'PHONE')).flush(DATA);
+  });
+
+  it('EX-CRM-082 : dit que l’offre ou la candidature ne se suivent que dans les mandats', () => {
+    const none: HTMLElement = create().nativeElement;
+    expect(text(none)).not.toContain('suivis dans les dossiers de mandat seulement');
+    const steps: JourneyStep[] = [
+      ...DATA.steps.slice(0, 4),
+      { ...STEP, key: 'OFFER', label: 'Offre ou candidature', base: 4, reached: 2, shareOfBase: 0.5 },
+      { ...STEP, key: 'COMPROMISE', label: 'Compromis ou accord du bailleur', base: 4, reached: 1, shareOfBase: 0.25 },
+      DATA.steps[4],
+    ];
+    const el: HTMLElement = create({ ...DATA, steps }).nativeElement;
+    expect(text(el)).toContain('Offre ou candidature, compromis ou accord du bailleur : suivis dans les dossiers de mandat seulement (4 sur la période)');
+    expect(el.querySelectorAll('.jr-step').length).toBe(7);
   });
 
   it('shows an empty state when nothing arrived', () => {

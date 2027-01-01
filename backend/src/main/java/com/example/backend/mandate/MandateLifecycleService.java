@@ -8,6 +8,7 @@ import com.example.backend.dto.AnnonceResponse;
 import com.example.backend.dto.DossierCreateRequest;
 import com.example.backend.dto.DossierResponse;
 import com.example.backend.dto.DossierStatusPatchRequest;
+import com.example.backend.dto.DossierTransitionsResponse;
 import com.example.backend.dto.PartiePrenanteRequest;
 import com.example.backend.entity.Annonce;
 import com.example.backend.entity.Dossier;
@@ -645,13 +646,44 @@ public class MandateLifecycleService {
         orgScope.run(
                 m.getAgencyOrgId(),
                 () -> {
+                    boolean offer = DossierWorkflowCatalog.OFFER_RECEIVED.equals(target);
+                    String wanted = offer ? offerStep(m.getDossierId()) : target;
+                    // Plusieurs candidats se suivent : le dossier garde l'étape la plus avancée.
+                    if (offer && !target.equals(wanted) && atOrBeyond(m.getDossierId(), wanted)) {
+                        return;
+                    }
                     // Une offre arrive avant l'annonce : le bien est déjà en commercialisation.
-                    if (DossierWorkflowCatalog.OFFER_RECEIVED.equals(target)
-                            && !allowed(m.getDossierId(), target)) {
+                    if (offer && !allowed(m.getDossierId(), wanted)) {
                         step(m.getDossierId(), LISTED);
                     }
-                    step(m.getDossierId(), target);
+                    step(m.getDossierId(), wanted);
                 });
+    }
+
+    /**
+     * Étape où mène une offre transmise au propriétaire : « Offre reçue » si le parcours du dossier
+     * la porte, sinon celle qui l'a remplacée (« Candidature reçue » pour un mandat de location,
+     * EX-CRM-080). Une contre-proposition ne déplace pas un dossier dont le parcours n'a pas de
+     * négociation.
+     */
+    private String offerStep(Long dossierId) {
+        DossierTransitionsResponse view = dossierService.transitions(dossierId);
+        String offer = DossierWorkflowCatalog.OFFER_RECEIVED;
+        boolean carried =
+                offer.equals(view.statusCode())
+                        || view.steps().stream().anyMatch(s -> offer.equals(s.statusCode()));
+        return carried
+                ? offer
+                : DossierWorkflowCatalog.successor(view.caseType(), offer).orElse(offer);
+    }
+
+    /** Le dossier est déjà à cette étape de son parcours, ou plus loin. */
+    private boolean atOrBeyond(Long dossierId, String step) {
+        DossierTransitionsResponse view = dossierService.transitions(dossierId);
+        List<String> order =
+                view.steps().stream().map(DossierTransitionsResponse.Step::statusCode).toList();
+        int at = order.indexOf(view.statusCode());
+        return at >= 0 && at >= order.indexOf(step);
     }
 
     private boolean allowed(Long dossierId, String target) {

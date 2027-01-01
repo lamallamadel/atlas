@@ -55,7 +55,7 @@ export function statusBadge(code: string | null): DsBadgeStatus {
   if (!code) return 'neutral';
   if (/LOST/.test(code)) return 'lost';
   if (/WON|SIGNED|LISTED/.test(code)) return 'won';
-  if (/OFFER|NEGOTIATION|COMPROMISE|MANDATE_PENDING/.test(code)) return 'info';
+  if (/OFFER|NEGOTIATION|COMPROMISE|MANDATE_PENDING|APPLICATION|LANDLORD/.test(code)) return 'info';
   if (/VISIT|APPOINTMENT|SCHEDULED|DONE/.test(code)) return 'rdv';
   if (/QUALIF/.test(code)) return 'qualification';
   return 'new';
