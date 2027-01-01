@@ -1,3 +1,12 @@
+# Changelog — agents-ia-sf33-lot-4-3-3-ouverture-par-defaut-2027-01-01
+
+- L'estimation du bien est ouverte à toutes les agences : `module.agent.valuation` sort de la liste des modules coupés par défaut. La fusion est faite le 2027-01-01 à la demande d'Adel, sans attendre la semaine des agences pilotes prévue par D-AGT-24.
+- Ce que voit une agence : la carte « Estimation du bien » sur l'écran Agents IA, à l'état Éteint, et l'onglet « Estimation » de la fiche d'annonce, qui dit que l'agent IA est éteint. Au niveau Essentiel, la carte est à l'arrêt avec « Agence » et l'onglet n'existe pas.
+- Rien ne s'allume tout seul : tant que l'administrateur de l'agence n'a pas allumé l'agent IA, aucune estimation n'est calculée et aucun modèle n'est appelé (409 `AGENT_OFF`). Le manager, l'agent et l'équipe Atlas ne peuvent pas l'allumer à sa place.
+- Une agence en essai l'allume sans IA générative ; l'IA de l'argumentaire vient avec le niveau Agence, une fois l'essai terminé.
+- Déploiement : un serveur qui définit `ATLAS_FEATURES_OFF_BY_DEFAULT` garde le module coupé tant que `module.agent.valuation` reste dans sa valeur, car la variable remplace la liste. Retour arrière : remettre la clé dans la variable, ou couper le module pour une agence dans la console ; les estimations et la trace des PDF restent.
+- SF-33 : EX-AGT-097 ; CA-AGT-071 ; T-AGT-04 appliquée à l'estimation. Lot 4.3 fait ; T-AGT-01 reste à confirmer.
+
 # Changelog — agents-ia-sf33-lot-4-3-3-essai-sans-ia-2027-01-01
 
 - Agence en essai : l'estimation du bien s'allume, sans IA générative. Même quand l'administrateur a demandé l'IA et accepté l'annexe IA, la carte « Estimation du bien » dit « Allumé sans IA » et « Pendant l’essai, cet agent IA marche sans IA : l’argumentaire est le texte d’Atlas. » L'administrateur a le lien « Voir les forfaits » ; le manager lit la phrase sans le lien.

@@ -158,7 +158,7 @@ Le backend envoie au cerveau l'en-tête `X-LLM-Tier` : `FAST` (modèle par défa
 | Assistants IA (SF-10) | Visibles |
 | Coop habitat (SF-11), `module.coop_habitat` | Masqué, coupé par défaut |
 | API publique (SF-12), `addon.public_api` | Masquée, coupée par défaut |
-| Agents IA (SF-33), `module.agent.portal`, `module.agent.follow_up`, `module.agent.valuation`, `module.agent.syndication` | Masqués, coupés par défaut ; ouverts, chaque agent IA reste éteint tant que l'administrateur de l'agence ne l'allume pas |
+| Agents IA (SF-33), `module.agent.portal`, `module.agent.follow_up`, `module.agent.valuation`, `module.agent.syndication` | `module.agent.portal` et `module.agent.follow_up` : masqués, coupés par défaut. `module.agent.syndication` (lot 3) et `module.agent.valuation` (lot 4.3) : ouverts par défaut. Ouvert, chaque agent IA reste éteint tant que l'administrateur de l'agence ne l'allume pas |
 | Application mobile | Masquée : workflows de build lancés à la main seulement |
 
 L'ancien découpage en plans (`plan.free`, `plan.pro_starter`, `plan.pro_growth`, `plan.promoteur`, `plan.enterprise`) et la table `org_feature` avec limites n'ont jamais été construits ; ils sont retirés de cette spec.

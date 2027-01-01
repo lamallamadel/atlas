@@ -6,7 +6,7 @@ import java.util.Optional;
 /**
  * Catalogue des modules d'une agence (spec {@code 05_feature_flags_plans.md}). Les clés {@code
  * core.*} sont le socle : toujours actives. Les autres sont activées par défaut, sauf celles que
- * liste {@code atlas.features.off-by-default} (Coop habitat, Atlas Meeting, les quatre agents IA de
+ * liste {@code atlas.features.off-by-default} (Coop habitat, Atlas Meeting, deux des agents IA de
  * SF-33, le financement et la solvabilité des dossiers ; l'API publique en est sortie avec SF-20,
  * lot 3.5, EX-API-017) ; le super-admin les active ou les désactive agence par agence (table {@code
  * feature_flag}). Celles marquées {@code enforced} sont bloquées côté API ({@link RequiresFeature})
@@ -49,8 +49,9 @@ public enum Feature {
             true),
     /**
      * Agents IA (SF-33) : une clé par agent IA, coupée par défaut ({@code
-     * atlas.features.off-by-default}). L'équipe Atlas ouvre le module ; seul l'administrateur de
-     * l'agence allume ensuite l'agent IA ({@code agents/AgentsService}).
+     * atlas.features.off-by-default}) tant que son lot n'est pas livré ; la diffusion des annonces
+     * et l'estimation du bien sont ouvertes. Module ouvert ou non, seul l'administrateur de
+     * l'agence allume l'agent IA ({@code agents/AgentsService}).
      */
     MODULE_AGENT_PORTAL("module.agent.portal", "Agent IA : assistant du portail", true),
     MODULE_AGENT_FOLLOW_UP("module.agent.follow_up", "Agent IA : suivi des leads", true),
