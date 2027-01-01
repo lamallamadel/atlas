@@ -148,9 +148,28 @@ class TenantIsolationSweepBackendE2ETest extends BaseBackendE2ETest {
         ids.add(activities.save(activity).getId());
 
         entityManager.flush();
+        ids.add(seedValuation(annonce));
         ids.addAll(seedUnfilteredTables(dossier, annonce, ids.get(4)).values());
         entityManager.clear();
         return ids;
+    }
+
+    /** SF-33, lot 4 : une estimation marquée de l'agence A, sur son annonce. */
+    private Long seedValuation(Annonce annonce) {
+        jdbc.update(
+                "INSERT INTO valuation (org_id, annonce_id, transaction_kind, city, district,"
+                        + " surface, scope, comparables_count, rules_version, created_by_name)"
+                        + " VALUES (?, ?, 'SALE', ?, ?, 80, 'DISTRICT', 0, 1, ?)",
+                ORG_A,
+                annonce.getId(),
+                "Ville " + MARK,
+                "Quartier " + MARK,
+                "Agent " + MARK);
+        return jdbc.queryForObject(
+                "SELECT id FROM valuation WHERE org_id = ? AND annonce_id = ?",
+                Long.class,
+                ORG_A,
+                annonce.getId());
     }
 
     /**

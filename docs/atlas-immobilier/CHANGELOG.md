@@ -1,3 +1,21 @@
+# Changelog — agents-ia-sf33-lot-4-estimation-calcul-onglet-2027-01-01
+
+- Fiche d'une annonce, nouvel onglet « Estimation ». Il n'existe que pour une agence dont le module de l'agent d'estimation est ouvert ; ce module reste coupé par défaut.
+- L'agent confirme le bien (type, transaction, ville, quartier, surface, étage, état), prérempli depuis l'annonce, puis « Estimer ce bien ». Changer ces valeurs ne modifie pas l'annonce.
+- Atlas calcule, sans IA, une fourchette basse, médiane et haute et un prix au m², à partir des annonces publiées de même type et de même transaction dans le quartier, une par bien, de 12 mois au plus.
+- Sous trois annonces comparables : « Pas assez d’annonces comparables pour donner un chiffre. », sans fourchette ni fiabilité, et le bouton « Élargir à la ville ».
+- Fiabilité : Bonne à partir de 8 comparables dans le quartier, Moyenne de 3 à 7, Faible à l'échelle de la ville.
+- « Corrections appliquées » : surface, étage, état, avec leur pourcentage. Ces pourcentages sont ceux de la version 1 des règles, à arrêter (D-AGT-21).
+- Tableau « Annonces comparables » : quartier, surface, prix au m². Une annonce de l'agence est marquée « Votre agence » et liée ; d'une annonce d'un autre annonceur, rien d'autre ne sort du serveur, ni nom, ni référence, ni lien, ni identifiant.
+- Chaque résultat porte la mention « Calculé sur des prix affichés, pas sur des prix de vente. »
+- Une estimation garde ses comparables, ses corrections et la version des règles. Relue plus tard, elle est identique, même si une annonce comparable a été retirée.
+- Un agent estime ses annonces ; le manager et l'administrateur, toutes. Devant l'annonce d'un collègue, l'agent lit : « L’estimation de cette annonce est visible par son agent, un manager ou l’administrateur. » Le comptable et le particulier n'y ont pas accès.
+- Agent d'estimation éteint : aucune estimation ne peut être demandée, l'onglet le dit, les estimations déjà faites restent lisibles.
+- Agents IA, carte « Estimation du bien » : « Estimations » et « Sans chiffre » sur 7 jours. Sa page de réglages a un bloc « Calcul », qui dit les règles et leur version.
+- Serveur : `GET` et `POST /api/v1/annonces/{id}/valuations`, `GET /api/v1/valuations/{id}`. Migration `V277` : table `valuation`.
+- Pas encore là : l'argumentaire, l'avis de valeur en PDF, le cas du particulier, l'ouverture du module aux agences.
+- SF-33 : EX-AGT-080 à 086 et 089 faites pour l'écran ; CA-AGT-041, 042, 043, 044, 046.
+
 # Changelog — agents-ia-sf33-lot-3-controle-nuit-liste-carte-2027-01-01
 
 - « Mes annonces », nouvel onglet « Alertes de diffusion », avec le nombre d'alertes à traiter. Il liste les alertes de l'agence, les plus graves d'abord : le constat, l'annonce, son agent, la nature, et un bouton qui mène à la correction. Un agent y trouve les alertes de ses annonces ; le manager et l'administrateur, toutes.

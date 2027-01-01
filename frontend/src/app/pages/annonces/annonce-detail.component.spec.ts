@@ -11,6 +11,7 @@ import {
   AnnonceStatus} from '../../services/annonce-api.service';
 import { RecentNavigationService } from '../../services/recent-navigation.service';
 import { ListingAlertApiService } from '../../services/listing-alert-api.service';
+import { ValuationApiService, VALUATION_FEATURE } from '../../services/valuation-api.service';
 import { FeatureService } from '../../services/feature.service';
 
 @Component({
@@ -40,7 +41,9 @@ describe('AnnonceDetailComponent', () => {
   let fixture: ComponentFixture<AnnonceDetailComponent>;
   let mockAnnonceApiService: AngularVitestPartialMock<AnnonceApiService>;
   let listingAlerts: { list: Mock };
+  let valuations: { page: Mock };
   let syndication = true;
+  let valuation = false;
   let tab: string | null = null;
   let mockRouter: AngularVitestPartialMock<Router>;
   let mockActivatedRoute: {
@@ -75,7 +78,9 @@ describe('AnnonceDetailComponent', () => {
       work: vi.fn().mockReturnValue(of([])),
       printableSheet: vi.fn().mockName('AnnonceApiService.printableSheet')};
     listingAlerts = { list: vi.fn().mockReturnValue(of({ running: true, readable: true, alerts: [] })) };
+    valuations = { page: vi.fn().mockReturnValue(of({ running: true, readable: true, count: 0 })) };
     syndication = true;
+    valuation = false;
     mockRouter = {
       navigate: vi.fn().mockName('Router.navigate'),
       events: EMPTY};
@@ -101,7 +106,8 @@ describe('AnnonceDetailComponent', () => {
         { provide: ActivatedRoute, useValue: mockActivatedRoute },
         { provide: RecentNavigationService, useValue: mockRecentNavService },
         { provide: ListingAlertApiService, useValue: listingAlerts },
-        { provide: FeatureService, useValue: { isEnabled: () => syndication } }]}).compileComponents();
+        { provide: ValuationApiService, useValue: valuations },
+        { provide: FeatureService, useValue: { isEnabled: (key: string) => (key === VALUATION_FEATURE ? valuation : syndication) } }]}).compileComponents();
 
     fixture = TestBed.createComponent(AnnonceDetailComponent);
     component = fixture.componentInstance;
@@ -215,6 +221,39 @@ describe('AnnonceDetailComponent', () => {
     component.loadAnnonce();
     expect(listingAlerts.list).toHaveBeenCalledTimes(1);
     expect(component.tabs.some(t => t.value === 'alertes')).toBe(false);
+  });
+
+  it('adds the valuation tab before the alerts tab, and opens it from a link (SF-33, lot 4)', () => {
+    valuation = true;
+    tab = 'estimation';
+    mockAnnonceApiService.getById.mockReturnValue(of(mockAnnonce));
+    component.loadAnnonce();
+
+    expect(valuations.page).toHaveBeenCalledWith(1);
+    expect(component.tabs.map(t => t.value)).toEqual(['acheteurs', 'bien', 'photos', 'publication', 'estimation', 'alertes']);
+    expect(component.tabs.find(t => t.value === 'estimation')).toEqual({ value: 'estimation', label: 'Estimation' });
+    expect(component.tab).toBe('estimation');
+
+    // La même annonce relue après une action : un seul onglet, sans nouvelle lecture.
+    component.loadAnnonce();
+    expect(valuations.page).toHaveBeenCalledTimes(1);
+    expect(component.tabs.filter(t => t.value === 'estimation')).toHaveLength(1);
+    tab = null;
+  });
+
+  it('has no valuation tab when the module is closed or when the server refuses (CA-AGT-047)', () => {
+    mockAnnonceApiService.getById.mockReturnValue(of(mockAnnonce));
+    component.loadAnnonce();
+    expect(valuations.page).not.toHaveBeenCalled();
+    expect(component.tabs.some(t => t.value === 'estimation')).toBe(false);
+
+    valuation = true;
+    valuations.page.mockReturnValue(throwError(() => ({ status: 403 })));
+    mockActivatedRoute.snapshot.paramMap.get.mockReturnValue('2');
+    mockAnnonceApiService.getById.mockReturnValue(of({ ...mockAnnonce, id: 2 }));
+    component.loadAnnonce();
+    expect(valuations.page).toHaveBeenCalledWith(2);
+    expect(component.tabs.some(t => t.value === 'estimation')).toBe(false);
   });
 
   it('drops the alerts tab of the previous annonce when another one is opened', () => {

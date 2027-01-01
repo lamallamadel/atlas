@@ -113,6 +113,10 @@
         </div>
       }
 
+      @if (tab === 'estimation') {
+        <app-annonce-valuation-panel [annonceId]="annonce.id"></app-annonce-valuation-panel>
+      }
+
       @if (tab === 'alertes') {
         <app-annonce-listing-alerts-panel [annonceId]="annonce.id" (changed)="loadAlerts(annonce.id)" (unpublished)="loadAnnonce()" (openTab)="selectTab($event)"></app-annonce-listing-alerts-panel>
       }

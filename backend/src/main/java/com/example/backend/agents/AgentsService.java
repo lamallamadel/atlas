@@ -26,6 +26,7 @@ import com.example.backend.repository.WhatsAppTemplateRepository;
 import com.example.backend.security.AccessPolicy;
 import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
+import com.example.backend.valuation.ValuationFigures;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -204,6 +205,7 @@ public class AgentsService {
     private final OrganizationRepository organizations;
     private final PortalAssistantDays portalDays;
     private final ListingAlertFigures listingAlerts;
+    private final ValuationFigures valuations;
 
     public AgentsService(
             OrganizationSettingsRepository settings,
@@ -219,9 +221,11 @@ public class AgentsService {
             AuditEventRepository audit,
             OrganizationRepository organizations,
             PortalAssistantDays portalDays,
-            ListingAlertFigures listingAlerts) {
+            ListingAlertFigures listingAlerts,
+            ValuationFigures valuations) {
         this.portalDays = portalDays;
         this.listingAlerts = listingAlerts;
+        this.valuations = valuations;
         this.settings = settings;
         this.entitlements = entitlements;
         this.agencyPlan = agencyPlan;
@@ -691,6 +695,9 @@ public class AgentsService {
      *
      * <p>Diffusion des annonces (lot 3) : annonces contrôlées au moins une fois, alertes ouvertes
      * et alertes closes parce que leur cause a disparu, sur 7 jours.
+     *
+     * <p>Estimation du bien (lot 4) : estimations demandées et, parmi elles, celles qui n'ont pas
+     * donné de chiffre, sur 7 jours. Les PDF envoyés se comptent avec le PDF.
      */
     private List<Figure> figures(AgentKey key, String orgId) {
         if (key == AgentKey.SYNDICATION) {
@@ -699,6 +706,13 @@ public class AgentsService {
                     new Figure("LISTINGS_CHECKED", week.checked()),
                     new Figure("ALERTS_OPEN", week.opened()),
                     new Figure("ALERTS_FIXED", week.fixed()));
+        }
+        if (key == AgentKey.VALUATION) {
+            ValuationFigures.Week week = valuations.week(orgId);
+            return List.of(
+                    new Figure("VALUATIONS", week.valuations()),
+                    new Figure("VALUATIONS_WITHOUT_FIGURE", week.withoutFigure()),
+                    new Figure("VALUATION_PDFS", null));
         }
         if (key != AgentKey.PORTAL) {
             return FIGURES.get(key).stream().map(code -> new Figure(code, null)).toList();
