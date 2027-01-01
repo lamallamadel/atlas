@@ -33,7 +33,7 @@ class DossierMandateEstimateIsolationTest {
     private static final Set<Path> ALLOWED =
             Set.of(
                     Path.of("src/main/java/com/example/backend/security/DossierScopeGuard.java"),
-                    Path.of("src/main/resources/db/migration/V271__Dossier_mandate_estimate.sql"));
+                    Path.of("src/main/resources/db/migration/V272__Dossier_mandate_estimate.sql"));
 
     private static final Pattern REFERENCE =
             Pattern.compile("backend\\.dossiermandate|dossier_mandate_estimate");

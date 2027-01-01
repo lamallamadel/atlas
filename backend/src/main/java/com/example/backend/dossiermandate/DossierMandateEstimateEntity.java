@@ -16,7 +16,7 @@ import org.hibernate.annotations.SQLRestriction;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /**
- * Estimation de l'agence sur un mandat de vente (V271, SF-03 EX-CRM-070) : une fourchette basse et
+ * Estimation de l'agence sur un mandat de vente (V272, SF-03 EX-CRM-070) : une fourchette basse et
  * haute, une ligne au plus par dossier. Rien d'autre que ce paquet ne la lit (vérifié par {@code
  * DossierMandateEstimateIsolationTest}) : elle n'apparaît pas dans l'espace du propriétaire.
  */

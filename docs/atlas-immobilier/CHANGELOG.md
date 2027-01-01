@@ -6,7 +6,7 @@
 - Repère de prix : « N % au-dessus du prix au m² des annonces comparables ». C'est le chiffre de la suggestion « Revoir le prix avec le vendeur », même calcul et même seuil de 15 %. Sans trois annonces comparables, la carte n'en dit rien.
 - Mandat de location : carte « Conditions de location ». Charges, dépôt de garantie (en mois et en dirhams), durée minimale du bail, date de disponibilité. Ce sont les conditions de l'annonce du bien : la carte les lit et les modifie sur l'annonce, le portail et la fiche imprimable montrent donc la même chose. Sans annonce de location, la carte dit où elles se renseignent.
 - Historique du dossier : « … a mis à jour l'estimation de l'agence » ou « … a mis à jour les conditions de location », sans montant.
-- Serveur : `GET`, `PUT /api/v1/dossiers/{id}/mandate-terms`, pour les rôles qui voient le dossier. Migration V271 : table `dossier_mandate_estimate`, une ligne au plus par dossier, supprimée avec lui. À passer à la main en production (ADR 0007). Aucune table pour les conditions de location.
+- Serveur : `GET`, `PUT /api/v1/dossiers/{id}/mandate-terms`, pour les rôles qui voient le dossier. Migration V272 : table `dossier_mandate_estimate`, une ligne au plus par dossier, supprimée avec lui. À passer à la main en production (ADR 0007). Aucune table pour les conditions de location.
 - Pas de module : la carte est ouverte à toutes les agences, elle ne porte aucune donnée personnelle. Décision D16 de SF-03.
 - Aide : la page « Dossiers » décrit les deux cartes, en français et en arabe.
 - SF-03 : EX-CRM-070 à 075 faites, R-CRM-20 à 22 tenues, CA-CRM-33 à 38. Parcours 52, et un contrôle ajouté au parcours 06.
