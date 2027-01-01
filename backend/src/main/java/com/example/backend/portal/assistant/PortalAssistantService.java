@@ -180,6 +180,23 @@ public class PortalAssistantService {
         return brands.brand(annonce.getOrgId()).map(AgencyBrand::name).orElse(null);
     }
 
+    /**
+     * Essai du passage de main depuis l'écran Agents IA (SF-33, UC-AGT2 et EX-AGT-020) : le texte
+     * que le serveur écrirait dans le dossier, avec les mêmes règles que {@link #handoff}, sans
+     * rien créer. Ni dossier, ni message, ni consentement ; aucune coordonnée n'est demandée.
+     *
+     * <p>L'essai ne porte que sur une annonce publiée de l'agence qui essaie : ce qu'écrirait le
+     * dossier d'une autre agence ne la regarde pas. Toute autre annonce répond 404.
+     */
+    @Transactional(readOnly = true)
+    public String handoffTrial(String orgId, Long annonceId, Criteria criteria, List<Step> steps) {
+        Annonce annonce =
+                leads.findPublicAnnonce(annonceId)
+                        .filter(a -> orgId != null && orgId.equals(a.getOrgId()))
+                        .orElseThrow(PortalAssistantService::annonceNotFound);
+        return handoffText(PublicAnnonceResponse.from(annonce), criteria, steps);
+    }
+
     private Optional<AgencyBrand> agencyOfDomain(String host) {
         if (host == null || host.isBlank()) {
             return Optional.empty();
