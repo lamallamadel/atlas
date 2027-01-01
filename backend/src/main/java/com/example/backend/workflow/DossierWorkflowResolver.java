@@ -8,7 +8,9 @@ import org.springframework.stereotype.Component;
  * Trouve le workflow applicable à un type de dossier : la définition publiée et active de
  * l'organisation, sinon le modèle système (ADR 0004). Une définition écrite avec d'autres statuts
  * que ceux du type de dossier (anciens codes NEW, APPOINTMENT…) est ignorée : elle figerait tous
- * les dossiers. La publication les refuse déjà ; seules d'anciennes lignes sont concernées.
+ * les dossiers. La publication les refuse déjà ; seules d'anciennes lignes sont concernées. Les
+ * étapes qu'un type a portées avant de changer de parcours restent admises : l'agence qui a publié
+ * son workflow avec elles le garde.
  */
 @Component
 public class DossierWorkflowResolver {
@@ -38,7 +40,12 @@ public class DossierWorkflowResolver {
                                     w ->
                                             system.isEmpty()
                                                     || w.stateCodes().stream()
-                                                            .allMatch(system.get()::hasState));
+                                                            .allMatch(
+                                                                    code ->
+                                                                            DossierWorkflowCatalog
+                                                                                    .knows(
+                                                                                            effective,
+                                                                                            code)));
             if (orgWorkflow.isPresent()) {
                 return orgWorkflow;
             }

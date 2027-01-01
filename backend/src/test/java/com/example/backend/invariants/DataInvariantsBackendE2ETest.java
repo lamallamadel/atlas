@@ -449,6 +449,42 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
         assertThat(violated()).contains("statut-du-workflow");
     }
 
+    /**
+     * SF-03, EX-CRM-078 : un mandat de location resté à une étape du mandat de vente est hors de
+     * son parcours, sauf dans une agence qui a publié son propre workflow pour ce type.
+     */
+    @Test
+    void rentMandateLeftAtAStepOfTheSaleMandate() {
+        String rule = "statut-du-workflow";
+        Dossier d = dossier(DossierStatus.APPOINTMENT);
+        jdbc.update(
+                "UPDATE dossier SET case_type = 'CRM_MANDATE_RENT', status_code ="
+                        + " 'CRM_APPLICATION_RECEIVED' WHERE id = ?",
+                d.getId());
+        assertThat(violated()).doesNotContain(rule);
+
+        for (String retired :
+                List.of("CRM_OFFER_RECEIVED", "CRM_NEGOTIATION", "CRM_COMPROMISE_SIGNED")) {
+            jdbc.update("UPDATE dossier SET status_code = ? WHERE id = ?", retired, d.getId());
+            assertThat(violated()).as(retired).contains(rule);
+        }
+        // Le mandat de vente porte toujours ces étapes.
+        jdbc.update("UPDATE dossier SET case_type = 'CRM_MANDATE_SALE' WHERE id = ?", d.getId());
+        assertThat(violated()).doesNotContain(rule);
+
+        // L'agence a son propre workflow pour la location : la règle ne la concerne pas.
+        jdbc.update("UPDATE dossier SET case_type = 'CRM_MANDATE_RENT' WHERE id = ?", d.getId());
+        assertThat(violated()).contains(rule);
+        jdbc.update(
+                "INSERT INTO workflow_definition (org_id, name, case_type, version, is_active,"
+                        + " is_published, created_at, updated_at) VALUES (?, 'Règles de"
+                        + " l''agence', 'CRM_MANDATE_RENT', 1, TRUE, TRUE, ?, ?)",
+                ORG,
+                now,
+                now);
+        assertThat(violated()).doesNotContain(rule);
+    }
+
     @Test
     void financeRowNegativeEmptyOrMixingBothKinds() {
         String rule = "financement-solvabilite-coherent";
