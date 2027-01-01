@@ -81,6 +81,44 @@ describe('PortalAssistantComponent', () => {
     expect(fixture.nativeElement.querySelector('button')).toBeNull();
   });
 
+  // EX-AGT-045 : l'en-tête dit qui parle, puis comment l'assistant répond.
+  const header = (el: HTMLElement) => ({
+    title: el.querySelector('#pa-title')!.textContent!.trim(),
+    subtitle: text(el.querySelector('.pa-subtitle') as HTMLElement).trim(),
+    named: el.querySelector('[role="dialog"]')!.getAttribute('aria-labelledby'),
+  });
+
+  it('names the portal in its header on the common portal, and says it works without AI', () => {
+    const fixture = create(ATLAS, null);
+    openPanel(fixture);
+    // Le nom de la fenêtre, lu par un lecteur d'écran, est son titre. Pas de « Atlas » : plusieurs
+    // agences portent ce nom (D-AGT-18).
+    expect(header(fixture.nativeElement)).toEqual({ title: 'Assistant du portail', subtitle: 'automatique, sans IA', named: 'pa-title' });
+  });
+
+  it('names the agency in its header on the agency\'s own domain', () => {
+    const fixture = create({ enabled: true, mode: 'AGENCY', ai: false, agencyKey: 'k3m9p2qa', agencyName: 'Agence Océan' }, null);
+    openPanel(fixture);
+    expect(header(fixture.nativeElement)).toEqual({ title: 'Assistant de Agence Océan', subtitle: 'automatique, sans IA', named: 'pa-title' });
+  });
+
+  it('says « avec IA » in its header once the server answers with AI', () => {
+    const fixture = create({ ...ATLAS, ai: true }, null);
+    openPanel(fixture);
+    expect(header(fixture.nativeElement)).toEqual({ title: 'Assistant du portail', subtitle: 'avec IA', named: 'pa-title' });
+  });
+
+  it('writes its header in Arabic for an Arabic visitor, the agency name left as it is', () => {
+    const i18n = TestBed.inject(PortalI18nService);
+    i18n.lang.set('ar');
+    i18n.active.set(true);
+    const fixture = create({ enabled: true, mode: 'AGENCY', ai: false, agencyKey: 'k3m9p2qa', agencyName: 'Agence Océan' }, null);
+    button(fixture.nativeElement, 'سؤال؟ المساعد يجيب').click();
+    httpMock.match(OPENING).forEach(r => r.flush(null, { status: 204, statusText: 'No Content' }));
+    fixture.detectChanges();
+    expect(header(fixture.nativeElement)).toEqual({ title: 'مساعد Agence Océan', subtitle: 'آلي، بدون ذكاء اصطناعي', named: 'pa-title' });
+  });
+
   it('says it is an automatic assistant and answers from the listing, never the address nor a discount', () => {
     const fixture = create(ATLAS);
     openPanel(fixture);
@@ -142,6 +180,58 @@ describe('PortalAssistantComponent', () => {
     await type(fixture, 'Je cherche un appartement de 3 pièces');
     expect(text(el)).toContain('Vous cherchez à acheter ou à louer ?');
     expect(text(el)).not.toContain('110 m²');
+  });
+
+  // EX-AGT-041 : sur l'accueil, aucune annonce n'est ouverte ; nommer un bien, c'est chercher.
+  it('starts a search when a visitor with no listing open names a kind of property, keeping the city of that sentence', async () => {
+    const fixture = create(ATLAS, null);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    await type(fixture, 'Appartement à Tanger');
+    expect(text(el)).toContain('Vous cherchez à acheter ou à louer ?');
+    expect(text(el)).not.toContain('Ouvrez une annonce');
+    button(el, 'Acheter').click();
+    httpMock.expectOne(r => r.url === '/api/v1/portal/facets').flush({ cities: ['Rabat', 'Tanger'], categories: [], districts: [] });
+    fixture.detectChanges();
+    // La ville dite au début n'est pas redemandée.
+    expect(text(el)).not.toContain('Dans quelle ville');
+    expect(text(el)).toContain('Quel budget maximum ?');
+    await type(fixture, 'sans limite');
+    await type(fixture, 'peu importe');
+    const search = httpMock.expectOne(r => r.url === '/api/v1/portal/assistant/annonces');
+    expect([search.request.params.get('city'), search.request.params.get('type')]).toEqual(['Tanger', 'SALE']);
+    search.flush({ content: [], totalElements: 0 });
+  });
+
+  it('forgets the city of an earlier sentence when the visitor starts another search', async () => {
+    const fixture = create(ATLAS, null);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    await type(fixture, 'Villa à Tanger');
+    button(el, 'Louer').click();
+    httpMock.expectOne(r => r.url === '/api/v1/portal/facets').flush({ cities: ['Rabat', 'Tanger'], categories: [], districts: [] });
+    fixture.detectChanges();
+    expect(text(el)).not.toContain('Dans quelle ville');
+    // Nouvelle recherche, par le bouton : rien n'est repris de la phrase d'avant.
+    await type(fixture, 'sans limite');
+    await type(fixture, 'peu importe');
+    httpMock.expectOne(r => r.url === '/api/v1/portal/assistant/annonces').flush({ content: [], totalElements: 0 });
+    fixture.detectChanges();
+    button(el, 'Recommencer la recherche').click();
+    fixture.detectChanges();
+    button(el, 'Acheter').click();
+    httpMock.expectOne(r => r.url === '/api/v1/portal/facets').flush({ cities: ['Rabat', 'Tanger'], categories: [], districts: [] });
+    fixture.detectChanges();
+    expect(text(el)).toContain('Dans quelle ville ?');
+  });
+
+  it('keeps answering about the open listing when the question names its kind of property', async () => {
+    const fixture = create(ATLAS);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    await type(fixture, 'Quel est le prix de cet appartement ?');
+    expect(text(el)).not.toContain('Vous cherchez à acheter ou à louer ?');
+    expect(text(el)).toContain('Prix affiché sur la fiche : 1.45 M MAD.');
   });
 
   it('searches from typed words, without asking again for a city already given', async () => {

@@ -6,6 +6,9 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { of } from 'rxjs';
 import { AgencyPageComponent } from './agency-page.component';
 import { AgencyPage } from '../../../services/portail.service';
+import { PortalAssistantConfig } from '../../../services/portal-assistant.service';
+
+const ASSISTANT_OFF: PortalAssistantConfig = { enabled: false, mode: null, ai: false, agencyKey: null, agencyName: null };
 
 const PAGE: AgencyPage = {
   agency: {
@@ -33,7 +36,7 @@ describe('AgencyPageComponent', () => {
   const replaceState = vi.fn();
   const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ').replace(/\u00a0/g, ' ');
 
-  function create(slug = 'ancien-nom-k3m9p2qa') {
+  function create(slug = 'ancien-nom-k3m9p2qa', assistant: PortalAssistantConfig = ASSISTANT_OFF) {
     TestBed.configureTestingModule({
       imports: [AgencyPageComponent],
       providers: [
@@ -45,6 +48,8 @@ describe('AgencyPageComponent', () => {
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(AgencyPageComponent);
     fixture.detectChanges();
+    // La page demande au serveur si elle est l'accueil du domaine propre de cette agence.
+    http.expectOne('/api/v1/portal/assistant/config').flush(assistant);
     return fixture;
   }
 
@@ -108,4 +113,43 @@ describe('AgencyPageComponent', () => {
     localStorage.removeItem('app-theme');
   });
 
+  // SF-33, EX-AGT-041 : sur le domaine propre d'une agence, l'accueil est sa page (SF-13).
+  describe('assistant du portail', () => {
+    const launcher = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent!.trim() === 'Une question ? L’assistant répond');
+
+    function shown(assistant: PortalAssistantConfig) {
+      const fixture = create('agence-du-port-k3m9p2qa', assistant);
+      http.expectOne('/api/v1/portal/agences/agence-du-port-k3m9p2qa').flush(PAGE);
+      http.expectOne(r => r.url === '/api/v1/portal/annonces').flush({ content: [annonce(1)], totalElements: 1 });
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it("sur le domaine propre de l'agence, sa page porte son assistant", () => {
+      const fixture = shown({ enabled: true, mode: 'AGENCY', ai: false, agencyKey: 'k3m9p2qa', agencyName: 'Agence du Port' });
+      const el: HTMLElement = fixture.nativeElement;
+      launcher(el)!.click();
+      http.expectOne('/api/v1/portal/assistant/conversations').flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      expect(el.querySelector('[role="dialog"] h2')!.textContent!.trim()).toBe('Assistant de Agence du Port');
+      expect(text(el)).toContain('Je vous aide à trouver un bien parmi ses annonces.');
+    });
+
+    it("sur le portail commun, la page d'une agence n'a pas l'assistant du portail, qui citerait les annonces des autres", () => {
+      const fixture = shown({ enabled: true, mode: 'ATLAS', ai: false, agencyKey: null, agencyName: null });
+      expect(launcher(fixture.nativeElement)).toBeUndefined();
+    });
+
+    it("sur le domaine d'une autre agence, la page de celle-ci n'a pas l'assistant du voisin", () => {
+      const fixture = shown({ enabled: true, mode: 'AGENCY', ai: false, agencyKey: 'autre123', agencyName: 'Agence Voisine' });
+      expect(launcher(fixture.nativeElement)).toBeUndefined();
+    });
+
+    it("assistant éteint par l'agence : sa page reste la même, sans fenêtre", () => {
+      const fixture = shown(ASSISTANT_OFF);
+      expect(launcher(fixture.nativeElement)).toBeUndefined();
+      expect(fixture.nativeElement.querySelector('h1')!.textContent).toContain('Agence du Port');
+    });
+  });
 });

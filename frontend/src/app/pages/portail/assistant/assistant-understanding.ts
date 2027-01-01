@@ -37,6 +37,11 @@ export function wantsSearch(text: string): boolean {
   return /\bcherch|recherch|autres? (bien|annonce|logement)|ابحث|أبحث|البحث/.test(normalize(text));
 }
 
+/** La phrase nomme un genre de bien (« appartement à Tanger »). */
+export function namesProperty(text: string): boolean {
+  return /\b(appartements?|apparts?|studios?|villas?|maisons?|riads?|duplex|terrains?|bureaux?|locaux)\b|شقة|شقق|فيلا|منزل|رياض|استوديو/.test(normalize(text));
+}
+
 export function transactionOf(text: string): 'vente' | 'location' | null {
   const t = normalize(text);
   const buy = /achet|\bachat|\bvente|شراء|اشتري/.test(t);

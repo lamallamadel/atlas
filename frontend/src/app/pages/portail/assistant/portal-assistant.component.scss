@@ -1,4 +1,5 @@
-:host { position: fixed; inset-inline-end: var(--ds-space-4); inset-block-end: var(--ds-space-4); z-index: var(--ds-z-raised); }
+/* Au-dessus du contenu des pages (le bandeau de l'accueil est au niveau 2), sous l'en-tête du portail. */
+:host { position: fixed; inset-inline-end: var(--ds-space-4); inset-block-end: var(--ds-space-4); z-index: var(--ds-z-overlay); }
 
 .pa-launcher { box-shadow: var(--ds-shadow-md); }
 
