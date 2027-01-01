@@ -22,6 +22,24 @@ défaut : sans lui, il manquait 12 index et les 2 déclencheurs qui figent les f
 et Flyway refusait de les rattraper ensuite. Une base déjà migrée sans ce dossier demande un passage
 unique avec `-outOfOrder=true`, après sauvegarde et répétition sur une copie.
 
+**Note du 2027-01-01 (SF-03, lot 9) : migration qui réécrit des données, et son script de retour.**
+V273 ne crée ni table ni colonne : elle reprend les mandats de location en cours à une étape retirée
+(`dossier.status_code`) et écrit une ligne d'historique par dossier, signée `reprise-parcours`. Comme
+toute migration, elle se lance à la main avant le déploiement (`migrate-postgres.sh migrate`, qui
+sauvegarde d'abord). À lancer juste avant : entre la migration et le redémarrage, l'ancienne version
+affiche le code des nouvelles étapes au lieu de leur libellé et ne propose aucun passage depuis elles.
+
+Une migration de ce genre vient avec un script de retour, rangé dans `db/retour/` sous le même numéro
+(`U273__Rent_mandate_journey.sql`). Flyway ne lit pas ce dossier : ni l'application ni
+`migrate-postgres.sh` ne le jouent. Pour revenir à la version précédente du backend, le passer à la
+main avant de la redéployer, après une sauvegarde :
+`docker exec -i postgres_db psql -U <utilisateur> -d <base> < backend/src/main/resources/db/retour/U273__Rent_mandate_journey.sql`.
+Il rend son ancienne étape à chaque dossier qui n'a pas bougé depuis la reprise, retire les lignes
+d'historique défaites, et finit par une requête de contrôle : les dossiers qu'elle liste ont avancé
+dans le nouveau parcours et se traitent à la main. La ligne V273 reste dans l'historique de Flyway ;
+la remettre en attente demande un `flyway repair` réfléchi, pas pendant un déploiement. Le test
+`RentMandateJourneyMigrationTest` joue l'aller et le retour sur une base remplie.
+
 À l'origine, le script jouait les mêmes dossiers et le même réglage que `application.yml` (`db/migration`,
 `json_type=JSONB`, `baseline-on-migrate`). Avant la première utilisation, la vérification en lecture
 seule décrite plus bas (`flyway_prod_check.py`) reste à faire : elle dit si l'historique de la base

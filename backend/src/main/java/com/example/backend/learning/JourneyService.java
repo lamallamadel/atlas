@@ -48,8 +48,8 @@ public class JourneyService {
         CONTACTED("Contactés"),
         QUALIFIED("Qualifiés"),
         VISIT("Visite"),
-        OFFER("Offre"),
-        COMPROMISE("Compromis signé"),
+        OFFER("Offre ou candidature"),
+        COMPROMISE("Compromis ou accord du bailleur"),
         WON("Gagnés");
 
         final String label;
@@ -275,8 +275,17 @@ public class JourneyService {
 
     /** Étape du parcours où mène un statut (aucune pour « nouveau » ou « perdu »). */
     static Optional<Step> step(Optional<DossierWorkflow> wf, String code, DossierStatus status) {
+        // Une étape retirée du parcours (mandat de location) compte là où elle se trouvait.
         Optional<DossierWorkflow.State> state =
-                code == null ? Optional.empty() : wf.flatMap(w -> w.state(code));
+                code == null
+                        ? Optional.empty()
+                        : wf.flatMap(
+                                w ->
+                                        w.state(code)
+                                                .or(
+                                                        () ->
+                                                                DossierWorkflowCatalog.retiredState(
+                                                                        w.caseType(), code)));
         if (state.isPresent()) {
             DossierWorkflow.State s = state.get();
             if (s.stage() == DossierWorkflow.Stage.WON) {

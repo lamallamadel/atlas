@@ -118,7 +118,7 @@ import { formatRate } from '../../services/win-loss-api.service';
               }
             </ol>
             @if (hasMandateSteps()) {
-              <p class="jr-note">Offre et compromis : suivis dans les dossiers de mandat seulement ({{ mandateBase() }} sur la période). Les dossiers d'achat ou de location passent de la visite à la signature.</p>
+              <p class="jr-note">Offre ou candidature, compromis ou accord du bailleur : suivis dans les dossiers de mandat seulement ({{ mandateBase() }} sur la période). Les dossiers d'achat ou de location passent de la visite à la signature.</p>
             }
           </ds-card>
 

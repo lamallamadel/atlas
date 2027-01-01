@@ -261,6 +261,8 @@ public interface DossierRepository
                 Arrays.asList(DossierStatus.NEW, DossierStatus.QUALIFIED), orgId);
     }
 
+    List<Dossier> findByOrgIdAndCaseType(String orgId, String caseType);
+
     /** Couples (type de dossier, code de statut) présents dans l'agence. */
     @Query("SELECT DISTINCT d.caseType, d.statusCode FROM Dossier d WHERE d.orgId = :orgId")
     List<Object[]> findCaseTypeAndStatusCodes(@Param("orgId") String orgId);

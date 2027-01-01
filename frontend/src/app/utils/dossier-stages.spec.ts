@@ -10,6 +10,11 @@ describe('dossier-stages (SF-03 EX-CRM-048)', () => {
       .toEqual(['En commercialisation', 'Visite effectuée', 'Mandat à signer', 'Rendez-vous', 'En qualification']);
   });
 
+  it('EX-CRM-076 : nomme les étapes du mandat de location avant que le référentiel ait répondu', () => {
+    expect(['CRM_APPLICATION_RECEIVED', 'CRM_APPLICATION_COMPLETE', 'CRM_LANDLORD_APPROVED', 'CRM_LEASE_SIGNED'].map(stageLabel))
+      .toEqual(['Candidature reçue', 'Dossier complet', 'Accord du bailleur', 'Bail signé']);
+  });
+
   it('CA-CRM-14 : le journal d’activité écrit le même mot que le référentiel de l’agence', () => {
     expect(statusLabel('CRM_LISTED')).toBe('En commercialisation');
     setAgencyStageLabels([{ code: 'CRM_LISTED', label: 'Bien diffusé' }]);
