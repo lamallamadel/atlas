@@ -10,7 +10,7 @@ CREATE TABLE portal_assistant_day (
     on_day DATE NOT NULL,
     conversations INTEGER DEFAULT 0 NOT NULL,
     handoffs INTEGER DEFAULT 0 NOT NULL,
-    created_at TIMESTAMP,
-    updated_at TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT uk_portal_assistant_day_org_day UNIQUE (org_id, on_day)
 );
