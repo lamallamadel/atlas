@@ -93,6 +93,7 @@ export const AIDE: Collection = {
               'Gagné ou Perdu : le dossier est clos, avec son issue.',
             ),
             p('Un mandat de vente a ses propres étapes : Mandat à signer, Mandat signé, En commercialisation, Visite planifiée, Visite effectuée, Offre reçue, Négociation, Compromis signé, puis Gagné ou Perdu.'),
+            p('Un mandat de location suit les mêmes étapes jusqu’aux visites, puis : Candidature reçue, Dossier complet, Accord du bailleur, Bail signé, puis Gagné ou Perdu.'),
             h2('Les passages à valider'),
             p('Selon les règles de l’agence, certains changements de statut demandés par un agent attendent l’accord d’un manager. Ils apparaissent dans Activité → Passages à valider.'),
             tip('Quand vous classez un dossier en Perdu, indiquez la raison : c’est elle qui rend utiles les rapports « Dossiers gagnés et perdus ».'),

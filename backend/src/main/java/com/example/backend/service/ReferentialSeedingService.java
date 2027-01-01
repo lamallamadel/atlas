@@ -384,6 +384,47 @@ public class ReferentialSeedingService {
                         43,
                         true,
                         true));
+        // Parcours du mandat de location après le lancement (SF-03, décision D17).
+        referentials.add(
+                createReferential(
+                        orgId,
+                        "CASE_STATUS",
+                        "CRM_APPLICATION_RECEIVED",
+                        "Candidature reçue",
+                        "Rental application received",
+                        44,
+                        true,
+                        true));
+        referentials.add(
+                createReferential(
+                        orgId,
+                        "CASE_STATUS",
+                        "CRM_APPLICATION_COMPLETE",
+                        "Dossier complet",
+                        "Rental application complete",
+                        45,
+                        true,
+                        true));
+        referentials.add(
+                createReferential(
+                        orgId,
+                        "CASE_STATUS",
+                        "CRM_LANDLORD_APPROVED",
+                        "Accord du bailleur",
+                        "Approved by the landlord",
+                        46,
+                        true,
+                        true));
+        referentials.add(
+                createReferential(
+                        orgId,
+                        "CASE_STATUS",
+                        "CRM_LEASE_SIGNED",
+                        "Bail signé",
+                        "Lease signed",
+                        47,
+                        true,
+                        true));
 
         referentials.add(
                 createReferential(

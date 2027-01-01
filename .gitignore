@@ -94,6 +94,7 @@ Desktop.ini
 !**/db/migration-postgres/*.sql
 !**/db/e2e/*.sql
 !**/db/demo/*.sql
+!**/db/retour/*.sql
 *.sqlite
 *.db
 
