@@ -111,7 +111,7 @@ Le lot 5 tient aussi compte de la limite de messages marketing par personne, qui
 | Avant le lot 6 | D-AGT-17, seuil de neutralité | `#plateforme/ecart/superadmin` |
 | Avant le lot 7 | D-AGT-08 (conservation), D-AGT-15 (budget du mois) | Purge de `portal_conversation`, `#plateforme/budget/superadmin` |
 
-D-AGT-01 à 04 sont décidées et appliquées telles quelles.
+D-AGT-01 à 04 sont décidées et appliquées telles quelles. D-AGT-13, 21, 22, 23, 24 et 25 sont décidées le 2027-01-01, telles que proposées, ainsi que D-AGT-09 et D-AGT-14 pour l'estimation du bien : elles s'appliquent au lot 4.3.
 
 ### Décisions techniques ajoutées par ce plan
 
@@ -164,7 +164,7 @@ L'ordre nominal est celui des numéros : 0, 1, 2, 3, 4, 5, 6, 7, 8. Trois règle
 | 2 | Assistant du portail, suite sans IA | 5 à 8 | 11 à 17 | Relecture de l'arabe (2.3 seulement) |
 | 3 | Diffusion | 5 à 8 | 16 à 25 | Personne |
 | 4 | Estimation | 6 à 9 | 22 à 34 | Personne ; T-AGT-01 |
-| 4.3 | Estimation : cas du particulier, ouverture du module | 3,5 à 5,5 | Ajouté le 2027-01-01, hors du cumul de départ | D-AGT-21 à 25, D-AGT-09, 13, 14 |
+| 4.3 | Estimation : cas du particulier, ouverture du module | 3,5 à 5,5 | Ajouté le 2027-01-01, hors du cumul de départ | Personne : décisions arrêtées le 2027-01-01 ; T-AGT-01 avant l'ouverture |
 | 5 | Suivi des leads | 8 à 12 | 30 à 46 | Meta, avocat |
 | 6 | Volet plateforme | 3 à 5 | 33 à 51 | Personne |
 | 7 | IA du portail, jeu d'essai | 8 à 12 | 41 à 63 | CNDP, annexe IA, clé européenne |
@@ -295,12 +295,12 @@ Chaque lot se termine par les contrôles communs du § 8. Les lignes « Fini qua
 
 ### Lot 4.3 — Estimation : cas du particulier et ouverture du module (3,5 à 5,5 jours)
 
-Préparé le 2027-01-01, après lecture du dépôt au commit `29fc621`. Rien n'est codé.
+Préparé le 2027-01-01, après lecture du dépôt au commit `29fc621`. Rien n'est codé. Les décisions du lot sont arrêtées le même jour, telles que proposées : D-AGT-13, 21, 22, 23, 24, 25, et D-AGT-09 et 14 pour l'estimation.
 
 - **But.** Qu'un particulier et l'agence qui lui répond ne lisent pas deux fourchettes pour le même bien ; que l'agence chiffre le bien d'un particulier avant le rendez-vous de mandat, sans attendre une annonce ; que l'estimation soit ouverte aux agences, avec un retour arrière sans perte.
-- **Exigences.** EX-AGT-091 à 099 ; EX-AGT-082, 085, 089 et 090 restent vraies.
+- **Exigences.** EX-AGT-091 à 099, EX-AGT-128 ; EX-AGT-082, 085, 089 et 090 restent vraies.
 - **Règles.** R-AGT-29, R-AGT-30, R-AGT-31 ; R-AGT-20, R-AGT-23, R-IA-01.
-- **Critères.** CA-AGT-066 à 074.
+- **Critères.** CA-AGT-066 à 075 ; CA-AGT-074 est sans objet tant que les pourcentages ne changent pas.
 - **Ce que le dépôt fait aujourd'hui.**
   - Le particulier lit un repère de prix (`GET /api/v1/owner/properties/{id}/price-reference`, carte « Repère de prix » et fenêtre de demande de mandat) : quartiles des prix affichés, quartier puis ville à partir de trois annonces, sans IA, sans PDF. Il reçoit 403 sur les routes d'estimation (CA-AGT-047, fait).
   - Ce repère et l'estimation ne lisent pas les mêmes annonces : quartier de l'annonce, ancienneté de 12 mois, devise, orthographes du type de bien (SF-33, écarts connus).
@@ -308,17 +308,17 @@ Préparé le 2027-01-01, après lecture du dépôt au commit `29fc621`. Rien n'e
   - Les annonces de particuliers sont dans les comparables, réduites comme celles d'une autre agence ; aucun test ne le vérifie, et le nom d'un particulier n'est pas dans la liste des noms refusés à l'IA.
   - Le module est coupé par la liste `atlas.features.off-by-default` ; l'estimation est au niveau Agence dans `PlanFeatures` ; une agence en essai a toutes les fonctions ; l'agent IA est éteint tant que l'administrateur ne l'allume pas.
 - **Maquette.** `frontend/design-system-source/agents-ia.html` ne montre pas la demande de mandat. À ajouter avant la deuxième demande, avec les composants existants (`ds-fact-list`, `ds-badge`, `ds-button`, `ds-input`) : la réponse de l'agence à une demande de mandat avec le bloc d'estimation, dans les états `normal`, `insuffisant`, `eteint` et `forfait` ; la proposition lue par le particulier, avec et sans la mention du calcul. Rôles : `admin`, `manager`, `agent`, `comptable` (refus), `owner`, `support`.
-- **Demande 4.3.1 — Une seule lecture des comparables (1 à 1,5 jour).** N'attend que D-AGT-25.
+- **Demande 4.3.1 — Une seule lecture des comparables (1 à 1,5 jour).** N'attend plus rien : D-AGT-25 est arrêtée (repère de prix et alerte de prix alignés, carte des prix du portail à part).
   - Serveur : lecture commune des comparables (T-AGT-08), appelée par `ValuationService` et par `PriceReferenceService.compute` et `districtReferenceFor` ; le repère de prix garde son repli sur la ville, ses arrondis et sa forme de réponse. Noms des particuliers lus pour le calcul ajoutés à la liste du garde-fou de l'argumentaire.
   - Écran : aucun changement de texte ; les montants de certains repères changent.
   - Tests : CA-AGT-069 et 070 ; `DemoSeedBackendE2ETest`, `ListingAlertBackendE2ETest` et `ListingAlertNightBackendE2ETest` relus, puisque l'alerte de prix passe par la même lecture.
-- **Demande 4.3.2 — Estimer le bien d'une demande de mandat (2 à 3 jours).** Attend D-AGT-22 et 23.
+- **Demande 4.3.2 — Estimer le bien d'une demande de mandat (2 à 3 jours).** N'attend plus rien : D-AGT-22 et 23 sont arrêtées.
   - Serveur : migration au premier numéro libre (T-AGT-07, `V279` aujourd'hui) ; `GET` et `POST /api/v1/marketplace/requests/{id}/valuations`, sous `module.agent.valuation` et `module.mandate_marketplace` ; le droit de lire la demande est celui de la bourse aux mandats ; la proposition dit si sa fourchette vient du calcul ; le lien vers la demande se vide quand elle disparaît.
   - Écran : bloc « Estimation » dans `marketplace-answer.component`, bouton « Reprendre la fourchette » ; mention sous la fourchette dans `owner-request.component` et `owner-accept-dialog.component` ; textes du portail ajoutés aux fichiers de langue s'ils passent par l'espace du particulier.
   - Tests : nouveau `ValuationMandateRequestBackendE2ETest` (autorisé puis relu, corps refusé 400, comptable et particulier 403, autre agence 404, lecture seule 402, module coupé 403, agent IA éteint 409, deux demandes identiques gardent deux estimations ; « agent limité à ses dossiers » : à trancher au démarrage, selon que la demande ou la proposition porte un agent attitré ; sans objet, le cas s'écrit en commentaire) ; règle d'invariant « une annonce ou une demande » avec le test qui prouve qu'elle détecte ; routes ajoutées au balayage d'isolement ; specs Vitest des trois composants ; parcours 57 (l'agence estime et envoie, le particulier lit la proposition, état relu par l'API, axe en clair et en sombre, 390 px).
-- **Demande 4.3.3 — Ouverture (0,5 à 1 jour).** Attend D-AGT-21, 09, 13, 14 et 24.
-  - Serveur : `module.agent.valuation` retiré de la liste de `application.yml` ; `EntitlementDefaultsTest` mis à jour ; version 2 des règles si D-AGT-21 change un pourcentage (CA-AGT-074).
-  - Tests : CA-AGT-071, 072, 073.
+- **Demande 4.3.3 — Ouverture (0,5 à 1 jour).** Décisions arrêtées ; attend la semaine des agences pilotes (D-AGT-24) et la confirmation de T-AGT-01.
+  - Serveur : `module.agent.valuation` retiré de la liste de `application.yml` ; `EntitlementDefaultsTest` mis à jour ; les règles restent en version 1 (D-AGT-21) ; une agence en essai n'obtient pas l'IA de l'argumentaire (EX-AGT-128, `AgentsService`) ; commentaire de `PlanFeatures` et texte de la maquette qui disent encore « proposition de D-AGT-09 » mis à jour.
+  - Tests : CA-AGT-071, 072, 073, 075.
   - Documents : SF-33 (lot 4.3 fait, T-AGT-04 appliquée à l'estimation), SF-08, registre des changements, journal.
 
 **Frontières par acteur.**
@@ -340,7 +340,7 @@ Ce qui passe d'une organisation à l'autre : les annonces publiées, lues pour l
 
 **Ouverture du module, pas à pas.**
 
-1. Arrêter D-AGT-21, D-AGT-09, D-AGT-13, D-AGT-14 et D-AGT-24 ; confirmer T-AGT-01.
+1. Décisions arrêtées le 2027-01-01 (D-AGT-09 et 14 pour l'estimation, D-AGT-13, 21 et 24). Reste à confirmer T-AGT-01. La correction de l'essai sans IA (EX-AGT-128) passe avant d'ouvrir le module à une agence pilote en essai.
 2. Pilotes : l'équipe Atlas ouvre le module à deux ou trois agences dans la console (une ligne `feature_flag` par agence, sans déploiement). L'administrateur de chacune allume l'agent IA. Compter 30 secondes avant que l'ouverture se voie.
 3. Une semaine de lecture : part des estimations sans chiffre, argumentaires écartés (`pitch_rejection`), avis de valeur téléchargés, ligne « Argumentaire d’estimation » de la consommation d'IA.
 4. Ouverture par défaut : la demande 4.3.3. Vérifier d'abord si le serveur de production définit `ATLAS_FEATURES_OFF_BY_DEFAULT` : elle remplace la liste, il faut alors en retirer la clé aussi.
