@@ -273,15 +273,22 @@ public class DossierPieceService {
     /**
      * Dossiers dont le mandat a été signé sur Atlas par cette agence, avec la date de signature. Le
      * dossier d'un mandat est toujours celui de son agence (fk_mandate_dossier).
+     *
+     * <p>La preuve est le document du mandat signé en ligne par les deux parties ({@code
+     * mandate_document.completed_at}), et non {@code mandate.signed_at} : cette date est aussi
+     * posée quand l'agence déclare une signature sur papier ou passe le dossier à « Mandat signé »,
+     * sans rien qui le prouve (R-CRM-15). Un mandat signé sur papier se justifie par son scan.
      */
     private Map<Long, LocalDateTime> signedOnAtlas(String orgId, Collection<Long> dossierIds) {
         Map<Long, LocalDateTime> signed = new HashMap<>();
         for (Object[] row :
                 entityManager
                         .createQuery(
-                                "SELECT m.dossierId, m.signedAt FROM MandateEntity m"
-                                        + " WHERE m.dossierId IN :ids AND m.agencyOrgId = :orgId"
-                                        + " AND m.signedAt IS NOT NULL",
+                                "SELECT m.dossierId, d.completedAt"
+                                        + " FROM MandateEntity m, MandateDocumentEntity d"
+                                        + " WHERE d.mandateId = m.id AND m.dossierId IN :ids"
+                                        + " AND m.agencyOrgId = :orgId"
+                                        + " AND d.completedAt IS NOT NULL",
                                 Object[].class)
                         .setParameter("ids", dossierIds)
                         .setParameter("orgId", orgId)

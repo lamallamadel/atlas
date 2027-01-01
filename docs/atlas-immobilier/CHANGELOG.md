@@ -9,6 +9,12 @@
 - Serveur : `GET /api/v1/dossiers/{id}/finance/state`, `GET`, `PUT`, `DELETE /api/v1/dossiers/{id}/finance`, `GET`, `PUT /api/v1/dossier-finance/settings`. Migration V270 : table `dossier_finance`, une ligne au plus par dossier, supprimée avec lui. Les montants ne figurent ni dans la fiche du dossier, ni dans la liste, ni dans les exports, ni dans l'API publique ; un test échoue si un autre paquet du serveur lit cette table.
 - Déploiement : un serveur qui définit `ATLAS_FEATURES_OFF_BY_DEFAULT` doit y ajouter `module.dossier_finance` avant la mise en production, car la variable remplace la liste par défaut ; sinon le module s'ouvre à toutes les agences. La migration V270 se passe à la main, comme les autres (ADR 0007).
 - Pas encore là : l'avis du juriste sur la finalité, la durée de conservation et l'effacement à la clôture (question Q6 de SF-03) ; le chiffrement de ces colonnes en base ; le financement dans l'aperçu de la liste, volontairement absent ; le paragraphe du centre d'aide, à écrire quand le module s'ouvrira.
+# Changelog — pieces-mandat-signe-en-ligne-2027-01-01
+
+- Correction. La pièce « Mandat signé » n'est plus reçue que si les deux parties ont fini de signer le mandat en ligne sur Atlas. Avant, elle passait à « Reçue » avec la mention « Signé sur Atlas le … » dès que le mandat portait une date de signature, donc aussi quand l'agence déclarait une signature sur papier ou passait le dossier à « Mandat signé », sans document ni mention « Vue sur place » (contraire à R-CRM-15).
+- Effet pour l'agence : sur un mandat signé sur papier, la pièce redevient « Attendue » tant que le scan du mandat n'est pas déposé ou que l'agent ne la déclare pas « Vue sur place ». La jauge « Pièces reçues : N sur M » de la fiche et de la liste baisse d'autant. Rien n'est supprimé, aucune étape n'est bloquée (R-CRM-14).
+- Serveur : `DossierPieceService` lit `mandate_document.completed_at` au lieu de `mandate.signed_at`. Aucune migration, aucun changement d'API.
+- Tests : `DossierPiecesBackendE2ETest` couvre le mandat signé en ligne, la signature papier déclarée et la signature en ligne par une seule partie, sur la fiche et dans le résumé de la liste.
 
 # Changelog — agents-ia-sf33-lot-1-ecran-2026-12-31
 
