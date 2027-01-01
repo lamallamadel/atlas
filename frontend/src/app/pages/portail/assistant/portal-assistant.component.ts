@@ -487,7 +487,7 @@ export class PortalAssistantComponent implements OnInit {
         });
       },
       error: () => {
-        this.say(this.i18n.t('Cette annonce n’est plus publiée.'));
+        this.say(this.i18n.t("L'annonce n'est plus publiée : le bien est peut-être vendu ou loué."));
         this.step.set('results');
       },
     });
