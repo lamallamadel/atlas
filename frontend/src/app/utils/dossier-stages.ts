@@ -16,6 +16,9 @@ const DEFAULTS: Record<string, string> = {
   CRM_SIGNING_SCHEDULED: 'Signature planifiée', CRM_CLOSED_WON: 'Gagné', CRM_CLOSED_LOST: 'Perdu',
   CRM_MANDATE_PENDING: 'Mandat à signer', CRM_MANDATE_SIGNED: 'Mandat signé', CRM_LISTED: 'En commercialisation',
   CRM_COMPROMISE_SIGNED: 'Compromis signé',
+  // Parcours du mandat de location (SF-03, D17).
+  CRM_APPLICATION_RECEIVED: 'Candidature reçue', CRM_APPLICATION_COMPLETE: 'Dossier complet',
+  CRM_LANDLORD_APPROVED: 'Accord du bailleur', CRM_LEASE_SIGNED: 'Bail signé',
   B2B_NEW: 'Nouvelle demande', B2B_QUALIFIED: 'Qualifiée', B2B_SCHEDULED: 'Démo planifiée', B2B_DONE: 'Démo réalisée',
   B2B_WON: 'Gagnée', B2B_LOST: 'Perdue',
   // Statut général d'un dossier, commun à tous les types.

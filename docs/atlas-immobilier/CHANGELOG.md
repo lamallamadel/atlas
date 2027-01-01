@@ -11,6 +11,20 @@
 - Serveur : `POST /api/v1/portal/annonces/{id}/reports` accepte `origin` (`LISTING` par défaut, `ASSISTANT`) ; une autre valeur est refusée (400 `ORIGIN_INVALID`). Migration `V273` : colonne `annonce_report.origin`.
 - Pas encore là : les motifs de la maquette (annonce trompeuse, bien déjà vendu ou loué, demande d'argent avant la visite), qui changeraient la nomenclature pour la fiche aussi ; le rappel « Ne payez rien… » dans le formulaire de contact de la fiche ; les langues du réglage, l'arabe relu et le parcours Playwright (2.3).
 - SF-33 : EX-AGT-046 et 114 faites ; CA-AGT-023.
+# Changelog — dossiers-par-type-lot-9-parcours-mandat-location-2027-01-01
+
+- Mandat de location : un parcours à lui après les visites. « Candidature reçue », « Dossier complet », « Accord du bailleur », « Bail signé », puis « Gagné » ou « Perdu ». Jusqu'à « Visite effectuée », rien ne change. Le mandat de vente garde « Offre reçue », « Négociation » et « Compromis signé ».
+- Les étapes se franchissent une à une. Si le candidat se retire, le dossier revient à « En commercialisation ». « Gagné » ne se propose qu'à « Bail signé ».
+- Reprise des mandats de location en cours : « Offre reçue » et « Négociation » deviennent « Candidature reçue », « Compromis signé » devient « Accord du bailleur ». La reprise n'affirme ni dossier complet ni bail signé. L'historique de chaque dossier repris porte la ligne « Reprise : le mandat de location suit son propre parcours. ». Aucun e-mail, aucun webhook, aucune notification.
+- Agence qui a publié son propre workflow du mandat de location : elle le garde, avec ses étapes, et peut le republier. Si elle le désactive, ses dossiers sont repris à ce moment-là.
+- Bourse aux mandats : une offre transmise au bailleur mène le dossier de location à « Candidature reçue ». Une contre-proposition ne le déplace pas. Une offre suivante ne fait pas reculer un dossier plus avancé.
+- Espace du bailleur : « Une candidature a été reçue », « Le dossier du candidat est complet », « Locataire retenu : bail en cours de signature », « Le bail est signé » ; grandes étapes « Candidature » et « Bail ».
+- Rapport « Parcours » : les étapes s'appellent « Offre ou candidature » et « Compromis ou accord du bailleur ». Un passage écrit avant la reprise garde sa place.
+- Aide : la page « Dossiers » décrit les étapes du mandat de location, en français et en arabe.
+- **Changement cassant pour l'API** : sur un mandat de location au parcours standard, `PATCH /api/v1/dossiers/{id}/status` refuse `CRM_OFFER_RECEIVED`, `CRM_NEGOTIATION` et `CRM_COMPROMISE_SIGNED` (400). Les nouveaux codes : `CRM_APPLICATION_RECEIVED`, `CRM_APPLICATION_COMPLETE`, `CRM_LANDLORD_APPROVED`, `CRM_LEASE_SIGNED`.
+- Serveur : aucune route nouvelle. Migration V273 : reprise des données, sans table ni colonne. À passer à la main en production juste avant le déploiement (ADR 0007). Script de retour : `backend/src/main/resources/db/retour/U273__Rent_mandate_journey.sql`, à la main, avant de redéployer la version précédente.
+- SF-03 : décision D17 (répond à Q5), EX-CRM-076 à 082 faites, R-CRM-23 à 25 tenues, CA-CRM-39 à 43. Parcours 53.
+- Pas encore là : « Dossier complet » n'est pas lié aux pièces du candidat, qui vivent dans son propre dossier de location ; la reprise s'écrit dans l'historique des statuts, pas dans le fil d'activité de la fiche ; le rapport « Parcours » ne sépare pas la candidature de l'offre.
 
 # Changelog — agents-ia-sf33-lot-2-doublons-2027-01-01
 

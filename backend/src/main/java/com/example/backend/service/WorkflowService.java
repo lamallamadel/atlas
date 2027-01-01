@@ -32,6 +32,7 @@ public class WorkflowService {
     private final WorkflowVersioningService workflowVersioningService;
     private final DossierRepository dossierRepository;
     private final DossierStatusCodeValidationService statusLabels;
+    private final RetiredStatusRepriseService retiredStatuses;
 
     public WorkflowService(
             WorkflowDefinitionRepository workflowDefinitionRepository,
@@ -41,8 +42,10 @@ public class WorkflowService {
             WorkflowValidationService workflowValidationService,
             WorkflowVersioningService workflowVersioningService,
             DossierRepository dossierRepository,
-            DossierStatusCodeValidationService statusLabels) {
+            DossierStatusCodeValidationService statusLabels,
+            RetiredStatusRepriseService retiredStatuses) {
         this.statusLabels = statusLabels;
+        this.retiredStatuses = retiredStatuses;
         this.workflowDefinitionRepository = workflowDefinitionRepository;
         this.workflowTransitionRepository = workflowTransitionRepository;
         this.workflowDefinitionMapper = workflowDefinitionMapper;
@@ -145,7 +148,11 @@ public class WorkflowService {
                                                 "Workflow definition not found with id: " + id));
         definition.setIsActive(false);
         definition.setUpdatedAt(LocalDateTime.now());
-        return workflowDefinitionMapper.toResponse(workflowDefinitionRepository.save(definition));
+        WorkflowDefinition saved = workflowDefinitionRepository.save(definition);
+        // Le parcours standard ne porte plus certaines étapes de ce workflow : les dossiers qui
+        // s'y trouvent reçoivent celle qui les remplace, sinon ils ne pourraient plus bouger.
+        retiredStatuses.resume(orgId, definition.getCaseType());
+        return workflowDefinitionMapper.toResponse(saved);
     }
 
     /**
@@ -168,7 +175,8 @@ public class WorkflowService {
                 .ifPresent(
                         system -> {
                             for (String code : codes) {
-                                if (!system.hasState(code)) {
+                                if (!com.example.backend.workflow.DossierWorkflowCatalog.knows(
+                                        definition.getCaseType(), code)) {
                                     errors.add("Statut inconnu pour ce type de dossier : " + code);
                                 }
                             }

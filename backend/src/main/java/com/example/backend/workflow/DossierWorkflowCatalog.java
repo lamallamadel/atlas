@@ -25,6 +25,9 @@ import java.util.Set;
  * de perte ou de gain) sont déclarées via {@code requires} mais ne sont pas encore imposées :
  * l'écran Pro ne les envoie pas.
  *
+ * <p>Le mandat de vente et le mandat de location ont chacun leur parcours : ils se séparent après
+ * les visites (offre et compromis d'un côté, candidature et bail de l'autre).
+ *
  * <p>{@code CRM_LEAD_B2B_DEMO} a son propre pipeline ({@code B2B_*}, spec {@code
  * 08_workflow_b2b_demo.md}) : raison de perte obligatoire, rendez-vous exigé pour planifier la
  * démo, réouverture et nouvelle démo réservées au manager.
@@ -52,6 +55,15 @@ public final class DossierWorkflowCatalog {
     public static final String NEGOTIATION = "CRM_NEGOTIATION";
     public static final String COMPROMISE_SIGNED = "CRM_COMPROMISE_SIGNED";
 
+    public static final String RENT_MANDATE = "CRM_MANDATE_RENT";
+
+    /** Parcours du mandat de location après le lancement (SF-03, décision D17). */
+    public static final String APPLICATION_RECEIVED = "CRM_APPLICATION_RECEIVED";
+
+    public static final String APPLICATION_COMPLETE = "CRM_APPLICATION_COMPLETE";
+    public static final String LANDLORD_APPROVED = "CRM_LANDLORD_APPROVED";
+    public static final String LEASE_SIGNED = "CRM_LEASE_SIGNED";
+
     private static final List<State> MANDATE_STATES =
             List.of(
                     new State(MANDATE_PENDING, Stage.OPEN, FunnelStep.NEW, List.of()),
@@ -69,7 +81,9 @@ public final class DossierWorkflowCatalog {
                     new State(CRM_CLOSED_WON, Stage.WON, FunnelStep.CLOSING, List.of()),
                     new State(CRM_CLOSED_LOST, Stage.LOST, FunnelStep.CLOSING, List.of()));
 
-    /** Spec 13 § 9 : mandat, commercialisation, visites, offre, compromis, issue. */
+    /**
+     * Spec 13 § 9, mandat de vente : mandat, commercialisation, visites, offre, compromis, issue.
+     */
     private static final List<Transition> MANDATE_TRANSITIONS =
             List.of(
                     open(MANDATE_PENDING, MANDATE_SIGNED),
@@ -95,6 +109,79 @@ public final class DossierWorkflowCatalog {
                     open(NEGOTIATION, CRM_CLOSED_LOST),
                     open(COMPROMISE_SIGNED, CRM_CLOSED_WON),
                     open(COMPROMISE_SIGNED, CRM_CLOSED_LOST));
+
+    private static final List<State> RENT_MANDATE_STATES =
+            List.of(
+                    new State(MANDATE_PENDING, Stage.OPEN, FunnelStep.NEW, List.of()),
+                    new State(MANDATE_SIGNED, Stage.OPEN, FunnelStep.QUALIFICATION, List.of()),
+                    new State(LISTED, Stage.OPEN, FunnelStep.QUALIFICATION, List.of()),
+                    new State(CRM_VISIT_PLANNED, Stage.OPEN, FunnelStep.VISIT, List.of()),
+                    new State(
+                            VISIT_DONE,
+                            Stage.OPEN,
+                            FunnelStep.VISIT,
+                            List.of("completedAppointment")),
+                    new State(APPLICATION_RECEIVED, Stage.OPEN, FunnelStep.OFFER, List.of()),
+                    new State(APPLICATION_COMPLETE, Stage.OPEN, FunnelStep.OFFER, List.of()),
+                    new State(LANDLORD_APPROVED, Stage.OPEN, FunnelStep.CLOSING, List.of()),
+                    new State(LEASE_SIGNED, Stage.OPEN, FunnelStep.CLOSING, List.of()),
+                    new State(CRM_CLOSED_WON, Stage.WON, FunnelStep.CLOSING, List.of()),
+                    new State(CRM_CLOSED_LOST, Stage.LOST, FunnelStep.CLOSING, List.of()));
+
+    /**
+     * SF-03, EX-CRM-076 : jusqu'aux visites, le mandat de vente ; ensuite candidature, dossier
+     * complet, accord du bailleur, bail signé. Une candidature écartée ou un bailleur qui refuse
+     * ramène le bien en commercialisation ; l'accord se donne sur un dossier complet.
+     */
+    private static final List<Transition> RENT_MANDATE_TRANSITIONS =
+            List.of(
+                    open(MANDATE_PENDING, MANDATE_SIGNED),
+                    open(MANDATE_PENDING, CRM_CLOSED_LOST),
+                    open(MANDATE_SIGNED, LISTED),
+                    open(MANDATE_SIGNED, CRM_CLOSED_LOST),
+                    open(LISTED, CRM_VISIT_PLANNED),
+                    open(LISTED, APPLICATION_RECEIVED),
+                    open(LISTED, CRM_CLOSED_LOST),
+                    open(CRM_VISIT_PLANNED, VISIT_DONE),
+                    open(CRM_VISIT_PLANNED, LISTED),
+                    open(CRM_VISIT_PLANNED, CRM_CLOSED_LOST),
+                    open(VISIT_DONE, CRM_VISIT_PLANNED),
+                    open(VISIT_DONE, APPLICATION_RECEIVED),
+                    open(VISIT_DONE, LISTED),
+                    open(VISIT_DONE, CRM_CLOSED_LOST),
+                    open(APPLICATION_RECEIVED, APPLICATION_COMPLETE),
+                    open(APPLICATION_RECEIVED, LISTED),
+                    open(APPLICATION_RECEIVED, CRM_CLOSED_LOST),
+                    open(APPLICATION_COMPLETE, LANDLORD_APPROVED),
+                    open(APPLICATION_COMPLETE, LISTED),
+                    open(APPLICATION_COMPLETE, CRM_CLOSED_LOST),
+                    open(LANDLORD_APPROVED, LEASE_SIGNED),
+                    open(LANDLORD_APPROVED, LISTED),
+                    open(LANDLORD_APPROVED, CRM_CLOSED_LOST),
+                    open(LEASE_SIGNED, CRM_CLOSED_WON),
+                    open(LEASE_SIGNED, CRM_CLOSED_LOST));
+
+    /**
+     * Étapes que le mandat de location suivait avant son propre parcours. Elles ne sont plus
+     * proposées, mais restent lisibles : l'historique des dossiers les porte, et une agence qui a
+     * publié son workflow avec elles le garde (EX-CRM-079).
+     */
+    private static final List<State> RENT_MANDATE_RETIRED =
+            List.of(
+                    new State(OFFER_RECEIVED, Stage.OPEN, FunnelStep.OFFER, List.of()),
+                    new State(NEGOTIATION, Stage.OPEN, FunnelStep.OFFER, List.of()),
+                    new State(COMPROMISE_SIGNED, Stage.OPEN, FunnelStep.CLOSING, List.of()));
+
+    /**
+     * Étape qui remplace une étape retirée (EX-CRM-078). Une négociation redevient une candidature
+     * reçue, un compromis un accord du bailleur : la reprise n'affirme ni dossier complet ni bail
+     * signé, que personne n'a constatés.
+     */
+    private static final Map<String, String> RENT_MANDATE_SUCCESSORS =
+            Map.of(
+                    OFFER_RECEIVED, APPLICATION_RECEIVED,
+                    NEGOTIATION, APPLICATION_RECEIVED,
+                    COMPROMISE_SIGNED, LANDLORD_APPROVED);
 
     private static final List<State> LEAD_STATES =
             List.of(
@@ -136,10 +223,7 @@ public final class DossierWorkflowCatalog {
                     new State(B2B_SCHEDULED, Stage.OPEN, FunnelStep.VISIT, List.of("appointment")),
                     // Pas avant l'heure du rendez-vous (EX-DEM-013).
                     new State(
-                            B2B_DONE,
-                            Stage.OPEN,
-                            FunnelStep.OFFER,
-                            List.of("startedAppointment")),
+                            B2B_DONE, Stage.OPEN, FunnelStep.OFFER, List.of("startedAppointment")),
                     new State(B2B_WON, Stage.WON, FunnelStep.CLOSING, List.of()),
                     new State(B2B_LOST, Stage.LOST, FunnelStep.CLOSING, List.of("lossReason")));
 
@@ -182,9 +266,40 @@ public final class DossierWorkflowCatalog {
         return isBuyer(caseType) || isMandate(caseType);
     }
 
+    /** Étape retirée du parcours standard de ce type de dossier, avec son ancienne place. */
+    public static Optional<State> retiredState(String caseType, String code) {
+        if (code == null || !RENT_MANDATE.equals(DossierStatusCodes.effectiveCaseType(caseType))) {
+            return Optional.empty();
+        }
+        return RENT_MANDATE_RETIRED.stream().filter(s -> s.code().equals(code)).findFirst();
+    }
+
+    /** Étape du parcours standard qui a remplacé celle-ci ; vide si elle n'a pas été retirée. */
+    public static Optional<String> successor(String caseType, String code) {
+        return retiredState(caseType, code).map(s -> RENT_MANDATE_SUCCESSORS.get(s.code()));
+    }
+
+    /** Étape du parcours standard du type, ou étape qu'il a portée : un workflow peut la nommer. */
+    public static boolean knows(String caseType, String code) {
+        return systemWorkflow(DossierStatusCodes.effectiveCaseType(caseType))
+                        .map(w -> w.hasState(code))
+                        .orElse(false)
+                || retiredState(caseType, code).isPresent();
+    }
+
     public static Optional<DossierWorkflow> systemWorkflow(String caseType) {
         if (caseType == null || !SYSTEM_CASE_TYPES.contains(caseType)) {
             return Optional.empty();
+        }
+        if (RENT_MANDATE.equals(caseType)) {
+            return Optional.of(
+                    new DossierWorkflow(
+                            caseType,
+                            DossierWorkflow.SOURCE_SYSTEM,
+                            null,
+                            MANDATE_PENDING,
+                            RENT_MANDATE_STATES,
+                            RENT_MANDATE_TRANSITIONS));
         }
         if (MANDATE_CASE_TYPES.contains(caseType)) {
             return Optional.of(

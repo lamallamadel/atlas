@@ -768,7 +768,7 @@ public class ClientSpaceService {
             case QUALIFICATION ->
                     mandate ? (rent ? "Bien en location" : "Bien en vente") : "Projet précisé";
             case VISIT -> "Visites";
-            case OFFER -> "Offre";
+            case OFFER -> rent ? "Candidature" : "Offre";
             case CLOSING -> rent ? "Bail" : "Signature";
         };
     }
@@ -797,6 +797,10 @@ public class ClientSpaceService {
             case "CRM_NEGOTIATION" -> "Négociation en cours";
             case "CRM_COMPROMISE_SIGNED" ->
                     rent ? "Bail en cours de signature" : "Compromis signé : en route vers l'acte";
+            case "CRM_APPLICATION_RECEIVED" -> "Une candidature a été reçue";
+            case "CRM_APPLICATION_COMPLETE" -> "Le dossier du candidat est complet";
+            case "CRM_LANDLORD_APPROVED" -> "Locataire retenu : bail en cours de signature";
+            case "CRM_LEASE_SIGNED" -> "Le bail est signé";
             default ->
                     switch (step) {
                         case NEW ->
@@ -805,8 +809,8 @@ public class ClientSpaceService {
                                         : "Votre demande est bien reçue";
                         case QUALIFICATION -> "Votre dossier avance";
                         case VISIT -> "Étape des visites";
-                        case OFFER -> "Étape de l'offre";
-                        case CLOSING -> "Étape de la signature";
+                        case OFFER -> rent ? "Étape de la candidature" : "Étape de l'offre";
+                        case CLOSING -> rent ? "Étape du bail" : "Étape de la signature";
                     };
         };
     }

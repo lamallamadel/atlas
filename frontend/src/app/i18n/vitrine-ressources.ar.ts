@@ -88,6 +88,8 @@ export const VITRINE_RESSOURCES_AR: Record<string, string> = {
     'ناجح أو خاسر (\u2068Gagné\u2069 أو \u2068Perdu\u2069): أُغلق الملف بنتيجته.',
   'Un mandat de vente a ses propres étapes : Mandat à signer, Mandat signé, En commercialisation, Visite planifiée, Visite effectuée, Offre reçue, Négociation, Compromis signé, puis Gagné ou Perdu.':
     'ولتفويض البيع مراحله الخاصة: \u2068Mandat à signer\u2069، \u2068Mandat signé\u2069، \u2068En commercialisation\u2069، \u2068Visite planifiée\u2069، \u2068Visite effectuée\u2069، \u2068Offre reçue\u2069، \u2068Négociation\u2069، \u2068Compromis signé\u2069، ثم \u2068Gagné\u2069 أو \u2068Perdu\u2069.',
+  'Un mandat de location suit les mêmes étapes jusqu’aux visites, puis : Candidature reçue, Dossier complet, Accord du bailleur, Bail signé, puis Gagné ou Perdu.':
+    'ويتبع تفويض الكراء المراحل نفسها إلى غاية الزيارات، ثم: \u2068Candidature reçue\u2069، \u2068Dossier complet\u2069، \u2068Accord du bailleur\u2069، \u2068Bail signé\u2069، ثم \u2068Gagné\u2069 أو \u2068Perdu\u2069.',
   'Les passages à valider': 'التغييرات التي تنتظر المصادقة',
   'Selon les règles de l’agence, certains changements de statut demandés par un agent attendent l’accord d’un manager. Ils apparaissent dans Activité → Passages à valider.':
     'حسب قواعد الوكالة، تنتظر بعض تغييرات الحالة التي يطلبها الوكيل موافقة المدير. وتظهر في \u2068Activité → Passages à valider\u2069.',

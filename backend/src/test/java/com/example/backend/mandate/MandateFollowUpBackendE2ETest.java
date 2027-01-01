@@ -165,9 +165,13 @@ class MandateFollowUpBackendE2ETest extends BaseBackendE2ETest {
     }
 
     private Long createProperty() throws Exception {
+        return createProperty("SALE");
+    }
+
+    private Long createProperty(String transactionType) throws Exception {
         Map<String, Object> body = new HashMap<>();
         body.put("title", "Appartement Malabata");
-        body.put("transactionType", "SALE");
+        body.put("transactionType", transactionType);
         body.put("propertyType", "Appartement");
         body.put("city", "Tanger");
         body.put("district", "Malabata");
@@ -682,6 +686,49 @@ class MandateFollowUpBackendE2ETest extends BaseBackendE2ETest {
                 .get(0)
                 .get("id")
                 .asLong();
+    }
+
+    /**
+     * SF-03, EX-CRM-080 : sur un mandat de location, une offre transmise au bailleur mène à «
+     * Candidature reçue » ; une contre-proposition ne déplace pas le dossier, son parcours n'a pas
+     * de négociation.
+     */
+    @Test
+    void offerOnARentMandate_leadsToApplicationReceived_andACounterDoesNotMoveIt()
+            throws Exception {
+        propertyId = createProperty("RENT");
+        Long mandateId = accept(propose(openRequest(), A)).get("id").asLong();
+        mockMvc.perform(agent(post("/api/v1/marketplace/mandates/" + mandateId + "/signed"), A))
+                .andExpect(status().isOk());
+        Long dossierId = dossierOf(mandateId);
+        Dossier dossier = dossiers.findById(dossierId).orElseThrow();
+        assertThat(dossier.getCaseType()).isEqualTo("CRM_MANDATE_RENT");
+        assertThat(dossier.getStatusCode()).isEqualTo("CRM_MANDATE_SIGNED");
+
+        // L'offre arrive avant l'annonce : le bien passe en commercialisation, puis candidature.
+        long first = submitOffer(mandateId, 9500, "Couple, deux salaires");
+        assertThat(dossiers.findById(dossierId).orElseThrow().getStatusCode())
+                .isEqualTo("CRM_APPLICATION_RECEIVED");
+        mockMvc.perform(agent(get("/api/v1/dossiers/" + dossierId + "/transitions"), A))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statusLabel").value("Candidature reçue"));
+
+        json(
+                        owner(post(decisionUrl(mandateId, first))),
+                        Map.of("decision", "COUNTER", "counterAmount", 10000))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.offers[0].status").value("OFFER_COUNTERED"));
+        assertThat(dossiers.findById(dossierId).orElseThrow().getStatusCode())
+                .isEqualTo("CRM_APPLICATION_RECEIVED");
+
+        // Une seconde offre ne renvoie pas le dossier en arrière.
+        json(
+                        agent(patch("/api/v1/dossiers/" + dossierId + "/status"), A),
+                        Map.of("statusCode", "CRM_APPLICATION_COMPLETE"))
+                .andExpect(status().isOk());
+        submitOffer(mandateId, 9800, "Cadre en mutation");
+        assertThat(dossiers.findById(dossierId).orElseThrow().getStatusCode())
+                .isEqualTo("CRM_APPLICATION_COMPLETE");
     }
 
     @Test
