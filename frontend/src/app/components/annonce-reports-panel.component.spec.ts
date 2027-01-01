@@ -48,6 +48,9 @@ describe('AnnonceReportsPanelComponent', () => {
     const text: string = fixture.nativeElement.textContent.replace(/\s+/g, ' ');
     expect(text).toContain('Arnaque ou annonce suspecte');
     expect(text).toContain('« Prix trop bas »');
+    // Sans origine dite par le serveur, le signalement vient de la fiche (SF-33, EX-AGT-114).
+    expect(text.match(/Venu de la fiche/g)).toHaveLength(2);
+    expect(text).not.toContain('Venu de la conversation');
     expect(text).toContain('1 à traiter');
     expect(text).toContain('Écarté par agent');
   });

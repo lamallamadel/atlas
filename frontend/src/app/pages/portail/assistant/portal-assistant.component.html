@@ -38,13 +38,13 @@
                         <button type="button" class="pa-result" (click)="openInTrial(k.id)">
                           <span class="pa-link-title">{{ k.title }}</span>
                           <span class="pa-link-price"><bdi>{{ k.price }}</bdi></span>
-                          <span class="pa-link-meta">{{ k.meta }}</span>
+                          <span class="pa-link-meta">{{ k.meta }}@if (k.verified) {<span class="pa-verified"><ds-icon name="check" [size]="16" aria-hidden="true"></ds-icon>{{ 'Vérifié Atlas' | t }}</span>}</span>
                         </button>
                       } @else {
                         <a [routerLink]="k.url" (click)="close()">
                           <span class="pa-link-title">{{ k.title }}</span>
                           <span class="pa-link-price"><bdi>{{ k.price }}</bdi></span>
-                          <span class="pa-link-meta">{{ k.meta }}</span>
+                          <span class="pa-link-meta">{{ k.meta }}@if (k.verified) {<span class="pa-verified"><ds-icon name="check" [size]="16" aria-hidden="true"></ds-icon>{{ 'Vérifié Atlas' | t }}</span>}</span>
                         </a>
                       }
                     </li>
@@ -76,6 +76,9 @@
                   <button type="button" class="pa-chip pa-main" (click)="contactForm()">{{ 'Ouvrir le formulaire de contact' | t }}</button>
                 } @else {
                   <button type="button" class="pa-chip pa-main" (click)="startContact()">{{ 'Être recontacté(e)' | t }}</button>
+                }
+                @if (canReport()) {
+                  <button type="button" class="pa-chip" (click)="startReport()">{{ 'Signaler cette annonce' | t }}</button>
                 }
                 <button type="button" class="pa-chip" (click)="startSearch()">{{ 'Chercher un autre bien' | t }}</button>
               </div>
@@ -138,6 +141,8 @@
               @if (trialSig()) {
                 <p class="pa-hint pa-trial">Essai : vos coordonnées ne quittent pas cette page, rien n’est envoyé.</p>
               }
+              <!-- Avant tout champ : le visiteur le lit avant de donner ses coordonnées (EX-AGT-046). -->
+              <p class="pa-hint pa-warn"><strong>{{ 'Ne payez rien avant d’avoir visité le bien.' | t }}</strong></p>
               <p class="pa-hint">{{ 'Votre demande et cette conversation seront transmises à {annonceur}.' | t: { annonceur: publisher() } }}</p>
               <div class="at-form-group">
                 <label class="at-form-label" for="pa-name">{{ 'Votre nom' | t }} <span class="at-req">*</span></label>
@@ -165,6 +170,30 @@
               </div>
             </form>
             }
+          }
+          @case ('report') {
+            <form class="pa-form" (ngSubmit)="report()">
+              @if (trialSig()) {
+                <p class="pa-hint pa-trial">Essai : aucun signalement n’est envoyé.</p>
+              }
+              <div class="at-form-group">
+                <label class="at-form-label" for="pa-reason">{{ 'Motif' | t }} <span class="at-req">*</span></label>
+                <select id="pa-reason" name="reason" class="at-form-input" [(ngModel)]="reason">
+                  <option value="">{{ 'Choisir un motif…' | t }}</option>
+                  @for (r of reasons; track r.value) {
+                    <option [value]="r.value">{{ r.label | t }}</option>
+                  }
+                </select>
+              </div>
+              <p class="pa-hint">{{ 'Rien de cette conversation n’est joint au signalement.' | t }}</p>
+              @if (error()) {
+                <div class="at-error-banner visible" role="alert">{{ error() }}</div>
+              }
+              <div class="pa-chips">
+                <button type="submit" class="pa-chip pa-main" [disabled]="!reason || sending()">{{ (sending() ? 'Envoi…' : 'Envoyer le signalement') | t }}</button>
+                <button type="button" class="pa-chip" (click)="backToMenu()">{{ 'Annuler' | t }}</button>
+              </div>
+            </form>
           }
           @case ('sent') {
             <div class="pa-chips">

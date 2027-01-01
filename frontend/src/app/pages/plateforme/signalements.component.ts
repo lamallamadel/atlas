@@ -7,7 +7,7 @@ import {
 } from '../../design-system';
 import type { DsBadgeStatus, DsFilterOption } from '../../design-system';
 import { serverMessage } from '../../components/annonce-publication-panel.component';
-import { REPORT_REASON_LABELS } from '../../services/annonce-report-api.service';
+import { REPORT_REASON_LABELS, reportOriginLabel } from '../../services/annonce-report-api.service';
 import { ListingReport, PlatformApiService, ReportedListing } from '../../services/platform-api.service';
 
 type Decision = 'suspend' | 'dismiss' | 'release';
@@ -60,6 +60,7 @@ const STATUS: Record<ReportedListing['status'], { label: string; badge: DsBadgeS
               <ul class="pf-list" [attr.aria-label]="'Signalements de ' + l.title">
                 @for (r of l.reports; track r.id) {
                   <li><strong>{{ reasonLabel(r) }}</strong> · {{ r.createdAt | date: 'dd/MM/yyyy HH:mm' }} · {{ outcome(r, l) }}
+                    <ds-badge [status]="r.origin === 'ASSISTANT' ? 'info' : 'neutral'" size="sm">{{ originLabel(r) }}</ds-badge>
                     @if (r.comment) { <span class="pf-block">« {{ r.comment }} »</span> }
                     @if (r.reporterEmail) { <a class="pf-link pf-block" [href]="'mailto:' + r.reporterEmail">{{ r.reporterEmail }}</a> }
                   </li>
@@ -189,6 +190,7 @@ export class SignalementsComponent {
   }
 
   reasonLabel(r: ListingReport): string { return REPORT_REASON_LABELS[r.reasonCode] ?? r.reasonCode; }
+  originLabel(r: ListingReport): string { return reportOriginLabel(r.origin); }
 
   outcome(r: ListingReport, l: ReportedListing): string {
     if (r.status === 'OPEN') return 'à traiter';

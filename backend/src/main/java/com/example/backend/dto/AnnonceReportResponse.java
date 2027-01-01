@@ -16,7 +16,9 @@ public record AnnonceReportResponse(
         String resolutionComment,
         String closedBy,
         LocalDateTime closedAt,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        /** LISTING : depuis la fiche ; ASSISTANT : depuis l'assistant du portail (SF-33). */
+        String origin) {
 
     public static AnnonceReportResponse from(AnnonceReport r) {
         return new AnnonceReportResponse(
@@ -31,6 +33,7 @@ public record AnnonceReportResponse(
                 // L'agence sait qu'Atlas a décidé, pas qui dans l'équipe.
                 r.isClosedByPlatform() ? AnnoncePublicationService.ATLAS_TEAM : r.getClosedBy(),
                 r.getClosedAt(),
-                r.getCreatedAt());
+                r.getCreatedAt(),
+                r.getOrigin());
     }
 }

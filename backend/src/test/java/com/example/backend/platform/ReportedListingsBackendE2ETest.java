@@ -83,6 +83,17 @@ class ReportedListingsBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isCreated());
     }
 
+    /** Signalement fait depuis la fenêtre de l'assistant du portail (SF-33, EX-AGT-114). */
+    private ResultActions reportFrom(Annonce a, String origin, String ip) throws Exception {
+        return mockMvc.perform(
+                post("/api/v1/portal/annonces/{id}/reports", a.getId())
+                        .header("CF-Connecting-IP", ip)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                                objectMapper.writeValueAsString(
+                                        Map.of("reasonCode", "REPORT_FRAUD", "origin", origin))));
+    }
+
     private ResultActions queue(String query, String role) throws Exception {
         em.flush();
         em.clear();
@@ -168,6 +179,43 @@ class ReportedListingsBackendE2ETest extends BaseBackendE2ETest {
         }
         queue("", "ADMIN").andExpect(status().isForbidden());
         queue("?view=INCONNUE", "MODERATOR").andExpect(status().isBadRequest());
+    }
+
+    /**
+     * SF-33, CA-AGT-023 et EX-AGT-114 : un signalement fait depuis la conversation arrive dans la
+     * file du modérateur, comme celui de la fiche, avec son origine.
+     */
+    @Test
+    void aReportMadeFromTheAssistantReachesTheModeratorsQueueWithItsOrigin() throws Exception {
+        reportFrom(ownerListing, "ASSISTANT", "196.2.1.1").andExpect(status().isCreated());
+        report(agencyListing, "REPORT_SPAM", "196.2.1.2");
+
+        queue("?view=OPEN", "MODERATOR")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].annonceId").value(ownerListing.getId()))
+                .andExpect(jsonPath("$.content[0].reports", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].reports[0].reasonCode").value("REPORT_FRAUD"))
+                .andExpect(jsonPath("$.content[0].reports[0].origin").value("ASSISTANT"))
+                // Rien de la conversation ne suit le signalement.
+                .andExpect(jsonPath("$.content[0].reports[0].comment").doesNotExist())
+                // Sans origine dite, le signalement vient de la fiche.
+                .andExpect(jsonPath("$.content[1].reports[0].origin").value("LISTING"));
+    }
+
+    @Test
+    void aReportWithAnUnknownOriginIsRefusedAndNothingIsKept() throws Exception {
+        reportFrom(ownerListing, "AILLEURS", "196.2.1.3")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("ORIGIN_INVALID")));
+
+        assertThat(
+                        jdbc.queryForObject(
+                                "select count(*) from annonce_report where annonce_id = ?",
+                                Long.class,
+                                ownerListing.getId()))
+                .isZero();
+        queue("?view=ALL", "MODERATOR").andExpect(jsonPath("$.totalElements").value(0));
     }
 
     @Test

@@ -33,6 +33,11 @@ export function wantsContact(text: string): boolean {
   return /recontact|contacter|rappele[rz]|\bappele[rz]|\bjoindre\b|parler a|تواصل|اتصل/.test(normalize(text));
 }
 
+/** Le visiteur veut signaler l'annonce, ou la dit frauduleuse. */
+export function wantsReport(text: string): boolean {
+  return /\bsignal(er|e|ement)\b|\barnaques?\b|\bescro(c|cs|querie)\b|\bfraud|بلاغ|تبليغ|احتيال|نصب/.test(normalize(text));
+}
+
 export function wantsSearch(text: string): boolean {
   return /\bcherch|recherch|autres? (bien|annonce|logement)|ابحث|أبحث|البحث/.test(normalize(text));
 }

@@ -50,7 +50,9 @@ public class ReportedListingService {
             String resolutionComment,
             boolean closedByAtlas,
             LocalDateTime closedAt,
-            LocalDateTime createdAt) {
+            LocalDateTime createdAt,
+            /** LISTING : depuis la fiche ; ASSISTANT : depuis l'assistant du portail (SF-33). */
+            String origin) {
 
         static ReportView of(AnnonceReport r) {
             return new ReportView(
@@ -63,7 +65,8 @@ public class ReportedListingService {
                     r.getResolutionComment(),
                     r.isClosedByPlatform(),
                     r.getClosedAt(),
-                    r.getCreatedAt());
+                    r.getCreatedAt(),
+                    r.getOrigin());
         }
     }
 

@@ -115,6 +115,8 @@ class AnnonceReportBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$[0].annonceId").value(a.getId()))
                 .andExpect(jsonPath("$[0].reasonCode").value("REPORT_INCORRECT_INFO"))
                 .andExpect(jsonPath("$[0].reporterEmail").value("visiteur@example.ma"))
+                // L'agence lit d'où vient le signalement : la fiche, ou l'assistant (SF-33).
+                .andExpect(jsonPath("$[0].origin").value("LISTING"))
                 // L'IP et le navigateur du visiteur ne sortent pas.
                 .andExpect(jsonPath("$[0].ipAddress").doesNotExist());
 

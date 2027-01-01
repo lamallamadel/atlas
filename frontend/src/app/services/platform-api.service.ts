@@ -5,7 +5,7 @@ import { map } from 'rxjs/operators';
 import { SILENT_HTTP_ERRORS } from '../interceptors/correlation-id.interceptor';
 import type { MessageQuotaStatus, PlatformRow } from './billing-api.service';
 import type { FeatureStatus } from './feature.service';
-import type { AnnonceReportReason, AnnonceReportResolution } from './annonce-report-api.service';
+import type { AnnonceReportOrigin, AnnonceReportReason, AnnonceReportResolution } from './annonce-report-api.service';
 import type { SupportAccessView } from './support-access';
 
 export type OrganizationType = 'AGENCY' | 'OWNER' | 'PLATFORM';
@@ -157,6 +157,8 @@ export interface ListingReport {
   closedByAtlas: boolean;
   closedAt: string | null;
   createdAt: string;
+  /** La fiche de l'annonce, ou la fenêtre de l'assistant du portail (SF-33, EX-AGT-114). */
+  origin?: AnnonceReportOrigin;
 }
 
 export interface ReportedListing {

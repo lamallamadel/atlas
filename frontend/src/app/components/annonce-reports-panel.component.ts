@@ -13,6 +13,7 @@ import {
   AnnonceReportApiService,
   AnnonceReportResolution,
   REPORT_REASON_LABELS,
+  reportOriginLabel,
 } from '../services/annonce-report-api.service';
 import { serverMessage } from './annonce-publication-panel.component';
 
@@ -41,7 +42,7 @@ import { serverMessage } from './annonce-publication-panel.component';
             <li class="rep-item" [class.rep-item--closed]="r.status === 'CLOSED'">
               <div class="rep-item__top">
                 <strong>{{ reasonLabel(r) }}</strong>
-                <span class="rep-muted">{{ r.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
+                <span class="rep-muted">{{ r.createdAt | date:'dd/MM/yyyy HH:mm' }} · {{ originLabel(r) }}</span>
               </div>
               @if (r.comment) { <p class="rep-comment">« {{ r.comment }} »</p> }
               @if (r.reporterEmail) { <p class="rep-muted">Contact : {{ r.reporterEmail }}</p> }
@@ -124,5 +125,10 @@ export class AnnonceReportsPanelComponent implements OnInit {
 
   reasonLabel(r: AnnonceReport): string {
     return REPORT_REASON_LABELS[r.reasonCode] ?? r.reasonCode;
+  }
+
+  /** La fiche de l'annonce, ou la fenêtre de l'assistant du portail. */
+  originLabel(r: AnnonceReport): string {
+    return reportOriginLabel(r.origin);
   }
 }

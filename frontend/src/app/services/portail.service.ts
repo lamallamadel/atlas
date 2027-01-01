@@ -449,7 +449,8 @@ export class PortailService {
   }
 
   /** Signalement anonyme, transmis à l'agence qui publie l'annonce. */
-  reportListing(id: string, body: { reasonCode: string; comment?: string | null; email?: string | null }): Observable<unknown> {
+  /** `origin` : `ASSISTANT` quand le visiteur signale depuis la fenêtre de l'assistant ; la fiche sinon. */
+  reportListing(id: string, body: { reasonCode: string; comment?: string | null; email?: string | null; origin?: 'ASSISTANT' }): Observable<unknown> {
     return this.http.post(`/api/v1/portal/annonces/${id}/reports`, body);
   }
 
