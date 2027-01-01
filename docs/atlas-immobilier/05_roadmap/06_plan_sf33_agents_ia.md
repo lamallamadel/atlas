@@ -124,7 +124,7 @@ D-AGT-01 à 04 sont décidées et appliquées telles quelles. D-AGT-13, 21, 22, 
 | T-AGT-05 | Quel numéro de migration ? | Le premier libre à la fusion (correction n° 2). | Chaque lot |
 | T-AGT-06 | Quelle organisation porte le mode `ATLAS` ? | Celle de `atlas.portal.platform-org-id`, déjà utilisée pour les alertes de la plateforme. | Lot 2 |
 | T-AGT-07 | Comment garder l'estimation d'un bien qui n'a pas d'annonce ? | `valuation.annonce_id` facultatif, colonne `mandate_request_id`, contrainte « l'un ou l'autre ». Le lien vers la demande est un simple identifiant, vidé quand la demande disparaît : la demande appartient au particulier, pas à l'agence. | Lot 4.3, deuxième demande |
-| T-AGT-08 | Comment garantir que le repère de prix et l'estimation lisent les mêmes annonces ? | Une seule lecture des comparables, sortie de `ValuationService.candidates` et appelée par `PriceReferenceService`. | Lot 4.3, première demande |
+| T-AGT-08 | Comment garantir que le repère de prix et l'estimation lisent les mêmes annonces ? | Une seule lecture des comparables, sortie de `ValuationService.candidates` et appelée par `PriceReferenceService`. | Appliquée le 2027-01-01 (lot 4.3, première demande) |
 
 ## 6. Ordonnancement
 
@@ -295,7 +295,7 @@ Chaque lot se termine par les contrôles communs du § 8. Les lignes « Fini qua
 
 ### Lot 4.3 — Estimation : cas du particulier et ouverture du module (3,5 à 5,5 jours)
 
-Préparé le 2027-01-01, après lecture du dépôt au commit `29fc621`. Rien n'est codé. Les décisions du lot sont arrêtées le même jour, telles que proposées : D-AGT-13, 21, 22, 23, 24, 25, et D-AGT-09 et 14 pour l'estimation.
+Préparé le 2027-01-01, après lecture du dépôt au commit `29fc621`. La demande 4.3.1 est faite le 2027-01-01 ; les deux autres restent à faire. Les décisions du lot sont arrêtées le même jour, telles que proposées : D-AGT-13, 21, 22, 23, 24, 25, et D-AGT-09 et 14 pour l'estimation.
 
 - **But.** Qu'un particulier et l'agence qui lui répond ne lisent pas deux fourchettes pour le même bien ; que l'agence chiffre le bien d'un particulier avant le rendez-vous de mandat, sans attendre une annonce ; que l'estimation soit ouverte aux agences, avec un retour arrière sans perte.
 - **Exigences.** EX-AGT-091 à 099, EX-AGT-128 ; EX-AGT-082, 085, 089 et 090 restent vraies.
@@ -308,10 +308,11 @@ Préparé le 2027-01-01, après lecture du dépôt au commit `29fc621`. Rien n'e
   - Les annonces de particuliers sont dans les comparables, réduites comme celles d'une autre agence ; aucun test ne le vérifie, et le nom d'un particulier n'est pas dans la liste des noms refusés à l'IA.
   - Le module est coupé par la liste `atlas.features.off-by-default` ; l'estimation est au niveau Agence dans `PlanFeatures` ; une agence en essai a toutes les fonctions ; l'agent IA est éteint tant que l'administrateur ne l'allume pas.
 - **Maquette.** `frontend/design-system-source/agents-ia.html` ne montre pas la demande de mandat. À ajouter avant la deuxième demande, avec les composants existants (`ds-fact-list`, `ds-badge`, `ds-button`, `ds-input`) : la réponse de l'agence à une demande de mandat avec le bloc d'estimation, dans les états `normal`, `insuffisant`, `eteint` et `forfait` ; la proposition lue par le particulier, avec et sans la mention du calcul. Rôles : `admin`, `manager`, `agent`, `comptable` (refus), `owner`, `support`.
-- **Demande 4.3.1 — Une seule lecture des comparables (1 à 1,5 jour).** N'attend plus rien : D-AGT-25 est arrêtée (repère de prix et alerte de prix alignés, carte des prix du portail à part).
+- **Demande 4.3.1 — Une seule lecture des comparables (1 à 1,5 jour).** Faite le 2027-01-01 : `ComparableReader`, appelé par `ValuationService`, `PriceReferenceService.compute` et `districtReferenceFor`. D-AGT-25 appliquée (repère de prix et alerte de prix alignés, carte des prix du portail à part).
   - Serveur : lecture commune des comparables (T-AGT-08), appelée par `ValuationService` et par `PriceReferenceService.compute` et `districtReferenceFor` ; le repère de prix garde son repli sur la ville, ses arrondis et sa forme de réponse. Noms des particuliers lus pour le calcul ajoutés à la liste du garde-fou de l'argumentaire.
   - Écran : aucun changement de texte ; les montants de certains repères changent.
-  - Tests : CA-AGT-069 et 070 ; `DemoSeedBackendE2ETest`, `ListingAlertBackendE2ETest` et `ListingAlertNightBackendE2ETest` relus, puisque l'alerte de prix passe par la même lecture.
+  - Tests : CA-AGT-069 et 070 dans `SharedComparablesBackendE2ETest` ; `DemoSeedBackendE2ETest`, `ListingAlertBackendE2ETest` et `ListingAlertNightBackendE2ETest` relus, puisque l'alerte de prix passe par la même lecture. Deux tests d'alerte posaient des annonces voisines en euros, que l'alerte ne compte plus : leurs données sont passées en dirhams, et un test dit que des voisines en euros ne donnent pas d'alerte de prix.
+  - Effet sur les données en place : un repère de prix ou une alerte de prix qui s'appuyait sur des annonces de plus de 12 mois, en euros, ou dont le type n'était pas écrit lettre pour lettre peut changer de montant, ou ne plus avoir les trois annonces qu'il lui faut. Rien n'est réécrit en base : une alerte de prix ouverte se clôt au contrôle suivant de l'annonce si la fourchette a disparu.
 - **Demande 4.3.2 — Estimer le bien d'une demande de mandat (2 à 3 jours).** N'attend plus rien : D-AGT-22 et 23 sont arrêtées.
   - Serveur : migration au premier numéro libre (T-AGT-07, `V279` aujourd'hui) ; `GET` et `POST /api/v1/marketplace/requests/{id}/valuations`, sous `module.agent.valuation` et `module.mandate_marketplace` ; le droit de lire la demande est celui de la bourse aux mandats ; la proposition dit si sa fourchette vient du calcul ; le lien vers la demande se vide quand elle disparaît.
   - Écran : bloc « Estimation » dans `marketplace-answer.component`, bouton « Reprendre la fourchette » ; mention sous la fourchette dans `owner-request.component` et `owner-accept-dialog.component` ; textes du portail ajoutés aux fichiers de langue s'ils passent par l'espace du particulier.
