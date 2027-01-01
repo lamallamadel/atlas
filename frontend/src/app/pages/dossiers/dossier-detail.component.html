@@ -87,6 +87,8 @@
             <app-dossier-finance [dossierId]="dossier.id" [caseType]="dossier.caseType" [budget]="criteria?.budgetMax ?? null" (changed)="loadAuditEvents()"></app-dossier-finance>
             @if (isMandate) {
               <app-dossier-mandate [sheet]="mandateSheet" [failed]="mandateSheetFailed" [type]="type"></app-dossier-mandate>
+              <!-- Prix et positionnement d'une vente, conditions de location d'une location (SF-03 EX-CRM-070 à 074). -->
+              <app-dossier-mandate-terms [dossierId]="dossier.id" [caseType]="dossier.caseType" [mandate]="mandateSheet?.mandate" (changed)="loadAuditEvents()"></app-dossier-mandate-terms>
             }
             @if (type.piecesTitle) {
               <app-dossier-pieces [dossierId]="dossier.id" [type]="type"></app-dossier-pieces>

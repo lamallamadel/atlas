@@ -502,4 +502,60 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
                                 assertThat(String.valueOf(e.getMessage()))
                                         .containsIgnoringCase("fk_dossier_finance_dossier"));
     }
+
+    @Test
+    void mandateEstimateOutsideASaleMandateOrOutOfOrder() {
+        String rule = "estimation-de-mandat-coherente";
+        Dossier d = dossier(DossierStatus.QUALIFIED);
+        jdbc.update("UPDATE dossier SET case_type = 'CRM_MANDATE_SALE' WHERE id = ?", d.getId());
+        jdbc.update(
+                "INSERT INTO dossier_mandate_estimate (org_id, dossier_id, estimate_low,"
+                        + " estimate_high, created_at, updated_at) VALUES (?, ?, 2300000, 2500000,"
+                        + " ?, ?)",
+                ORG,
+                d.getId(),
+                now,
+                now);
+        assertThat(violated()).doesNotContain(rule);
+
+        // Le dossier n'est plus un mandat de vente : l'estimation n'a plus de sens.
+        for (String other : List.of("CRM_MANDATE_RENT", "CRM_LEAD_BUY")) {
+            jdbc.update("UPDATE dossier SET case_type = ? WHERE id = ?", other, d.getId());
+            assertThat(violated()).contains(rule);
+        }
+        jdbc.update("UPDATE dossier SET case_type = 'CRM_MANDATE_SALE' WHERE id = ?", d.getId());
+        assertThat(violated()).doesNotContain(rule);
+
+        // La base refuse elle-même une fourchette à l'envers, nulle, ou d'une autre agence.
+        for (String broken : List.of("estimate_low = 2600000", "estimate_low = 0")) {
+            assertThatThrownBy(
+                            () ->
+                                    jdbc.update(
+                                            "UPDATE dossier_mandate_estimate SET "
+                                                    + broken
+                                                    + " WHERE dossier_id = ?",
+                                            d.getId()))
+                    .satisfies(
+                            e ->
+                                    assertThat(String.valueOf(e.getMessage()))
+                                            .containsIgnoringCase(
+                                                    "ck_dossier_mandate_estimate_range"));
+        }
+        jdbc.update("DELETE FROM dossier_mandate_estimate WHERE dossier_id = ?", d.getId());
+        assertThatThrownBy(
+                        () ->
+                                jdbc.update(
+                                        "INSERT INTO dossier_mandate_estimate (org_id, dossier_id,"
+                                                + " estimate_low, estimate_high, created_at,"
+                                                + " updated_at) VALUES (?, ?, 1, 2, ?, ?)",
+                                        OTHER,
+                                        d.getId(),
+                                        now,
+                                        now))
+                .satisfies(
+                        e ->
+                                assertThat(String.valueOf(e.getMessage()))
+                                        .containsIgnoringCase(
+                                                "fk_dossier_mandate_estimate_dossier"));
+    }
 }
