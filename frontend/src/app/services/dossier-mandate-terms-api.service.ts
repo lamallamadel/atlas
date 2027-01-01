@@ -40,6 +40,22 @@ export interface MandateConditions {
   availableFrom: string | null;
 }
 
+/**
+ * Honoraires d'un mandat de vente (SF-03 EX-CRM-086). Ceux du mandat signé sur Atlas, sinon ceux
+ * que l'agence a saisis dans le dossier pour un mandat conclu sur papier ou verbalement.
+ */
+export interface MandateFees {
+  commissionKind: 'PERCENT' | 'FLAT' | null;
+  commissionValue: number | null;
+  commissionPayer: 'SELLER' | 'BUYER' | 'SHARED' | null;
+  /** `MANDATE` : mandat signé sur Atlas. `DOSSIER` : saisis dans le dossier. Absente : inconnus. */
+  source: 'MANDATE' | 'DOSSIER' | null;
+  /** Aucun mandat signé sur Atlas ne les porte : ils se saisissent dans le dossier. */
+  editable: boolean;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
 export interface DossierMandateTermsView {
   dossierId: number;
   kind: MandateTermsKind;
@@ -51,9 +67,14 @@ export interface DossierMandateTermsView {
   listingId: number | null;
   pricing: MandatePricing | null;
   conditions: MandateConditions | null;
+  /** Vente seulement. */
+  fees?: MandateFees | null;
 }
 
-/** Un champ absent est vidé. Vente : la fourchette. Location : les cinq autres. */
+/**
+ * Un champ absent est vidé. Vente : la fourchette et, pour un mandat conclu hors d'Atlas, les trois
+ * champs des honoraires (tous ou aucun). Location : les cinq conditions.
+ */
 export interface DossierMandateTermsRequest {
   estimateLow?: number | null;
   estimateHigh?: number | null;
@@ -62,11 +83,14 @@ export interface DossierMandateTermsRequest {
   depositMonths?: number | null;
   minLeaseMonths?: number | null;
   availableFrom?: string | null;
+  commissionKind?: 'PERCENT' | 'FLAT' | null;
+  commissionValue?: number | null;
+  commissionPayer?: 'SELLER' | 'BUYER' | 'SHARED' | null;
 }
 
 /**
- * Prix et conditions d'un mandat (SF-03 EX-CRM-070 à 075). L'estimation de l'agence reste dans le
- * dossier ; les conditions de location sont celles de l'annonce, lues et écrites sur elle.
+ * Prix et conditions d'un mandat (SF-03 EX-CRM-070 à 075, 086). L'estimation de l'agence et les
+ * honoraires d'un mandat conclu hors d'Atlas restent dans le dossier ; les conditions de location sont celles de l'annonce, lues et écrites sur elle.
  */
 @Injectable({ providedIn: 'root' })
 export class DossierMandateTermsApiService {

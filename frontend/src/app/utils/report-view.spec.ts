@@ -6,7 +6,7 @@ const NB = '\u00a0';
 describe('report-view', () => {
   it('nomme les étapes en français', () => {
     expect(['NEW', 'QUALIFYING', 'QUALIFIED', 'APPOINTMENT', 'WON', 'LOST'].map(stageLabel))
-      .toEqual(['Nouveau', 'En qualification', 'Qualifié', 'RDV', 'Gagné', 'Perdu']);
+      .toEqual(['Nouveau', 'En qualification', 'Qualifié', 'Rendez-vous', 'Gagné', 'Perdu']);
   });
 
   it('ne donne pas de taux sous cinq dossiers', () => {

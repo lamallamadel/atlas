@@ -190,6 +190,40 @@ class DossierFacetsBackendE2ETest extends BaseBackendE2ETest {
         assertThat(facets.get("stages")).isEmpty();
     }
 
+    /** R-CRM-11 : sans type choisi, l'écran lit aussi les six états communs, mots compris. */
+    @Test
+    void CA_CRM_44_les_six_etats_communs_portent_leur_libelle_leur_code_et_leur_issue()
+            throws Exception {
+        JsonNode statuses = json(get("/api/v1/dossiers/facets"), manager).get("statuses");
+
+        List<String> lines = new java.util.ArrayList<>();
+        statuses.forEach(
+                s ->
+                        lines.add(
+                                String.join(
+                                        " | ",
+                                        s.get("status").asText(),
+                                        s.get("statusCode").asText(),
+                                        s.get("label").asText(),
+                                        s.get("stage").asText())));
+        assertThat(lines)
+                .containsExactly(
+                        "NEW | CRM_NEW | Nouveau | OPEN",
+                        "QUALIFYING | CRM_QUALIFYING | En qualification | OPEN",
+                        "QUALIFIED | CRM_QUALIFIED | Qualifié | OPEN",
+                        "APPOINTMENT | CRM_VISIT_PLANNED | Rendez-vous | OPEN",
+                        "WON | CRM_CLOSED_WON | Gagné | WON",
+                        "LOST | CRM_CLOSED_LOST | Perdu | LOST");
+        // Un état par valeur de l'énumération : en ajouter un l'ajoute ici sans toucher l'écran.
+        assertThat(statuses).hasSize(DossierStatus.values().length);
+        // Avec un type choisi, les états communs restent rendus, comptés dans ce type.
+        JsonNode typed =
+                json(get("/api/v1/dossiers/facets").param("caseType", SALE), manager)
+                        .get("statuses");
+        assertThat(typed.get(3).get("label").asText()).isEqualTo("Rendez-vous");
+        assertThat(typed.get(3).get("count").asLong()).isEqualTo(2);
+    }
+
     @Test
     void une_autre_agence_ne_compte_que_ses_dossiers() throws Exception {
         mockMvc.perform(
@@ -388,6 +422,68 @@ class DossierFacetsBackendE2ETest extends BaseBackendE2ETest {
     @Test
     void un_compte_sans_role_d_agence_ne_lit_pas_les_compteurs() throws Exception {
         mockMvc.perform(org(get("/api/v1/dossiers/facets")).with(asUser(ORG, "owner-1", "OWNER")))
+                .andExpect(status().isForbidden());
+    }
+
+    // ------------------------------------------------------------------ export (EX-CRM-083)
+    // Route de lecture : ni abonnement en lecture seule, ni rejeu. Module coupé : couvert par la
+    // garde commune des modules ; un type inconnu rend un fichier sans ligne, comme la liste.
+
+    /** Lignes du fichier, sans l'en-tête ni les guillemets. */
+    private List<String> exported(RequestPostProcessor user, String... params) throws Exception {
+        MockHttpServletRequestBuilder request =
+                org(get("/api/v1/leads/export")).param("columns", "name,case_type,status_code");
+        for (int i = 0; i < params.length; i += 2) {
+            request = request.param(params[i], params[i + 1]);
+        }
+        String csv =
+                mockMvc.perform(request.with(user))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        List<String> lines = new ArrayList<>(List.of(csv.replace("\"", "").split("\\R")));
+        assertThat(lines.remove(0)).isEqualTo("name,case_type,status_code");
+        return lines;
+    }
+
+    @Test
+    void CA_CRM_45_l_export_reprend_le_type_et_l_etape_exacte_de_la_liste() throws Exception {
+        // Sans type : tous les dossiers de l'agence, et eux seuls.
+        assertThat(exported(manager)).hasSize(6).noneMatch(l -> l.contains("Autre Agence"));
+
+        assertThat(exported(manager, "caseType", SALE))
+                .containsExactlyInAnyOrder(
+                        "Vendeur Offre,CRM_MANDATE_SALE,CRM_OFFER_RECEIVED",
+                        "Vendeur Négociation,CRM_MANDATE_SALE,CRM_NEGOTIATION");
+        // L'étape exacte : « Offre reçue » ne ramène pas le mandat en négociation, que l'état
+        // commun « Rendez-vous » confond avec lui.
+        assertThat(exported(manager, "caseType", SALE, "statusCode", "CRM_OFFER_RECEIVED"))
+                .containsExactly("Vendeur Offre,CRM_MANDATE_SALE,CRM_OFFER_RECEIVED");
+        assertThat(exported(manager, "caseType", SALE, "status", "APPOINTMENT")).hasSize(2);
+        assertThat(exported(manager, "caseType", "CRM_LEAD_BUY", "status", "QUALIFIED"))
+                .containsExactly("Achat Salma,CRM_LEAD_BUY,CRM_QUALIFIED");
+        // Une étape d'un autre type : aucune ligne, jamais une erreur.
+        assertThat(exported(manager, "caseType", "CRM_LEAD_BUY", "statusCode", "CRM_LISTED"))
+                .isEmpty();
+    }
+
+    @Test
+    void l_export_par_type_suit_les_droits_de_la_liste() throws Exception {
+        restrict(true);
+        assertThat(exported(amine, "caseType", SALE))
+                .containsExactly("Vendeur Offre,CRM_MANDATE_SALE,CRM_OFFER_RECEIVED");
+        restrict(false);
+
+        mockMvc.perform(
+                        org(get("/api/v1/leads/export"))
+                                .param("caseType", "CRM_LEAD_B2B_DEMO")
+                                .with(manager))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(
+                        org(get("/api/v1/leads/export"))
+                                .param("caseType", SALE)
+                                .with(asUser(ORG, "owner-1", "OWNER")))
                 .andExpect(status().isForbidden());
     }
 }

@@ -95,7 +95,13 @@ public class DossierFacetService {
                         .toList();
         List<StatusCount> statuses = new ArrayList<>();
         for (DossierStatus s : DossierStatus.values()) {
-            statuses.add(new StatusCount(s.name(), byStatus.getOrDefault(s, 0L)));
+            statuses.add(
+                    new StatusCount(
+                            s.name(),
+                            DossierStatusCodes.toCode(s),
+                            DossierStatusCodes.commonLabel(s),
+                            DossierStatusCodes.commonStage(s).name(),
+                            byStatus.getOrDefault(s, 0L)));
         }
         return new DossierFacetsResponse(
                 total, types, statuses, chosen == null ? List.of() : stages(chosen, byCode));

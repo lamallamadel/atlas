@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { DossierApiService, DossierFacets, DossierResponse, DossierStatus, DossierSummary, Page } from '../../services/dossier-api.service';
+import { DossierApiService, DossierCommonState, DossierFacets, DossierResponse, DossierStatus, DossierSummary, Page } from '../../services/dossier-api.service';
 import { DossierListStateService } from '../../services/dossier-list-state.service';
 import { AnnonceApiService, AnnonceResponse } from '../../services/annonce-api.service';
 import { FilterPresetService } from '../../services/filter-preset.service';
@@ -16,7 +16,7 @@ import { DossierCreateDialogComponent } from './dossier-create-dialog.component'
 import { ListingImportDialogComponent } from '../../components/listing-import-dialog.component';
 import { RecentImportsDialogComponent } from '../../components/recent-imports-dialog.component';
 import { ListingImportResult } from '../../services/listing-import-api.service';
-import { LeadExportDialogComponent } from '../../components/lead-export-dialog.component';
+import { LeadExportDialogComponent, LeadExportDialogData } from '../../components/lead-export-dialog.component';
 import { FeatureService } from '../../services/feature.service';
 import { ExportService } from '../../services/export.service';
 import { DossierFilterApiService } from '../../services/dossier-filter-api.service';
@@ -46,7 +46,7 @@ import {
   DsTypeMarkComponent
 } from '../../design-system';
 import { LISTED_DOSSIER_TYPES, dossierType } from '../../utils/dossier-types';
-import { stageLabel } from '../../utils/dossier-stages';
+import { commonStateLabel, stageLabel } from '../../utils/dossier-stages';
 import { summaryAmount, summaryAmountNote, summaryMissingSubject, summaryNextTitle, summaryNextWhen, summaryPieces, summaryPlace, summaryPropertyFacts, summarySubject } from '../../utils/dossier-summary';
 import { CommonModule } from '@angular/common';
 
@@ -142,17 +142,11 @@ export class DossiersComponent implements OnInit {
   filterPanelExpanded = false;
   appliedFilters: AppliedFilter[] = [];
 
-  /** Les six états communs à tous les types : le filtre d'étape tant qu'aucun type n'est choisi. */
-  private static readonly COMMON_STAGES: DsFilterOption[] = [
-    { value: 'NEW',           label: 'Nouveaux' },
-    { value: 'QUALIFYING',    label: 'En qualification' },
-    { value: 'QUALIFIED',     label: 'Qualifiés' },
-    { value: 'APPOINTMENT',   label: 'Rendez-vous' },
-    { value: 'WON',           label: 'Gagnés' },
-    { value: 'LOST',          label: 'Perdus' },
-  ];
-
-  statusFilters: DsFilterOption[] = [{ value: '', label: 'Tous' }, ...DossiersComponent.COMMON_STAGES];
+  /**
+   * Puces d'étape. Sans type choisi : les états communs à tous les types, que le serveur donne avec
+   * leurs compteurs (SF-03 R-CRM-11). Tant qu'il n'a pas répondu, seule « Tous » est proposée.
+   */
+  statusFilters: DsFilterOption[] = [{ value: '', label: 'Tous' }];
 
   // ---------- Filtre par type et étapes du type (SF-03 EX-CRM-049 et 050) ----------
 
@@ -190,16 +184,13 @@ export class DossiersComponent implements OnInit {
     this.reloadFromFirstPage();
   }
 
-  /** Puces d'étape : celles du type choisi dans l'ordre du serveur, sinon les six états communs. */
+  /** Puces d'étape : celles du type choisi, sinon les états communs ; toutes dans l'ordre du serveur. */
   private applyFacets(facets: DossierFacets | null): void {
     this.facets = facets;
     let ofType = !!this.selectedType && !!facets?.stages.length;
     let chips: DsFilterOption[] = ofType
       ? facets!.stages.map(s => ({ value: s.statusCode, label: s.label, count: s.count }))
-      : DossiersComponent.COMMON_STAGES.map(c => {
-          const count = facets?.statuses.find(s => s.status === c.value)?.count;
-          return count === undefined ? c : { ...c, count };
-        });
+      : (facets?.statuses ?? []).map(s => ({ value: s.status, label: commonStateLabel(s), count: s.count }));
     // Sans réponse du serveur, l'étape déjà choisie reste visible et se retire d'un clic sur « Tous ».
     if (!ofType && this.selectedStage) {
       ofType = true;
@@ -207,6 +198,9 @@ export class DossiersComponent implements OnInit {
     } else if (ofType && this.selectedStage && !chips.some(c => c.value === this.selectedStage)) {
       // Étape choisie que le serveur ne liste pas (aucun dossier, hors du parcours) : elle garde sa puce.
       chips = [...chips, { value: this.selectedStage, label: stageLabel(this.selectedStage), count: 0 }];
+    } else if (!ofType && this.selectedStatus && !chips.some(c => c.value === this.selectedStatus)) {
+      // De même pour un état commun déjà choisi, tant que le serveur n'a pas donné les siens.
+      chips = [...chips, { value: this.selectedStatus, label: stageLabel(this.selectedStatus) }];
     }
     this.stagesOfType = ofType;
     this.statusFilters = [{ value: '', label: 'Tous' }, ...chips];
@@ -221,10 +215,19 @@ export class DossiersComponent implements OnInit {
         this.reload$.next();
       }
     }
-    // Le tableau attendait ces étapes pour ses colonnes. Sans réponse : les six colonnes communes.
+    // Le tableau attendait ces étapes pour ses colonnes : celles du type, sinon les états communs.
     if (this.boardWaiting) {
       this.boardWaiting = false;
-      this.loadColumns(this.selectedType ? facets?.stages ?? [] : []);
+      const stages = this.selectedType ? facets?.stages ?? [] : [];
+      const common = facets?.statuses ?? [];
+      if (!stages.length && !common.length) {
+        // Sans réponse du serveur, aucune colonne n'est connue : le tableau le dit et propose de réessayer.
+        this.boardLoad?.unsubscribe();
+        this.boardLoading = false;
+        this.boardFailed = true;
+      } else {
+        this.loadColumns(stages, common);
+      }
     }
   }
 
@@ -489,6 +492,8 @@ export class DossiersComponent implements OnInit {
   boardTotals: Record<string, number> = {};
   /** Résumé par type des cartes du tableau (SF-03 EX-CRM-051) ; vide si le serveur ne l'a pas rendu. */
   boardSummaries: ReadonlyMap<number, DossierSummary> = new Map();
+  /** États communs à tous les types, donnés par le serveur : les colonnes du tableau sans type choisi. */
+  boardCommon: DossierCommonState[] = [];
   boardLoading = false;
   boardFailed = false;
   boardMore: string | null = null;
@@ -527,18 +532,16 @@ export class DossiersComponent implements OnInit {
   }
 
   /**
-   * Recharge le tableau et ses compteurs. Avec un type, les colonnes sont ses étapes : elles sont
-   * lues d'abord, avec les compteurs ; sans type, les six colonnes communes partent tout de suite.
+   * Recharge le tableau et ses compteurs. Les colonnes sont lues d'abord, avec les compteurs : les
+   * étapes du type choisi, sinon les états communs à tous les types (SF-03 R-CRM-11).
    */
   loadBoard(): void {
     this.boardLoad?.unsubscribe();
     this.boardMore = null;
     this.boardLoading = !this.board.length;
     this.boardFailed = false;
-    const byType = !!this.selectedType;
-    this.boardWaiting = byType;
+    this.boardWaiting = true;
     this.facets$.next();
-    if (!byType) this.loadColumns([]);
   }
 
   /**
@@ -557,12 +560,13 @@ export class DossiersComponent implements OnInit {
     }));
   }
 
-  private loadColumns(stages: KanbanStage[]): void {
-    const ids = stages.length ? stages.map(s => s.statusCode) : Object.values(DossierStatus) as string[];
+  private loadColumns(stages: KanbanStage[], common: DossierCommonState[]): void {
+    const ids = stages.length ? stages.map(s => s.statusCode) : common.map(s => s.status as string);
     this.boardLoad?.unsubscribe();
     this.boardLoad = this.withSummaries(forkJoin(ids.map(id => this.column(id, 0, stages.length > 0))), pages => pages.flatMap(p => p.content)).subscribe({
       next: ({ value: pages, summaries }) => {
         this.boardStages = stages;
+        this.boardCommon = common;
         this.boardType = stages.length ? this.selectedType : '';
         this.boardSummaries = new Map(summaries.map(s => [s.id, s]));
         this.board = pages.flatMap(p => p.content);
@@ -797,7 +801,13 @@ export class DossiersComponent implements OnInit {
   }
 
   openExportDialog(): void {
-    this.dsDialogService.open(LeadExportDialogComponent, { width: '800px' });
+    // L'export part de ce que la liste montre : son type et son étape (SF-03 EX-CRM-083).
+    const data: LeadExportDialogData = {
+      caseType: this.selectedType || undefined,
+      statusCode: this.selectedStage || undefined,
+      status: this.selectedStatus || undefined,
+    };
+    this.dsDialogService.open(LeadExportDialogComponent, { width: '800px', data });
   }
 
   goToDossier(id: number): void {

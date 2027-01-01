@@ -9,7 +9,7 @@ const NONE = '—';
 export const MIN_SAMPLE = 5;
 
 const STAGES: Record<string, string> = {
-  NEW: 'Nouveau', QUALIFYING: 'En qualification', QUALIFIED: 'Qualifié', APPOINTMENT: 'RDV', WON: 'Gagné', LOST: 'Perdu',
+  NEW: 'Nouveau', QUALIFYING: 'En qualification', QUALIFIED: 'Qualifié', APPOINTMENT: 'Rendez-vous', WON: 'Gagné', LOST: 'Perdu',
 };
 
 export const stageLabel = (code: string): string => STAGES[code] ?? code;

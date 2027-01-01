@@ -42,6 +42,18 @@ function karmaSpy(name: string): KarmaSpyFn {
 
 import { statusLabel as activityStatusLabel } from '../../utils/activity-view';
 
+import { DsDialogService } from '../../design-system';
+import { LeadExportDialogComponent } from '../../components/lead-export-dialog.component';
+
+/** Les états communs tels que le serveur les donne avec les compteurs (SF-03 R-CRM-11). */
+const COMMON: [string, string, string, string][] = [
+  ['NEW', 'CRM_NEW', 'Nouveau', 'OPEN'], ['QUALIFYING', 'CRM_QUALIFYING', 'En qualification', 'OPEN'],
+  ['QUALIFIED', 'CRM_QUALIFIED', 'Qualifié', 'OPEN'], ['APPOINTMENT', 'CRM_VISIT_PLANNED', 'Rendez-vous', 'OPEN'],
+  ['WON', 'CRM_CLOSED_WON', 'Gagné', 'WON'], ['LOST', 'CRM_CLOSED_LOST', 'Perdu', 'LOST'],
+];
+const commonStates = (n: Partial<Record<string, number>> = {}) =>
+  COMMON.map(([status, statusCode, label, stage]) => ({ status, statusCode, label, stage, count: n[status] ?? 0 }));
+
 describe('DossiersComponent', () => {
   let component: DossiersComponent;
   let fixture: ComponentFixture<DossiersComponent>;
@@ -57,7 +69,7 @@ describe('DossiersComponent', () => {
   beforeEach(async () => {
     const dossierApiServiceSpy = {
       list: karmaSpy('DossierApiService.list'),
-      facets: vi.fn().mockReturnValue(of({ total: 0, types: [], statuses: [], stages: [] })),
+      facets: vi.fn().mockReturnValue(of({ total: 0, types: [], statuses: commonStates(), stages: [] })),
       summaries: vi.fn().mockReturnValue(of([])),
       getById: karmaSpy('DossierApiService.getById'),
       create: karmaSpy('DossierApiService.create'),
@@ -543,8 +555,7 @@ describe('DossiersComponent', () => {
     const SALE = 'CRM_MANDATE_SALE';
     const page = (content: unknown[] = [{ id: 1, leadName: 'Vendeur Offre', status: 'APPOINTMENT', caseType: SALE, updatedAt: '2024-01-02T10:00:00' }]) =>
       ({ content, last: true, totalPages: 1, totalElements: content.length, number: 0 }) as any;
-    const statuses = (n: Partial<Record<string, number>> = {}) =>
-      ['NEW', 'QUALIFYING', 'QUALIFIED', 'APPOINTMENT', 'WON', 'LOST'].map(status => ({ status, count: n[status] ?? 0 }));
+    const statuses = commonStates;
     const all = {
       total: 9,
       types: [{ caseType: 'CRM_LEAD_BUY', count: 4 }, { caseType: SALE, count: 2 }, { caseType: 'CRM_LEAD', count: 3 }],
@@ -584,10 +595,33 @@ describe('DossiersComponent', () => {
         'Mandat de location Bailleurs 0', 'Prospect Prospects 3',
       ]);
       expect(typeChips()[0].getAttribute('aria-pressed')).toBe('true');
-      // Sans type : les six états communs, comptés par le serveur.
-      expect(component.statusFilters.map(f => [f.value, f.count])).toEqual([
-        ['', undefined], ['NEW', 5], ['QUALIFYING', 0], ['QUALIFIED', 0], ['APPOINTMENT', 4], ['WON', 0], ['LOST', 0],
+      // Sans type : les états communs, nommés et comptés par le serveur.
+      expect(component.statusFilters.map(f => [f.value, f.label, f.count])).toEqual([
+        ['', 'Tous', undefined], ['NEW', 'Nouveau', 5], ['QUALIFYING', 'En qualification', 0], ['QUALIFIED', 'Qualifié', 0],
+        ['APPOINTMENT', 'Rendez-vous', 4], ['WON', 'Gagné', 0], ['LOST', 'Perdu', 0],
       ]);
+    });
+
+    it('R-CRM-11 : les états communs, leur ordre et leurs libellés viennent du serveur, l’écran n’en tient aucune liste', () => {
+      (dossierApiService.facets as any).mockReturnValue(of({
+        ...all,
+        statuses: [
+          { status: 'WON', statusCode: 'CRM_CLOSED_WON', label: 'Signé', stage: 'WON', count: 3 },
+          { status: 'WAITING', statusCode: 'CRM_WAITING', label: 'En attente', stage: 'OPEN', count: 1 },
+        ],
+      }));
+      fixture.detectChanges();
+      expect(component.statusFilters.map(f => [f.value, f.label, f.count])).toEqual([
+        ['', 'Tous', undefined],
+        // L'agence n'a pas renommé l'état dans son référentiel : le mot est celui du serveur.
+        ['WON', 'Signé', 3],
+        // État que l'écran ne connaît pas : il a sa puce, au libellé du serveur.
+        ['WAITING', 'En attente', 1],
+      ]);
+      (dossierApiService.list as any).mockClear();
+      component.showKanban();
+      expect((dossierApiService.list as any).mock.calls.map((c: any[]) => c[0].status)).toEqual(['WON', 'WAITING']);
+      expect(component.boardCommon.map(s => s.statusCode)).toEqual(['CRM_CLOSED_WON', 'CRM_WAITING']);
     });
 
     it('choisir un type filtre la liste et remplace les états communs par les étapes du type, dans l’ordre du serveur', () => {
@@ -679,7 +713,7 @@ describe('DossiersComponent', () => {
       expect(component.boardHint).toContain('Étapes du type Mandat de vente');
     });
 
-    it('EX-CRM-052 : sans type, le tableau garde ses six colonnes communes', () => {
+    it('EX-CRM-052 : sans type, le tableau a une colonne par état commun donné par le serveur', () => {
       fixture.detectChanges();
       (dossierApiService.list as any).mockClear();
       component.showKanban();
@@ -687,6 +721,7 @@ describe('DossiersComponent', () => {
       expect(calls.map((c: any) => c.status)).toEqual(['NEW', 'QUALIFYING', 'QUALIFIED', 'APPOINTMENT', 'WON', 'LOST']);
       expect(calls.every((c: any) => c.caseType === undefined && c.statusCode === undefined)).toBe(true);
       expect(component.boardStages).toEqual([]);
+      expect(component.boardCommon.map(s => s.status)).toEqual(['NEW', 'QUALIFYING', 'QUALIFIED', 'APPOINTMENT', 'WON', 'LOST']);
       expect(component.boardHint).toContain('Colonnes communes');
     });
 
@@ -784,8 +819,25 @@ describe('DossiersComponent', () => {
       });
     });
 
-    it('EX-CRM-052 : sans réponse des compteurs, le tableau du type garde les six colonnes communes', () => {
+    it('R-CRM-11 : sans réponse des compteurs, le tableau n’invente aucune colonne ; il le dit et « Réessayer » le recharge', () => {
       (dossierApiService.facets as any).mockReturnValue(throwError(() => new Error('500')));
+      fixture.detectChanges();
+      (dossierApiService.list as any).mockClear();
+      component.showKanban();
+      fixture.detectChanges();
+      expect(dossierApiService.list).not.toHaveBeenCalled();
+      expect(component.boardFailed).toBe(true);
+      expect(component.boardLoading).toBe(false);
+      expect(el().querySelector('.dos-kanban-wrap [role="alert"]')!.textContent).toContain('Le tableau n’a pas pu être chargé.');
+
+      (dossierApiService.facets as any).mockImplementation(() => of(all));
+      el().querySelector<HTMLButtonElement>('.dos-kanban-wrap [role="alert"] button')!.click();
+      expect(component.boardFailed).toBe(false);
+      expect((dossierApiService.list as any).mock.calls.map((c: any[]) => c[0].status)).toHaveLength(6);
+    });
+
+    it('R-CRM-11 : si les étapes du type manquent mais que les états communs sont connus, le tableau garde ces colonnes', () => {
+      (dossierApiService.facets as any).mockImplementation(() => of(all));
       fixture.detectChanges();
       component.setType(SALE);
       (dossierApiService.list as any).mockClear();
@@ -805,16 +857,21 @@ describe('DossiersComponent', () => {
       expect(navigate).toHaveBeenLastCalledWith(['/pro/dossiers', 12], { queryParams: { conclure: 'gagne', vers: 'CRM_CLOSED_WON' } });
     });
 
-    it('sans réponse des compteurs, la liste s’affiche et le filtre garde les états communs', () => {
+    it('sans réponse des compteurs, la liste s’affiche ; le filtre ne propose que « Tous » et l’état déjà choisi', () => {
       (dossierApiService.facets as any).mockReturnValue(throwError(() => new Error('500')));
-      fixture.detectChanges();
-      component.setType(SALE);
+      TestBed.inject(ActivatedRoute).queryParams = of({ status: 'APPOINTMENT' }) as any;
       fixture.detectChanges();
       expect(component.dossiers).toHaveLength(1);
+      expect(component.statusFilters.map(f => [f.value, f.label])).toEqual([['', 'Tous'], ['APPOINTMENT', 'Rendez-vous']]);
+      expect(component.activeStage).toBe('APPOINTMENT');
+      expect(lastList()).toEqual(expect.objectContaining({ status: 'APPOINTMENT', statusCode: undefined }));
+      component.setType(SALE);
+      fixture.detectChanges();
       expect(typeChips().map(text)[3]).toBe('Mandat de vente Vendeurs');
-      expect(component.statusFilters.map(f => f.value)).toEqual(['', 'NEW', 'QUALIFYING', 'QUALIFIED', 'APPOINTMENT', 'WON', 'LOST']);
-      component.onStatusFilterChange('APPOINTMENT');
-      expect(lastList()).toEqual(expect.objectContaining({ caseType: SALE, status: 'APPOINTMENT', statusCode: undefined }));
+      // « Tous » retire l'état : plus aucune puce ne le propose tant que le serveur ne répond pas.
+      component.onStatusFilterChange('');
+      expect(component.statusFilters.map(f => f.value)).toEqual(['']);
+      expect(lastList()).toEqual(expect.objectContaining({ caseType: SALE, status: undefined, statusCode: undefined }));
     });
 
     it('quand les étapes du type arrivent, un état commun encore actif est retiré et la liste rechargée', () => {
@@ -844,6 +901,23 @@ describe('DossiersComponent', () => {
       expect(component.selectedStatus).toBe('');
       expect(lastList()).toEqual(expect.objectContaining({ caseType: SALE, status: undefined }));
       expect(TestBed.inject(DossierListStateService).query).toEqual({ type: SALE });
+    });
+
+    it('CA-CRM-45 : « Exporter » ouvre la fenêtre avec le type et l’étape que la liste montre', () => {
+      const open = vi.spyOn(TestBed.inject(DsDialogService), 'open').mockReturnValue({ closed: of(undefined) } as any);
+      fixture.detectChanges();
+      component.onStatusFilterChange('APPOINTMENT');
+      component.openExportDialog();
+      expect(open).toHaveBeenLastCalledWith(LeadExportDialogComponent, expect.objectContaining({
+        data: { caseType: undefined, statusCode: undefined, status: 'APPOINTMENT' },
+      }));
+
+      component.setType(SALE);
+      component.onStatusFilterChange('CRM_NEGOTIATION');
+      component.openExportDialog();
+      expect(open).toHaveBeenLastCalledWith(LeadExportDialogComponent, expect.objectContaining({
+        data: { caseType: SALE, statusCode: 'CRM_NEGOTIATION', status: undefined },
+      }));
     });
 
     it('une étape choisie que le serveur ne liste pas garde sa puce, active', () => {

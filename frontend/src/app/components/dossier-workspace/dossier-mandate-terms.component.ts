@@ -13,7 +13,7 @@ import { DossierMandateTermsDialogComponent, DossierMandateTermsDialogData } fro
  * « Prix et positionnement » d'un mandat de vente, « Conditions de location » d'un mandat de
  * location (SF-03 EX-CRM-070 à 074).
  *
- * Vente : le prix, le net vendeur, l'estimation de l'agence et la place du prix dans cette
+ * Vente : le prix, les honoraires, le net vendeur, l'estimation de l'agence et la place du prix dans cette
  * fourchette ; le repère de prix dit le même chiffre que la suggestion « Revoir le prix avec le
  * vendeur ». Location : les conditions de l'annonce du bien, lues et modifiées sur elle. La carte
  * renseigne, elle ne bloque aucune étape.
@@ -58,17 +58,19 @@ import { DossierMandateTermsDialogComponent, DossierMandateTermsDialogData } fro
           }
           @if (market()) { <p class="dt-muted" [class.dt-warning]="wellAbove()">{{ market() }}</p> }
           @if (hint()) { <p class="dt-muted">{{ hint() }}</p> }
+          @if (feesHint()) { <p class="dt-muted">{{ feesHint() }}</p> }
           @if (filledBy()) { <p class="dt-muted">{{ filledBy() }}</p> }
+          @if (feesBy()) { <p class="dt-muted">{{ feesBy() }}</p> }
           @if (listingLink(); as id) {
             <p class="dt-muted">Ces conditions sont celles de l’annonce du bien.</p>
             <a class="dt-link" [routerLink]="['/pro/annonces', id]">Voir l’annonce</a>
           }
           @if (canEdit()) {
             <div>
-              @if (filled()) {
-                <ds-button appWriteAction variant="ghost" size="sm" [ariaLabel]="wording().edit" (dsClick)="edit()">Modifier</ds-button>
+              @if (started()) {
+                <ds-button appWriteAction variant="ghost" size="sm" [ariaLabel]="editLabel()" (dsClick)="edit()">Modifier</ds-button>
               } @else {
-                <ds-button appWriteAction variant="marine" size="sm" (dsClick)="edit()">{{ wording().fill }}</ds-button>
+                <ds-button appWriteAction variant="marine" size="sm" (dsClick)="edit()">{{ fillLabel() }}</ds-button>
               }
             </div>
           }
@@ -100,7 +102,7 @@ export class DossierMandateTermsComponent {
   readonly dossierId = input.required<number>();
   /** Type du dossier : vente ou location. La carte se relit s'il change. */
   readonly caseType = input<string | null | undefined>(null);
-  /** Mandat de la fiche : ses honoraires servent au net vendeur. Absents pour un mandat papier ou verbal. */
+  /** Mandat de la fiche : ses honoraires servent au net vendeur tant que la carte n'en donne pas elle-même. */
   readonly mandate = input<DossierMandateTerms | null | undefined>(null);
   /** L'estimation ou les conditions ont changé : l'historique a une ligne de plus. */
   readonly changed = output<void>();
@@ -125,6 +127,24 @@ export class DossierMandateTermsComponent {
     const t = this.terms();
     if (!t) return false;
     return t.kind === 'RENT' ? !!t.conditions && conditionFacts(t.conditions).length > 0 : t.pricing?.estimateLow != null;
+  });
+  /** Mandat de vente conclu hors d'Atlas : ses honoraires se saisissent dans le dossier (EX-CRM-086). */
+  readonly feesEditable = computed(() => { const t = this.terms(); return t?.kind === 'SALE' && !!t.fees?.editable; });
+  /** Honoraires à saisir : aucun n'est connu, ni sur un mandat signé sur Atlas, ni dans le dossier. */
+  readonly feesMissing = computed(() => this.feesEditable() && !this.terms()?.fees?.source);
+  /** Quelque chose est déjà saisi dans la carte : le bouton devient « Modifier ». */
+  readonly started = computed(() => this.filled() || (this.feesEditable() && !this.feesMissing()));
+  readonly editLabel = computed(() => this.feesEditable() ? 'Modifier l’estimation et les honoraires' : this.wording().edit);
+  readonly fillLabel = computed(() => this.feesEditable() ? 'Renseigner l’estimation et les honoraires' : this.wording().fill);
+  readonly feesHint = computed(() => this.feesMissing()
+    ? 'Honoraires non renseignés : sans eux, le net vendeur ne se calcule pas. Pour un mandat signé sur papier ou conclu verbalement, saisissez-les ici.'
+    : '');
+  /** « Honoraires renseignés par Amine le 12 janvier 2027. » */
+  readonly feesBy = computed(() => {
+    const f = this.terms()?.fees;
+    if (!f || f.source !== 'DOSSIER') return '';
+    const parts = ['Honoraires renseignés', f.updatedBy ? `par ${f.updatedBy}` : '', f.updatedAt ? `le ${longDay(f.updatedAt)}` : ''].filter(Boolean);
+    return parts.length > 1 ? `${parts.join(' ')}.` : '';
   });
   /** Une estimation se saisit toujours ; des conditions, seulement sur une annonce de location en vie. */
   readonly canEdit = computed(() => { const t = this.terms(); return !!t && (t.kind === 'SALE' || !!t.conditions?.editable); });

@@ -247,6 +247,129 @@ class JourneyBackendE2ETest extends BaseBackendE2ETest {
         assertThat(s.get("QUALIFIED").openHere()).isEqualTo(2);
     }
 
+    /** SF-03 EX-CRM-090 : la location a ses propres étapes, la vente garde les siennes. */
+    @Test
+    void CA_CRM_51_rentMandatesShowApplicationAndLandlordApproval_notOfferNorCompromise() {
+        // Huit mandats de location : six candidatures, dont deux accords du bailleur, dont un
+        // bail signé et gagné ; deux restés en commercialisation, avec une visite.
+        for (int i = 0; i < 8; i++) {
+            boolean won = i == 0;
+            boolean approved = i < 2;
+            boolean applied = i < 6;
+            String code =
+                    won
+                            ? "CRM_CLOSED_WON"
+                            : approved
+                                    ? "CRM_LANDLORD_APPROVED"
+                                    : applied ? "CRM_APPLICATION_RECEIVED" : "CRM_LISTED";
+            Dossier m =
+                    dossier(
+                            "CRM_MANDATE_RENT",
+                            DossierSource.WEB,
+                            won
+                                    ? DossierStatus.WON
+                                    : applied ? DossierStatus.APPOINTMENT : DossierStatus.QUALIFIED,
+                            code,
+                            30);
+            history(m, "CRM_MANDATE_PENDING", "CRM_MANDATE_SIGNED", "QUALIFIED", 28);
+            history(m, "CRM_MANDATE_SIGNED", "CRM_LISTED", "QUALIFIED", 25);
+            if (applied) {
+                history(m, "CRM_LISTED", "CRM_APPLICATION_RECEIVED", "APPOINTMENT", 12);
+            } else {
+                appointment(m, 15);
+            }
+            if (approved) {
+                history(
+                        m,
+                        "CRM_APPLICATION_RECEIVED",
+                        "CRM_APPLICATION_COMPLETE",
+                        "APPOINTMENT",
+                        9);
+                history(m, "CRM_APPLICATION_COMPLETE", "CRM_LANDLORD_APPROVED", "APPOINTMENT", 6);
+            }
+            if (won) {
+                history(m, "CRM_LANDLORD_APPROVED", "CRM_LEASE_SIGNED", "APPOINTMENT", 4);
+                history(m, "CRM_LEASE_SIGNED", "CRM_CLOSED_WON", "WON", 2);
+            }
+        }
+        entityManager.clear();
+
+        Journey rentOnly = journeys.forOrg(ORG, 3, null, now);
+        // Ni « Offre » ni « Compromis » : aucun dossier de la période ne suit ces étapes.
+        assertThat(rentOnly.steps())
+                .extracting(StepView::key)
+                .containsExactly(
+                        "ARRIVED",
+                        "CONTACTED",
+                        "QUALIFIED",
+                        "VISIT",
+                        "APPLICATION",
+                        "LANDLORD_APPROVAL",
+                        "WON");
+        Map<String, StepView> r = byKey(rentOnly);
+        assertThat(r.get("APPLICATION").label()).isEqualTo("Candidature");
+        assertThat(r.get("LANDLORD_APPROVAL").label()).isEqualTo("Accord du bailleur");
+        assertThat(r.get("APPLICATION").base()).isEqualTo(8);
+        assertThat(r.get("APPLICATION").reached()).isEqualTo(6);
+        // La candidature suit la visite : 8 dossiers ont eu une visite, 6 une candidature.
+        assertThat(r.get("VISIT").reached()).isEqualTo(8);
+        assertThat(r.get("APPLICATION").fromPrevious()).isEqualTo(0.75);
+        assertThat(r.get("APPLICATION").openHere()).isEqualTo(4);
+        assertThat(r.get("LANDLORD_APPROVAL").reached()).isEqualTo(2);
+        assertThat(r.get("LANDLORD_APPROVAL").fromPrevious()).isEqualTo(0.333);
+        assertThat(r.get("LANDLORD_APPROVAL").openHere()).isEqualTo(1);
+        assertThat(r.get("WON").reached()).isEqualTo(1);
+        // Deux dossiers seulement ont atteint l'accord du bailleur : pas de taux sous cinq.
+        assertThat(r.get("WON").fromPrevious()).isNull();
+
+        // Avec six mandats de vente, chaque parcours garde ses étapes et ses dossiers.
+        for (int i = 0; i < 6; i++) {
+            Dossier m =
+                    dossier(
+                            "CRM_MANDATE_SALE",
+                            DossierSource.WEB,
+                            DossierStatus.APPOINTMENT,
+                            "CRM_COMPROMISE_SIGNED",
+                            30);
+            history(m, "CRM_MANDATE_PENDING", "CRM_MANDATE_SIGNED", "QUALIFIED", 28);
+            history(m, "CRM_MANDATE_SIGNED", "CRM_LISTED", "QUALIFIED", 25);
+            history(m, "CRM_LISTED", "CRM_OFFER_RECEIVED", "QUALIFIED", 10);
+            history(m, "CRM_OFFER_RECEIVED", "CRM_COMPROMISE_SIGNED", "QUALIFIED", 5);
+        }
+        entityManager.clear();
+
+        Journey mixed = journeys.forOrg(ORG, 3, null, now);
+        assertThat(mixed.steps())
+                .extracting(StepView::key)
+                .containsExactly(
+                        "ARRIVED",
+                        "CONTACTED",
+                        "QUALIFIED",
+                        "VISIT",
+                        "OFFER",
+                        "COMPROMISE",
+                        "APPLICATION",
+                        "LANDLORD_APPROVAL",
+                        "WON");
+        Map<String, StepView> m = byKey(mixed);
+        assertThat(m.get("OFFER").label()).isEqualTo("Offre");
+        assertThat(m.get("COMPROMISE").label()).isEqualTo("Compromis");
+        assertThat(m.get("OFFER").base()).isEqualTo(6);
+        assertThat(m.get("OFFER").reached()).isEqualTo(6);
+        assertThat(m.get("COMPROMISE").base()).isEqualTo(6);
+        assertThat(m.get("COMPROMISE").reached()).isEqualTo(6);
+        assertThat(m.get("COMPROMISE").fromPrevious()).isEqualTo(1.0);
+        // Les étapes de la location ne bougent pas : un bail signé n'est pas un compromis.
+        assertThat(m.get("APPLICATION").base()).isEqualTo(8);
+        assertThat(m.get("APPLICATION").reached()).isEqualTo(6);
+        assertThat(m.get("APPLICATION").fromPrevious()).isEqualTo(0.75);
+        assertThat(m.get("LANDLORD_APPROVAL").reached()).isEqualTo(2);
+        // « Gagnés » suit la dernière étape de chaque parcours : 6 compromis et 2 accords du
+        // bailleur, dont 1 dossier gagné.
+        assertThat(m.get("WON").base()).isEqualTo(14);
+        assertThat(m.get("WON").fromPrevious()).isEqualTo(0.125);
+    }
+
     @Test
     void breaksDownBySourceAndAgentAndFiltersOnASource() {
         leadCohort();

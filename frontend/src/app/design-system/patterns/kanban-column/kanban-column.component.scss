@@ -280,6 +280,69 @@
     margin-left: auto;
   }
 
+  /* « Déplacer » : le déplacement d'une carte sans la glisser (clavier, lecteur d'écran, écran tactile). */
+  &__move {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--ds-radius-sm);
+    background: transparent;
+    color: var(--ds-text-muted);
+    cursor: pointer;
+
+    &:hover,
+    &[aria-expanded='true'] {
+      border-color: var(--ds-border);
+      background: var(--ds-surface-offset);
+      color: var(--ds-marine);
+    }
+
+    &:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+
+    @media (pointer: coarse) {
+      width: 36px;
+      height: 36px;
+    }
+  }
+
+  &__menu {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--ds-divider);
+  }
+
+  &__menu-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ds-text-muted);
+  }
+
+  &__menu-item {
+    min-height: 32px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: var(--ds-radius-sm);
+    background: transparent;
+    color: var(--ds-text);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible { background: var(--ds-surface-offset); color: var(--ds-marine); }
+    &:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: -2px; }
+
+    @media (pointer: coarse) { min-height: 40px; }
+  }
+
   /* Une date tient sur une ligne ; une échéance en toutes lettres passe à la ligne sans pousser la pastille. */
   &__due {
     display: inline-flex;

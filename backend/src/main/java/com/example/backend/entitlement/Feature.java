@@ -40,8 +40,9 @@ public enum Feature {
     MODULE_MEETING("module.meeting", "Atlas Meeting : réunions d'équipe et absences", true),
     /**
      * Financement de l'acquéreur et solvabilité du locataire (SF-03 EX-CRM-064 à 069) : données
-     * personnelles financières, coupées par défaut ({@code atlas.features.off-by-default}) tant que
-     * la finalité et la durée de conservation ne sont pas validées (loi 09-08).
+     * personnelles financières, fermées tant que la finalité et la durée de conservation ne sont
+     * pas validées (loi 09-08). Module gardé ({@link #guarded()}) : l'oublier dans {@code
+     * atlas.features.off-by-default} ne l'ouvre pas.
      */
     MODULE_DOSSIER_FINANCE(
             "module.dossier_finance",
@@ -93,6 +94,15 @@ public enum Feature {
     }
 
     /** Socle : ne peut pas être désactivé. */
+    /**
+     * Module gardé (SF-03 R-CRM-26) : sans ligne {@code feature_flag}, il reste fermé tant que sa
+     * clé n'est pas écrite dans {@code atlas.features.guarded-open}. Le retirer de la liste des
+     * modules coupés par défaut, ou remplacer cette liste, ne suffit pas à l'ouvrir.
+     */
+    public boolean guarded() {
+        return this == MODULE_DOSSIER_FINANCE;
+    }
+
     public boolean core() {
         return key.startsWith("core.");
     }

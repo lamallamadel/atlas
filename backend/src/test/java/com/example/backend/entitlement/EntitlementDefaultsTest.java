@@ -78,13 +78,78 @@ class EntitlementDefaultsTest {
     }
 
     @Test
-    void emptyListKeepsEveryModuleOn() {
+    void emptyListKeepsEveryModuleOn_exceptTheGuardedOnes() {
         FeatureFlagRepository repo = mock(FeatureFlagRepository.class);
         when(repo.findByOrgId(ORG)).thenReturn(List.of());
         EntitlementService service = new EntitlementService(repo, "");
 
         for (Feature f : Feature.values()) {
-            assertThat(service.isEnabled(ORG, f)).as(f.key()).isTrue();
+            assertThat(service.isEnabled(ORG, f)).as(f.key()).isEqualTo(!f.guarded());
         }
+    }
+
+    /** SF-03 R-CRM-26 : le financement reste fermé quand la liste des modules coupés l'oublie. */
+    @Test
+    void guardedModuleStaysOffWhenTheListForgetsIt() {
+        assertThat(Feature.MODULE_DOSSIER_FINANCE.guarded()).isTrue();
+        FeatureFlagRepository repo = mock(FeatureFlagRepository.class);
+        when(repo.findByOrgId(ORG)).thenReturn(List.of());
+        // La liste remplacée en production, sans la clé du financement.
+        EntitlementService service = new EntitlementService(repo, "module.coop_habitat");
+
+        assertThat(service.isEnabled(ORG, Feature.MODULE_DOSSIER_FINANCE)).isFalse();
+        assertThatThrownBy(() -> service.require(ORG, Feature.MODULE_DOSSIER_FINANCE))
+                .isInstanceOf(FeatureDisabledException.class);
+        assertThat(service.adminView(ORG))
+                .filteredOn(r -> "module.dossier_finance".equals(r.getFeatureKey()))
+                .singleElement()
+                .satisfies(r -> assertThat(r.getEnabled()).isFalse());
+        // Un module ordinaire, lui, reste ouvert hors de la liste.
+        assertThat(service.isEnabled(ORG, Feature.MODULE_MEETING)).isTrue();
+    }
+
+    @Test
+    void guardedModuleOpensForOneAgencyWithItsRow() {
+        FeatureFlagEntity row = new FeatureFlagEntity();
+        row.setOrgId(ORG);
+        row.setFeatureKey("module.dossier_finance");
+        row.setEnabled(true);
+        FeatureFlagRepository repo = mock(FeatureFlagRepository.class);
+        when(repo.findByOrgId(ORG)).thenReturn(List.of(row));
+        when(repo.findByOrgId("autre-agence")).thenReturn(List.of());
+        EntitlementService service = new EntitlementService(repo, "");
+
+        assertThat(service.isEnabled(ORG, Feature.MODULE_DOSSIER_FINANCE)).isTrue();
+        assertThat(service.isEnabled("autre-agence", Feature.MODULE_DOSSIER_FINANCE)).isFalse();
+    }
+
+    @Test
+    void guardedModuleOpensForAllOnlyWhenItsKeyIsWritten() {
+        FeatureFlagRepository repo = mock(FeatureFlagRepository.class);
+        when(repo.findByOrgId(ORG)).thenReturn(List.of());
+
+        assertThat(
+                        new EntitlementService(repo, "", "module.dossier_finance", null)
+                                .isEnabled(ORG, Feature.MODULE_DOSSIER_FINANCE))
+                .isTrue();
+        // Écrite des deux côtés, la clé reste fermée : la liste des modules coupés l'emporte.
+        assertThat(
+                        new EntitlementService(
+                                        repo,
+                                        "module.dossier_finance",
+                                        "module.dossier_finance",
+                                        null)
+                                .isEnabled(ORG, Feature.MODULE_DOSSIER_FINANCE))
+                .isFalse();
+    }
+
+    @Test
+    void productionKeepsTheGuardedListEmpty() {
+        Properties props = new Properties();
+        YamlPropertiesFactoryBean yaml = new YamlPropertiesFactoryBean();
+        yaml.setResources(new ClassPathResource("application.yml"));
+        props.putAll(yaml.getObject());
+        assertThat(props.getProperty("atlas.features.guarded-open"))
+                .isEqualTo("${ATLAS_FEATURES_GUARDED_OPEN:}");
     }
 }

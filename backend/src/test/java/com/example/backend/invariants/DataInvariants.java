@@ -229,7 +229,24 @@ public final class DataInvariants {
                             "SELECT e.id FROM dossier_mandate_estimate e JOIN dossier d ON d.id ="
                                     + " e.dossier_id WHERE e.org_id <> d.org_id OR e.estimate_low <="
                                     + " 0 OR e.estimate_low > e.estimate_high OR d.case_type IS NULL"
-                                    + " OR d.case_type <> 'CRM_MANDATE_SALE'"));
+                                    + " OR d.case_type <> 'CRM_MANDATE_SALE'"),
+                    new Rule(
+                            "honoraires-de-mandat-coherents",
+                            "des honoraires saisis appartiennent à l'agence de leur dossier et ne"
+                                    + " vivent que sur un mandat de vente (SF-03, EX-CRM-086)",
+                            "SELECT f.id FROM dossier_mandate_fee f JOIN dossier d ON d.id ="
+                                    + " f.dossier_id WHERE f.org_id <> d.org_id OR d.case_type IS"
+                                    + " NULL OR d.case_type <> 'CRM_MANDATE_SALE'"),
+                    new Rule(
+                            "candidat-retenu-coherent",
+                            "un candidat retenu relie un mandat de location au dossier d'un"
+                                    + " locataire de la même agence (SF-03, EX-CRM-087)",
+                            "SELECT r.id FROM dossier_retained_candidate r JOIN dossier m ON m.id"
+                                    + " = r.dossier_id JOIN dossier c ON c.id ="
+                                    + " r.candidate_dossier_id WHERE r.org_id <> m.org_id OR"
+                                    + " r.org_id <> c.org_id OR m.case_type IS NULL OR m.case_type"
+                                    + " <> 'CRM_MANDATE_RENT' OR c.case_type IS NULL OR c.case_type"
+                                    + " <> 'CRM_LEAD_RENT'"));
 
     private final JdbcTemplate jdbc;
 

@@ -2,7 +2,15 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
-export type JourneyStepKey = 'ARRIVED' | 'CONTACTED' | 'QUALIFIED' | 'VISIT' | 'OFFER' | 'COMPROMISE' | 'WON';
+/**
+ * Étapes du rapport « Parcours ». Offre et compromis ne se suivent que dans les mandats de vente,
+ * candidature et accord du bailleur que dans les mandats de location (SF-03 EX-CRM-090).
+ */
+export type JourneyStepKey =
+  | 'ARRIVED' | 'CONTACTED' | 'QUALIFIED' | 'VISIT'
+  | 'OFFER' | 'COMPROMISE'
+  | 'APPLICATION' | 'LANDLORD_APPROVAL'
+  | 'WON';
 
 /** Une étape du parcours pour la cohorte de la période. */
 export interface JourneyStep {

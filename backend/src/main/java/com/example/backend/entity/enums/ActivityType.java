@@ -35,5 +35,9 @@ public enum ActivityType {
     /** Financement ou solvabilité effacé (SF-03 EX-CRM-067). */
     FINANCE_ERASED,
     /** Estimation de l'agence ou conditions de location d'un mandat modifiées (EX-CRM-074). */
-    MANDATE_TERMS_UPDATED
+    MANDATE_TERMS_UPDATED,
+    /** Candidat retenu désigné ou remplacé sur un mandat de location (SF-03 EX-CRM-087). */
+    CANDIDATE_RETAINED,
+    /** Candidat retenu retiré d'un mandat de location (SF-03 EX-CRM-087). */
+    CANDIDATE_RELEASED
 }

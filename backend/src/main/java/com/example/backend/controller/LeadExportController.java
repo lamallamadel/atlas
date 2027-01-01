@@ -61,6 +61,15 @@ public class LeadExportController {
             @Parameter(description = "Filter by status (e.g., NEW, QUALIFIED, WON, LOST)")
                     @RequestParam(value = "status", required = false)
                     DossierStatus status,
+            @Parameter(
+                            description =
+                                    "Étape exacte (code de nomenclature, par exemple"
+                                            + " CRM_OFFER_RECEIVED), comme dans la liste")
+                    @RequestParam(value = "statusCode", required = false)
+                    String statusCode,
+            @Parameter(description = "Type de dossier (par exemple CRM_MANDATE_SALE)")
+                    @RequestParam(value = "caseType", required = false)
+                    String caseType,
             @Parameter(description = "Filter by start date (ISO format: yyyy-MM-dd'T'HH:mm:ss)")
                     @RequestParam(value = "startDate", required = false)
                     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
@@ -79,6 +88,8 @@ public class LeadExportController {
                     String columns,
             HttpServletResponse response)
             throws IOException {
+
+        leadExportService.requireReadable(caseType);
 
         List<String> columnList = null;
         if (columns != null && !columns.trim().isEmpty()) {
@@ -99,8 +110,10 @@ public class LeadExportController {
 
         try (Writer writer =
                 new OutputStreamWriter(response.getOutputStream(), StandardCharsets.UTF_8)) {
-            leadExportService.exportLeads(writer, status, startDate, endDate, source, columnList);
-            writer.flush();
+            leadExportService.exportLeads(
+                    writer, status, statusCode, caseType, startDate, endDate, source, columnList);
+            // Rien à vider ici : l'écriture du CSV ferme le flux, et le vider ensuite lève une
+            // erreur après l'envoi du fichier.
         }
     }
 }
