@@ -1,3 +1,10 @@
+# Changelog — pieces-mandat-signe-en-ligne-2027-01-01
+
+- Correction. La pièce « Mandat signé » n'est plus reçue que si les deux parties ont fini de signer le mandat en ligne sur Atlas. Avant, elle passait à « Reçue » avec la mention « Signé sur Atlas le … » dès que le mandat portait une date de signature, donc aussi quand l'agence déclarait une signature sur papier ou passait le dossier à « Mandat signé », sans document ni mention « Vue sur place » (contraire à R-CRM-15).
+- Effet pour l'agence : sur un mandat signé sur papier, la pièce redevient « Attendue » tant que le scan du mandat n'est pas déposé ou que l'agent ne la déclare pas « Vue sur place ». La jauge « Pièces reçues : N sur M » de la fiche et de la liste baisse d'autant. Rien n'est supprimé, aucune étape n'est bloquée (R-CRM-14).
+- Serveur : `DossierPieceService` lit `mandate_document.completed_at` au lieu de `mandate.signed_at`. Aucune migration, aucun changement d'API.
+- Tests : `DossierPiecesBackendE2ETest` couvre le mandat signé en ligne, la signature papier déclarée et la signature en ligne par une seule partie, sur la fiche et dans le résumé de la liste.
+
 # Changelog — agents-ia-sf33-lot-1-ecran-2026-12-31
 
 - Nouvel écran « Agents IA » (`/pro/agents-ia`, menu Administration, palette de commandes) pour l'administrateur et le manager d'une agence : une carte par agent IA (assistant du portail, suivi des leads, estimation du bien, diffusion des annonces) avec son état, ce qu'il fait et ne fait jamais, ce qu'il attend et le lien pour le lever, plus la consommation du mois (requêtes d'IA, messages) et une carte Atlas IA.
