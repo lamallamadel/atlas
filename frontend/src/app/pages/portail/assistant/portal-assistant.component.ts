@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, OnInit, Output, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { DsIconComponent } from '../../../design-system/icons/ds-icon.component';
 import { TranslatePipe } from '../../../i18n/t.pipe';
 import { PortalI18nService } from '../../../i18n/portal-i18n.service';
 import { FilterState, Listing, PortailService } from '../../../services/portail.service';
-import { AssistantStep, AssistantTrial, PortalAssistantConfig, PortalAssistantService } from '../../../services/portal-assistant.service';
-import { PUBLIC_CONTACT_CONSENT_TEXT, publicLeadErrorMessage } from '../../../services/vitrine.service';
+import { ASSISTANT_CONSENT_VERSION, AssistantStep, AssistantTrial, PortalAssistantConfig, PortalAssistantService } from '../../../services/portal-assistant.service';
+import { publicLeadErrorMessage } from '../../../services/vitrine.service';
 import { FactTopic, TOPIC_CODE, budgetPresets, factAnswer, stepsOf } from './assistant-answers';
 import { budgetOf, cityOf, namesProperty, noPreference, roomsOf, topicsOf, transactionOf, wantsContact, wantsSearch, wantsVisit } from './assistant-understanding';
 
@@ -61,7 +62,7 @@ const TOPICS: { topic: FactTopic; label: string }[] = [
   selector: 'app-portal-assistant',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, TranslatePipe, DsIconComponent],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, TranslatePipe, DsIconComponent],
   templateUrl: './portal-assistant.component.html',
   styleUrl: './portal-assistant.component.scss',
   host: { '[class.pa-embedded]': '!!trialSig()' },
@@ -120,7 +121,6 @@ export class PortalAssistantComponent implements OnInit {
   readonly searching = computed(() => ['tx', 'city', 'budget', 'rooms'].includes(this.step()));
   readonly sending = signal(false);
   readonly error = signal('');
-  readonly consentText = PUBLIC_CONTACT_CONSENT_TEXT;
 
   question = '';
   form = { name: '', phone: '', email: '', consent: false };
@@ -159,6 +159,28 @@ export class PortalAssistantComponent implements OnInit {
     if (!l) return '';
     return l.agency?.name ?? (l.privateSeller ? this.i18n.t('son propriétaire') : l.agent.agency);
   });
+
+  /**
+   * Qui la case d'accord nomme (EX-AGT-042) : l'agence par son nom, un particulier sans son nom.
+   * Mêmes mots que le serveur (`ConsentProof.assistantContact`), qui les garde en preuve.
+   */
+  private readonly advertiser = computed(() => {
+    const l = this.listingSig();
+    if (!l) return '';
+    if (l.privateSeller) return this.i18n.t('le particulier qui publie cette annonce');
+    return l.agency?.name?.trim() || this.i18n.t('l’agence qui publie cette annonce');
+  });
+
+  /** La case d'accord. Changer ce texte, c'est changer sa version, ici et dans `ConsentProof`. */
+  readonly consentText = computed(() =>
+    this.i18n.t('J’accepte d’être recontacté(e) par {annonceur} au sujet de ma demande, par téléphone, WhatsApp ou e-mail.', { annonceur: this.advertiser() }));
+
+  /**
+   * « Être recontacté(e) » reste à portée pendant une recherche et devant ses résultats, dès
+   * qu'une annonce est choisie (EX-AGT-044). Le menu de l'annonce le porte déjà ; le formulaire
+   * ouvert et la demande partie n'en ont plus besoin.
+   */
+  readonly contactInReach = computed(() => this.inScope() && (this.searching() || this.step() === 'results'));
 
   readonly budgets = computed(() => budgetPresets(this.criteria.tx === 'location' ? 'location' : 'vente'));
 
@@ -353,6 +375,8 @@ export class PortalAssistantComponent implements OnInit {
     // Demande en cours d'envoi : la conversation est déjà partie, le texte attend dans la saisie.
     if (!q || this.sending()) return;
     this.question = '';
+    // Au milieu d'une recherche, demander à être rappelé n'est pas une réponse à la question posée.
+    if (this.searching() && this.inScope() && wantsContact(q)) return this.startContact(q);
     switch (this.step()) {
       case 'tx': return this.typedTx(q);
       case 'city': return this.typedCity(q);
@@ -619,6 +643,8 @@ export class PortalAssistantComponent implements OnInit {
       phone: this.form.phone.trim() || null,
       email: this.form.email.trim() || null,
       consent: this.form.consent,
+      // La case que cette fenêtre a montrée : le serveur ne garde de preuve que pour celle-là.
+      consentVersion: ASSISTANT_CONSENT_VERSION,
       language: this.i18n.lang(),
       criteria: tx ? {
         transaction: tx === 'vente' ? 'SALE' : 'RENT',
@@ -639,6 +665,10 @@ export class PortalAssistantComponent implements OnInit {
         // L'agence a éteint son assistant pendant la conversation : rien n'est transmis.
         if (err?.status === 409 && String(err?.error?.detail ?? '').startsWith('ASSISTANT_OFF')) {
           this.toContactForm();
+          return;
+        }
+        if (String(err?.error?.detail ?? '').startsWith('CONSENT_TEXT_OUTDATED')) {
+          this.error.set(this.i18n.t('Le texte d’accord a changé. Rechargez la page, puis renvoyez votre demande.'));
           return;
         }
         this.error.set(publicLeadErrorMessage(err));

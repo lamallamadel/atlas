@@ -428,6 +428,216 @@ describe('PortalAssistantComponent', () => {
     expect(button(el, 'Voir tous les résultats')).toBeUndefined();
   });
 
+  // EX-AGT-044 : dès qu'une annonce est choisie, « Être recontacté(e) » reste à portée à chaque étape.
+  const CONTACT = 'Être recontacté(e)';
+  const FACETS = { cities: ['Rabat', 'Tanger'], categories: [], districts: [] };
+
+  it('keeps « Être recontacté(e) » within reach at every step of a search started from a listing (EX-AGT-044)', () => {
+    const fixture = create(ATLAS);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    const offered = () => { fixture.detectChanges(); return !!button(el, CONTACT); };
+    expect(offered()).toBe(true);
+    button(el, 'Chercher un autre bien').click();
+    // Acheter ou louer.
+    expect(offered()).toBe(true);
+    // Ce n'est pas une réponse à la question posée : le bouton reste hors du groupe des choix.
+    expect(button(el, CONTACT).closest('[role="group"]')).toBeNull();
+    button(el, 'Acheter').click();
+    httpMock.expectOne(r => r.url === '/api/v1/portal/facets').flush(FACETS);
+    // Ville.
+    expect(offered()).toBe(true);
+    button(el, 'Rabat').click();
+    // Budget.
+    expect(offered()).toBe(true);
+    button(el, 'Sans limite').click();
+    // Pièces.
+    expect(offered()).toBe(true);
+    button(el, 'Peu importe').click();
+    httpMock.expectOne(r => r.url === '/api/v1/portal/assistant/annonces').flush({ content: [], totalElements: 0 });
+    // Résultats.
+    expect(offered()).toBe(true);
+
+    // Le bouton ouvre le passage de main sur l'annonce de la page, pas sur un résultat.
+    button(el, CONTACT).click();
+    fixture.detectChanges();
+    receives(fixture);
+    expect(el.querySelector('#pa-name')).not.toBeNull();
+    expect(text(el)).toContain('seront transmises à Agence Océan');
+    // Formulaire ouvert : le bouton n'a plus lieu d'être.
+    expect(button(el, CONTACT)).toBeUndefined();
+  });
+
+  it('hands over from the middle of a search with what the visitor already chose, and stops offering it once sent', async () => {
+    const fixture = create(ATLAS);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    button(el, 'Chercher un autre bien').click();
+    fixture.detectChanges();
+    button(el, 'Louer').click();
+    httpMock.expectOne(r => r.url === '/api/v1/portal/facets').flush(FACETS);
+    fixture.detectChanges();
+    button(el, CONTACT).click();
+    fixture.detectChanges();
+    receives(fixture);
+    const body = await handBody(fixture);
+    expect(body.annonceId).toBe(42);
+    expect(body.criteria).toEqual({ transaction: 'RENT', city: null, budgetMax: null, rooms: null });
+    fixture.detectChanges();
+    // Demande partie : la redemander créerait une seconde demande.
+    expect(button(el, CONTACT)).toBeUndefined();
+    expect(button(el, 'Autre chose')).toBeDefined();
+  });
+
+  it('understands a typed request to be called back in the middle of a search', async () => {
+    const fixture = create(ATLAS);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    button(el, 'Chercher un autre bien').click();
+    fixture.detectChanges();
+    await type(fixture, 'Rappelez-moi plutôt');
+    receives(fixture);
+    expect(el.querySelector('#pa-name')).not.toBeNull();
+    expect(text(el)).toContain('Avec votre accord, je transmets votre demande et cette conversation à Agence Océan.');
+  });
+
+  it('does not offer « Être recontacté(e) » while no listing is chosen', () => {
+    const fixture = create(ATLAS, null);
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    const offered = () => { fixture.detectChanges(); return !!button(el, CONTACT); };
+    expect(offered()).toBe(false);
+    button(el, 'Chercher un bien').click();
+    expect(offered()).toBe(false);
+    button(el, 'Acheter').click();
+    httpMock.expectOne(r => r.url === '/api/v1/portal/facets').flush(FACETS);
+    expect(offered()).toBe(false);
+    button(el, 'Rabat').click();
+    expect(offered()).toBe(false);
+    button(el, 'Sans limite').click();
+    expect(offered()).toBe(false);
+    button(el, 'Peu importe').click();
+    httpMock.expectOne(r => r.url === '/api/v1/portal/assistant/annonces').flush({ content: [], totalElements: 0 });
+    expect(offered()).toBe(false);
+  });
+
+  it('does not offer « Être recontacté(e) » on an agency domain for another agency\'s listing', () => {
+    const fixture = create({ enabled: true, mode: 'AGENCY', ai: false, agencyKey: 'other123', agencyName: 'Immo Assist' });
+    openPanel(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    button(el, 'Chercher un bien').click();
+    fixture.detectChanges();
+    expect(button(el, 'Acheter')).toBeDefined();
+    expect(button(el, CONTACT)).toBeUndefined();
+  });
+
+  it('keeps the contact form of the listing within reach instead, when its agency does not receive through the assistant', () => {
+    const fixture = create(ATLAS);
+    const el: HTMLElement = fixture.nativeElement;
+    let asked = 0;
+    fixture.componentInstance.contactFormRequested.subscribe(() => asked++);
+    openPanel(fixture);
+    button(el, CONTACT).click();
+    fixture.detectChanges();
+    receives(fixture, false);
+    button(el, 'Chercher un autre bien').click();
+    fixture.detectChanges();
+    // Pas de passage de main qui ramènerait au même refus : le formulaire de la fiche à la place.
+    expect(button(el, CONTACT)).toBeUndefined();
+    button(el, 'Ouvrir le formulaire de contact').click();
+    fixture.detectChanges();
+    expect(asked).toBe(1);
+  });
+
+  // EX-AGT-042 (CA-AGT-021) : la case d'accord nomme l'annonceur, et la fenêtre dit au serveur
+  // quelle case elle a montrée.
+  const consentBox = (el: HTMLElement) => text(el.querySelector('.at-consent-label') as HTMLElement).trim();
+  const PRIVATE: Listing = {
+    ...LISTING, agency: null, privateSeller: true,
+    agent: { name: 'Particulier', agency: 'Annonce publiée par le propriétaire', initials: 'P' },
+  };
+
+  function openForm(fixture: ReturnType<typeof create>) {
+    openPanel(fixture);
+    button(fixture.nativeElement, CONTACT).click();
+    fixture.detectChanges();
+    receives(fixture);
+  }
+
+  function inArabic(fixture: ReturnType<typeof create>) {
+    const i18n = TestBed.inject(PortalI18nService);
+    i18n.lang.set('ar');
+    i18n.active.set(true);
+    fixture.detectChanges();
+    return () => { i18n.lang.set('fr'); i18n.active.set(false); };
+  }
+
+  it('names the agency in the consent box, and tells the server which text it showed (CA-AGT-021)', async () => {
+    const fixture = create(ATLAS);
+    openForm(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    expect(consentBox(el)).toBe('J’accepte d’être recontacté(e) par Agence Océan au sujet de ma demande, par téléphone, WhatsApp ou e-mail.');
+    const body = await handBody(fixture);
+    expect(body.consent).toBe(true);
+    expect(body.consentVersion).toBe('ASSISTANT_CONTACT_V1');
+    expect(body.language).toBe('fr');
+  });
+
+  it('says « le particulier qui publie cette annonce » in the consent box of a private seller, never a name (CA-AGT-021)', () => {
+    const fixture = create(ATLAS, PRIVATE);
+    openForm(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    expect(consentBox(el)).toBe('J’accepte d’être recontacté(e) par le particulier qui publie cette annonce au sujet de ma demande, par téléphone, WhatsApp ou e-mail.');
+    expect(consentBox(el)).not.toContain('Particulier');
+  });
+
+  it('says « l’agence qui publie cette annonce » when the agency has no public page to name', () => {
+    const fixture = create(ATLAS, { ...LISTING, agency: null, agent: { name: 'Agence', agency: 'Agence', initials: 'A' } });
+    openForm(fixture);
+    expect(consentBox(fixture.nativeElement)).toBe('J’accepte d’être recontacté(e) par l’agence qui publie cette annonce au sujet de ma demande, par téléphone, WhatsApp ou e-mail.');
+  });
+
+  // Mot pour mot le texte que le serveur garde en preuve (`ConsentProof.ASSISTANT_CONTACT_AR`).
+  it('writes the consent box in Arabic, the agency name left as it is', () => {
+    const fixture = create(ATLAS);
+    openForm(fixture);
+    const french = inArabic(fixture);
+    expect(consentBox(fixture.nativeElement)).toBe('أوافق على أن يتواصل معي Agence Océan بخصوص طلبي، عبر الهاتف أو واتساب أو البريد الإلكتروني.');
+    french();
+  });
+
+  it('writes the consent box of a private seller in Arabic', () => {
+    const fixture = create(ATLAS, PRIVATE);
+    openForm(fixture);
+    const french = inArabic(fixture);
+    expect(consentBox(fixture.nativeElement)).toBe('أوافق على أن يتواصل معي الشخص الذي نشر هذا الإعلان بخصوص طلبي، عبر الهاتف أو واتساب أو البريد الإلكتروني.');
+    french();
+  });
+
+  it('asks the visitor to reload the page when the server no longer keeps the consent text shown', async () => {
+    const fixture = create(ATLAS);
+    openForm(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    await fixture.whenStable();
+    const name = el.querySelector<HTMLInputElement>('#pa-name')!;
+    name.value = 'Karim E.'; name.dispatchEvent(new Event('input'));
+    const phone = el.querySelector<HTMLInputElement>('#pa-phone')!;
+    phone.value = '+212622334455'; phone.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    button(el, 'Transmettre ma demande').click();
+    httpMock.expectOne('/api/v1/portal/assistant/handoff').flush(
+      { detail: 'CONSENT_TEXT_OUTDATED: le texte d\'accord a changé. Rechargez la page, puis renvoyez votre demande.' },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    fixture.detectChanges();
+    expect(text(el.querySelector('[role="alert"]') as HTMLElement)).toContain('Le texte d’accord a changé. Rechargez la page, puis renvoyez votre demande.');
+    // Rien n'est parti : les coordonnées restent dans le formulaire.
+    expect(el.querySelector<HTMLInputElement>('#pa-name')!.value).toBe('Karim E.');
+  });
+
   it('counts the conversation once per visit, at the first opening', () => {
     const fixture = create(ATLAS);
     button(fixture.nativeElement, 'Une question ? L’assistant répond').click();

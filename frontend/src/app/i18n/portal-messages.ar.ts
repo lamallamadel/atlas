@@ -512,6 +512,13 @@ export const PORTAL_AR: Record<string, string> = {
   'La recherche n’a pas répondu. Réessayez dans un instant.': 'لم يستجب البحث. أعد المحاولة بعد لحظة.',
   'Pour cette annonce, utilisez le formulaire de contact de la fiche.': 'بخصوص هذا الإعلان، استعمل استمارة الاتصال الموجودة في البطاقة.',
   'Ouvrir le formulaire de contact': 'فتح استمارة الاتصال',
+  // Case d'accord de l'assistant (SF-33, EX-AGT-042) : mot pour mot `ConsentProof.ASSISTANT_CONTACT_AR`,
+  // que le serveur garde en preuve. Changer ces textes change la version, ici et côté serveur.
+  'J’accepte d’être recontacté(e) par {annonceur} au sujet de ma demande, par téléphone, WhatsApp ou e-mail.':
+    'أوافق على أن يتواصل معي {annonceur} بخصوص طلبي، عبر الهاتف أو واتساب أو البريد الإلكتروني.',
+  'le particulier qui publie cette annonce': 'الشخص الذي نشر هذا الإعلان',
+  'l’agence qui publie cette annonce': 'الوكالة التي نشرت هذا الإعلان',
+  'Le texte d’accord a changé. Rechargez la page, puis renvoyez votre demande.': 'تغيّر نص الموافقة. أعد تحميل الصفحة ثم أرسل طلبك من جديد.',
   'L’assistant n’est plus disponible aujourd’hui. Pour joindre un annonceur, utilisez le formulaire de contact de sa fiche.': 'المساعد غير متاح اليوم. للتواصل مع صاحب إعلان، استعمل استمارة الاتصال الموجودة في بطاقته.',
   'C’est transmis à {annonceur}. Vous serez recontacté(e) par téléphone, WhatsApp ou e-mail.':
     'تم الإرسال إلى {annonceur}. سيتم التواصل معك عبر الهاتف أو واتساب أو البريد الإلكتروني.',

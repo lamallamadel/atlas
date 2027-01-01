@@ -40,6 +40,12 @@ export interface AssistantStep {
   text?: string;
 }
 
+/**
+ * Version de la case d'accord que la fenêtre affiche (SF-33, EX-AGT-042), la même que
+ * `ConsentProof.ASSISTANT_CONTACT_VERSION` côté serveur. Un changement de formulation change les deux.
+ */
+export const ASSISTANT_CONSENT_VERSION = 'ASSISTANT_CONTACT_V1';
+
 /** Corps de `POST /api/v1/portal/assistant/handoff`. */
 export interface AssistantHandoff {
   annonceId: number;
@@ -47,6 +53,8 @@ export interface AssistantHandoff {
   phone: string | null;
   email: string | null;
   consent: boolean;
+  /** Version de la case d'accord montrée ; une autre que celle du serveur est refusée (400). */
+  consentVersion: string;
   language: string;
   criteria: AssistantCriteria | null;
   steps: AssistantStep[];

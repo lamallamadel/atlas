@@ -208,6 +208,7 @@ class AgentPreviewBackendE2ETest extends BaseBackendE2ETest {
         real.put("name", "Visiteur Essai");
         real.put("phone", PHONE);
         real.put("consent", true);
+        real.put("consentVersion", "ASSISTANT_CONTACT_V1");
         mockMvc.perform(
                         post("/api/v1/portal/assistant/handoff")
                                 .contentType(MediaType.APPLICATION_JSON)

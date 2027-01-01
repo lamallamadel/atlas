@@ -34,6 +34,34 @@ public final class ConsentProof {
     public static final String PUBLIC_CONTACT_AR =
             "أوافق على أن يُتواصل معي بخصوص طلبي عبر الهاتف أو واتساب أو البريد الإلكتروني.";
 
+    /**
+     * Case « être recontacté » de l'assistant du portail (SF-33, EX-AGT-042) : elle nomme
+     * l'annonceur. Une agence par son nom ; un particulier sans son nom.
+     */
+    public static final String ASSISTANT_CONTACT_VERSION = "ASSISTANT_CONTACT_V1";
+
+    private static final String ADVERTISER = "{annonceur}";
+
+    public static final String ASSISTANT_CONTACT_FR =
+            "J’accepte d’être recontacté(e) par {annonceur} au sujet de ma demande, par"
+                    + " téléphone, WhatsApp ou e-mail.";
+
+    /** Traduction affichée par la fenêtre en arabe ({@code PORTAL_AR}), mot pour mot. */
+    public static final String ASSISTANT_CONTACT_AR =
+            "أوافق على أن يتواصل معي {annonceur} بخصوص طلبي، عبر الهاتف أو واتساب أو البريد"
+                    + " الإلكتروني.";
+
+    public static final String PRIVATE_SELLER_FR = "le particulier qui publie cette annonce";
+    public static final String PRIVATE_SELLER_AR = "الشخص الذي نشر هذا الإعلان";
+
+    /** Agence sans fiche publique sur le portail : la fenêtre n'a pas de nom à montrer. */
+    public static final String UNNAMED_AGENCY_FR = "l’agence qui publie cette annonce";
+
+    public static final String UNNAMED_AGENCY_AR = "الوكالة التي نشرت هذا الإعلان";
+
+    /** Le texte qu'une case a montré, et sa version : ce que la preuve garde. */
+    public record Shown(String text, String version) {}
+
     /** Page publique du lien de confirmation (double opt-in). */
     public static final String CLIENT_LINK_VERSION = "CLIENT_LINK_V1";
 
@@ -74,6 +102,26 @@ public final class ConsentProof {
 
     public static String publicContact(String language) {
         return AR.equals(language) ? PUBLIC_CONTACT_AR : PUBLIC_CONTACT_FR;
+    }
+
+    /**
+     * Case de l'assistant du portail, telle que la fenêtre l'affiche pour cette annonce.
+     *
+     * @param agencyName nom public de l'agence ; ignoré pour un particulier
+     * @param privateSeller annonce publiée par un particulier
+     */
+    public static String assistantContact(
+            String language, String agencyName, boolean privateSeller) {
+        boolean arabic = AR.equals(language);
+        String who;
+        if (privateSeller) {
+            who = arabic ? PRIVATE_SELLER_AR : PRIVATE_SELLER_FR;
+        } else if (agencyName == null || agencyName.isBlank()) {
+            who = arabic ? UNNAMED_AGENCY_AR : UNNAMED_AGENCY_FR;
+        } else {
+            who = agencyName.strip();
+        }
+        return (arabic ? ASSISTANT_CONTACT_AR : ASSISTANT_CONTACT_FR).replace(ADVERTISER, who);
     }
 
     public static void put(Map<String, Object> meta, String text, String version, String lang) {

@@ -121,6 +121,20 @@ public class PublicLeadService {
     @Transactional
     public Long createLead(
             PortalLeadRequest request, String ipAddress, String userAgent, boolean announce) {
+        return createLead(request, ipAddress, userAgent, announce, null);
+    }
+
+    /**
+     * @param shown la case d'accord que l'écran a montrée, quand ce n'est pas celle du formulaire
+     *     de contact (assistant du portail, SF-33 EX-AGT-042) ; null pour la case du formulaire
+     */
+    @Transactional
+    public Long createLead(
+            PortalLeadRequest request,
+            String ipAddress,
+            String userAgent,
+            boolean announce,
+            ConsentProof.Shown shown) {
         if (!Boolean.TRUE.equals(request.getConsent())) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -171,7 +185,8 @@ public class PublicLeadService {
                         annonceId,
                         ipAddress,
                         userAgent,
-                        announce);
+                        announce,
+                        shown);
         // Parrainage (SF-14) : le code d'une demande de démo est enregistré après validation.
         if (annonceId == null
                 && "CRM_LEAD_B2B_DEMO".equals(caseType)
@@ -229,7 +244,8 @@ public class PublicLeadService {
                 null,
                 ipAddress,
                 userAgent,
-                false);
+                false,
+                null);
     }
 
     private Long persistLead(
@@ -243,7 +259,8 @@ public class PublicLeadService {
             Long annonceId,
             String ipAddress,
             String userAgent,
-            boolean announce) {
+            boolean announce,
+            ConsentProof.Shown shown) {
         String previousOrg = TenantContext.getOrgId();
         TenantContext.setOrgId(orgId);
         try {
@@ -291,6 +308,7 @@ public class PublicLeadService {
                     email,
                     source,
                     ConsentProof.language(request.getLanguage()),
+                    shown,
                     ipAddress,
                     userAgent);
             if (announce) {
@@ -318,8 +336,16 @@ public class PublicLeadService {
             String email,
             String source,
             String language,
+            ConsentProof.Shown shown,
             String ipAddress,
             String userAgent) {
+        // Le texte lu, dans la langue affichée (SF-31, EX-QDD-030) : la case du formulaire de
+        // contact, ou celle que l'appelant dit avoir montrée.
+        ConsentProof.Shown read =
+                shown != null
+                        ? shown
+                        : new ConsentProof.Shown(
+                                ConsentProof.publicContact(language), CONSENT_TEXT_VERSION);
         List<ConsentementChannel> channels = new ArrayList<>();
         if (phone != null) {
             channels.add(ConsentementChannel.PHONE);
@@ -332,9 +358,7 @@ public class PublicLeadService {
         for (ConsentementChannel channel : channels) {
             Map<String, Object> meta = new HashMap<>();
             meta.put("source", source + "_FORM");
-            // Le texte lu, dans la langue affichée (SF-31, EX-QDD-030).
-            ConsentProof.put(
-                    meta, ConsentProof.publicContact(language), CONSENT_TEXT_VERSION, language);
+            ConsentProof.put(meta, read.text(), read.version(), language);
             meta.put("ipAddress", ipAddress);
             meta.put("userAgent", userAgent);
             meta.put("grantedAt", now);

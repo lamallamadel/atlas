@@ -9,6 +9,7 @@ import com.example.backend.dto.PublicAnnonceResponse;
 import com.example.backend.entity.Annonce;
 import com.example.backend.portal.PortalAnnonceSearch;
 import com.example.backend.service.AnnonceService;
+import com.example.backend.service.ConsentProof;
 import com.example.backend.service.CustomDomainService;
 import com.example.backend.service.PublicLeadService;
 import jakarta.validation.Valid;
@@ -111,6 +112,7 @@ public class PortalAssistantService {
             @Size(max = 50) String phone,
             @Email @Size(max = 255) String email,
             Boolean consent,
+            @Size(max = 40) String consentVersion,
             @Size(max = 10) String language,
             @Valid Criteria criteria,
             @Size(max = 40) List<@Valid @NotNull Step> steps) {}
@@ -274,6 +276,11 @@ public class PortalAssistantService {
      * l'annonce n'est pas visible d'ici ; 409 {@code ASSISTANT_OFF} quand l'agence de l'annonce a
      * éteint son assistant, est suspendue, en lecture seule, ou n'a pas le module (R-AGT-27) : ses
      * annonces restent citées, le visiteur passe par le formulaire de contact de la fiche.
+     *
+     * <p>La preuve d'accord garde la case que la fenêtre a montrée (EX-AGT-042) : le texte qui
+     * nomme l'annonceur, écrit par le serveur, et sa version. La fenêtre dit quelle version elle a
+     * affichée ; si ce n'est pas celle en vigueur, 400 {@code CONSENT_TEXT_OUTDATED} et rien n'est
+     * gardé : le serveur n'atteste pas un texte qu'il n'a pas écrit.
      */
     @Transactional
     public Handoff handoff(HandoffRequest request, String host, String ip, String userAgent) {
@@ -295,13 +302,32 @@ public class PortalAssistantService {
         lead.setMessage(
                 handoffText(
                         PublicAnnonceResponse.from(annonce), request.criteria(), request.steps()));
-        leads.createLead(lead, ip, userAgent, true);
-        if (isOwner(annonce)) {
-            return new Handoff(null, annonce.getOrgId());
+        boolean owner = isOwner(annonce);
+        String agency =
+                owner ? null : brands.brand(annonce.getOrgId()).map(AgencyBrand::name).orElse(null);
+        leads.createLead(lead, ip, userAgent, true, consentShown(request, agency, owner));
+        return new Handoff(agency, annonce.getOrgId());
+    }
+
+    /**
+     * La case cochée, pour la preuve. Sans case cochée, rien ici : {@code CONSENT_REQUIRED} est dit
+     * par la création de la demande.
+     */
+    private static ConsentProof.Shown consentShown(
+            HandoffRequest request, String agency, boolean owner) {
+        if (!Boolean.TRUE.equals(request.consent())) {
+            return null;
         }
-        return new Handoff(
-                brands.brand(annonce.getOrgId()).map(AgencyBrand::name).orElse(null),
-                annonce.getOrgId());
+        if (!ConsentProof.ASSISTANT_CONTACT_VERSION.equals(request.consentVersion())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "CONSENT_TEXT_OUTDATED: le texte d'accord a changé. Rechargez la page, puis"
+                            + " renvoyez votre demande.");
+        }
+        return new ConsentProof.Shown(
+                ConsentProof.assistantContact(
+                        ConsentProof.language(request.language()), agency, owner),
+                ConsentProof.ASSISTANT_CONTACT_VERSION);
     }
 
     /**
