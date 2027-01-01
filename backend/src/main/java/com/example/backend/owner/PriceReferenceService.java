@@ -124,17 +124,79 @@ public class PriceReferenceService {
                                                     .equalsIgnoreCase(districtOf(a, districts)))
                             .toList();
             if (district.size() >= MIN_COMPARABLES) {
-                return reference("DISTRICT", p.getDistrict().trim(), district, p, rent);
+                return reference(
+                        "DISTRICT", p.getDistrict().trim(), district, p.getSurface(), rent);
             }
         }
         if (sameType.size() >= MIN_COMPARABLES) {
-            return reference("CITY", p.getCity(), sameType, p, rent);
+            return reference("CITY", p.getCity(), sameType, p.getSurface(), rent);
         }
         return PriceReference.unavailable(sameType.size());
     }
 
+    /**
+     * Fourchette du quartier d'une annonce, calculée sans elle ni les autres annonces du même bien
+     * (SF-33, EX-AGT-100). Vide sans ville, surface, quartier ou {@value #MIN_COMPARABLES}
+     * références dans le quartier : pas de repli sur la ville, une alerte de prix ne se tire pas
+     * d'une comparaison aussi large.
+     */
+    @Transactional(readOnly = true)
+    public java.util.Optional<PriceReference> districtReferenceFor(Annonce a) {
+        if (a.getCity() == null
+                || a.getCity().isBlank()
+                || a.getSurface() == null
+                || a.getSurface() <= 0
+                || a.getType() == null) {
+            return java.util.Optional.empty();
+        }
+        boolean rent;
+        Collection<AnnonceType> types;
+        switch (a.getType()) {
+            case SALE -> {
+                rent = false;
+                types = List.of(AnnonceType.SALE);
+            }
+            case RENT, RENTAL, LEASE -> {
+                rent = true;
+                types = List.of(AnnonceType.RENT, AnnonceType.RENTAL, AnnonceType.LEASE);
+            }
+            default -> {
+                return java.util.Optional.empty();
+            }
+        }
+        List<Annonce> city =
+                orgScope.unfiltered(
+                        () ->
+                                annonces.findPublishedPricedInCity(
+                                        AnnonceStatus.PUBLISHED, a.getCity(), types));
+        List<Annonce> withSelf = new ArrayList<>(city);
+        withSelf.add(a);
+        Map<Long, String> districts = districtsOf(withSelf);
+        String district = districtOf(a, districts);
+        if (district.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        List<Annonce> refs =
+                onePerProperty(
+                        city.stream()
+                                .filter(x -> !Objects.equals(x.getId(), a.getId()))
+                                .filter(
+                                        x ->
+                                                a.getPropertyId() == null
+                                                        || !Objects.equals(
+                                                                x.getPropertyId(),
+                                                                a.getPropertyId()))
+                                .filter(x -> sameCategory(a.getCategory(), x.getCategory()))
+                                .filter(x -> district.equalsIgnoreCase(districtOf(x, districts)))
+                                .toList());
+        if (refs.size() < MIN_COMPARABLES) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of(reference("DISTRICT", district, refs, a.getSurface(), rent));
+    }
+
     private PriceReference reference(
-            String scope, String area, List<Annonce> refs, PropertyEntity p, boolean rent) {
+            String scope, String area, List<Annonce> refs, double surface, boolean rent) {
         List<Double> perM2 =
                 refs.stream()
                         .map(a -> a.getPrice().doubleValue() / a.getSurface())
@@ -143,7 +205,6 @@ public class PriceReferenceService {
         double q1 = quantile(perM2, 0.25);
         double q2 = quantile(perM2, 0.5);
         double q3 = quantile(perM2, 0.75);
-        double surface = p.getSurface();
         int step = rent ? 100 : 10_000;
         return new PriceReference(
                 true,

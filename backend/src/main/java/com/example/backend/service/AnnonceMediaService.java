@@ -39,6 +39,21 @@ public class AnnonceMediaService {
 
     private final SuspendedOrganizations suspended;
 
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setEventPublisher(org.springframework.context.ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
+
+    /** Le nombre de photos a changé : contrôles de diffusion à refaire (SF-33, EX-AGT-100). */
+    private void requestListingCheck(String orgId, Long annonceId) {
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(
+                    new com.example.backend.listingalert.ListingCheckRequested(orgId, annonceId));
+        }
+    }
+
     public AnnonceMediaService(
             AnnonceRepository annonceRepository,
             AnnonceMediaRepository mediaRepository,
@@ -127,6 +142,7 @@ public class AnnonceMediaService {
             saved.add(mediaRepository.save(media));
         }
         log.info("{} photo(s) importée(s) pour l'annonce {}", saved.size(), annonceId);
+        requestListingCheck(annonce.getOrgId(), annonceId);
         return saved.stream().map(AnnonceMediaService::toResponse).toList();
     }
 
@@ -172,6 +188,7 @@ public class AnnonceMediaService {
     public void delete(Long annonceId, Long mediaId) {
         AnnonceMedia media = requireMedia(annonceId, mediaId);
         mediaRepository.delete(media);
+        requestListingCheck(media.getOrgId(), annonceId);
         if (media.getStoragePath() != null) {
             try {
                 fileStorageStrategy.delete(media.getStoragePath());

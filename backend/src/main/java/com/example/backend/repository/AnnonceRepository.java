@@ -149,4 +149,20 @@ public interface AnnonceRepository
             @Param("city") String city,
             @Param("types")
                     java.util.Collection<com.example.backend.entity.enums.AnnonceType> types);
+
+    /**
+     * Autres annonces de l'agence dans le même statut, même ville, même transaction et même surface
+     * : candidates au doublon, l'adresse se compare ensuite (SF-33, EX-AGT-100).
+     */
+    @Query(
+            "select a from Annonce a where a.orgId = :orgId and a.status = :status and a.id <> :id"
+                    + " and lower(a.city) = lower(:city) and a.type = :type"
+                    + " and a.surface = :surface order by a.id")
+    List<Annonce> findTwinCandidates(
+            @Param("orgId") String orgId,
+            @Param("status") AnnonceStatus status,
+            @Param("id") Long id,
+            @Param("city") String city,
+            @Param("type") com.example.backend.entity.enums.AnnonceType type,
+            @Param("surface") Double surface);
 }

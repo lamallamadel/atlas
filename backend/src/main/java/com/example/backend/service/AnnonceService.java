@@ -112,6 +112,7 @@ public class AnnonceService {
             searchService.indexAnnonce(saved);
         }
         triggerAnalyses(saved.getId());
+        requestListingCheck(orgId, saved.getId());
         return annonceMapper.toResponse(saved);
     }
 
@@ -185,6 +186,7 @@ public class AnnonceService {
             searchService.indexAnnonce(updated);
         }
         triggerAnalyses(updated.getId());
+        requestListingCheck(orgId, updated.getId());
         return annonceMapper.toResponse(updated);
     }
 
@@ -384,6 +386,7 @@ public class AnnonceService {
         }
 
         annonceRepository.delete(annonce);
+        requestListingCheck(orgId, id);
     }
 
     @Transactional
@@ -429,6 +432,7 @@ public class AnnonceService {
                 annonce.setUpdatedAt(LocalDateTime.now());
                 annonceRepository.save(annonce);
                 releaseDuplicatesOf(annonce);
+                requestListingCheck(orgId, annonce.getId());
                 successCount++;
             } catch (Exception e) {
                 failureCount++;
@@ -521,6 +525,7 @@ public class AnnonceService {
                     new com.example.backend.event.MandateAnnoncePublishedEvent(
                             saved.getId(), saved.getMandateId(), orgId));
         }
+        requestListingCheck(orgId, saved.getId());
         return annonceMapper.toResponse(saved);
     }
 
@@ -920,6 +925,17 @@ public class AnnonceService {
      * Qualité, fraude, doublon et acheteurs compatibles, calculés en arrière-plan une fois
      * l'annonce écrite en base : lancés plus tôt, ils ne la trouveraient pas.
      */
+    /**
+     * Contrôles de diffusion à refaire une fois l'écriture validée (SF-33, EX-AGT-100). L'écoute ne
+     * change jamais l'annonce : elle ouvre ou clôt des alertes.
+     */
+    private void requestListingCheck(String orgId, Long annonceId) {
+        if (eventPublisher != null && orgId != null && annonceId != null) {
+            eventPublisher.publishEvent(
+                    new com.example.backend.listingalert.ListingCheckRequested(orgId, annonceId));
+        }
+    }
+
     private void triggerAnalyses(Long annonceId) {
         Runnable analyses =
                 () -> {
