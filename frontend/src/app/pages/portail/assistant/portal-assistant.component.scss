@@ -127,7 +127,8 @@
   font-weight: 500;
   cursor: pointer;
 }
-.pa-chip:hover:not([disabled]) { background: var(--ds-marine-hl); }
+/* Texte courant au survol : en sombre, le bleu clair sur ce fond n'atteint pas 4,5 pour 1. */
+.pa-chip:hover:not([disabled]) { background: var(--ds-marine-hl); color: var(--ds-text); }
 .pa-chip[disabled] { opacity: .5; cursor: not-allowed; }
 .pa-main, .pa-main:hover:not([disabled]) { background: var(--ds-marine); color: var(--ds-text-inverse); }
 .pa-main:hover:not([disabled]) { background: var(--ds-marine-hover); }

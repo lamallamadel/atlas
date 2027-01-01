@@ -24,6 +24,7 @@ import com.example.backend.repository.CustomDomainMappingRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.OrganizationRepository;
 import com.example.backend.service.ActivityService;
+import com.example.backend.service.ConsentProof;
 import com.example.backend.utils.BackendE2ETestDataBuilder;
 import java.math.BigDecimal;
 import java.util.Collections;
@@ -184,6 +185,8 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
         body.put("name", "Karim E.");
         body.put("phone", PHONE);
         body.put("consent", consent);
+        // La version de la case que la fenêtre a montrée (EX-AGT-042).
+        body.put("consentVersion", "ASSISTANT_CONTACT_V1");
         body.put("language", "fr");
         body.put(
                 "criteria",
@@ -622,6 +625,148 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.agency").doesNotExist());
         assertThat(dossiers()).hasSize(1);
     }
+
+    /**
+     * CA-AGT-021 (EX-AGT-042), annonce d'agence : la preuve garde le texte que la case montrait,
+     * avec le nom de l'agence, sa version et sa langue.
+     */
+    @Test
+    void consentBox_theProofNamesTheAgencyAndKeepsTheVersionOfTheText() throws Exception {
+        settings.setEnabled(true);
+        agency(AGENCY_B, "Agence Océan");
+        switchOn(AGENCY_B);
+        Annonce b = annonce(AGENCY_B, AnnonceStatus.PUBLISHED);
+
+        post(handoff(b.getId(), true), "localhost").andExpect(status().isCreated());
+
+        List<Dossier> created = dossiers();
+        assertThat(created).hasSize(1);
+        List<ConsentementEntity> consents =
+                consentementRepository.findByDossierId(created.get(0).getId());
+        // Un téléphone : accord pour le téléphone et pour WhatsApp.
+        assertThat(consents).hasSize(2);
+        assertThat(consents)
+                .allSatisfy(
+                        c -> {
+                            assertThat(c.getMeta().get(ConsentProof.TEXT))
+                                    .isEqualTo(
+                                            "J’accepte d’être recontacté(e) par Agence Océan au"
+                                                    + " sujet de ma demande, par téléphone,"
+                                                    + " WhatsApp ou e-mail.");
+                            assertThat(c.getMeta().get(ConsentProof.VERSION))
+                                    .isEqualTo("ASSISTANT_CONTACT_V1");
+                            assertThat(c.getMeta().get(ConsentProof.LANGUAGE)).isEqualTo("fr");
+                        });
+    }
+
+    /** CA-AGT-021, en arabe : le texte gardé est celui que la fenêtre montre en arabe. */
+    @Test
+    void consentBox_inArabicTheProofKeepsTheArabicText() throws Exception {
+        settings.setEnabled(true);
+        agency(AGENCY_B, "Agence Océan");
+        switchOn(AGENCY_B);
+        Annonce b = annonce(AGENCY_B, AnnonceStatus.PUBLISHED);
+
+        Map<String, Object> body = handoff(b.getId(), true);
+        body.put("language", "ar");
+        post(body, "localhost").andExpect(status().isCreated());
+
+        assertThat(consentementRepository.findByDossierId(dossiers().get(0).getId()))
+                .isNotEmpty()
+                .allSatisfy(
+                        c -> {
+                            assertThat(c.getMeta().get(ConsentProof.TEXT))
+                                    .isEqualTo(
+                                            "أوافق على أن يتواصل معي Agence Océan بخصوص طلبي، عبر"
+                                                    + " الهاتف أو واتساب أو البريد الإلكتروني.");
+                            assertThat(c.getMeta().get(ConsentProof.VERSION))
+                                    .isEqualTo("ASSISTANT_CONTACT_V1");
+                            assertThat(c.getMeta().get(ConsentProof.LANGUAGE)).isEqualTo("ar");
+                        });
+    }
+
+    /**
+     * CA-AGT-021, annonce d'un particulier : la case ne donne pas son nom, elle dit « le
+     * particulier qui publie cette annonce », en français comme en arabe.
+     */
+    @Test
+    void consentBox_ownerListing_theProofSaysThePrivateSellerWithoutNamingHim() throws Exception {
+        settings.setEnabled(true);
+        agency(AGENCY_B, "Agence Océan");
+        Annonce owner = annonce(AGENCY_B, AnnonceStatus.PUBLISHED);
+        owner.setPublisherKind("OWNER");
+
+        post(handoff(owner.getId(), true), "localhost").andExpect(status().isCreated());
+
+        List<Dossier> created = dossiers();
+        assertThat(created).hasSize(1);
+        assertThat(consentementRepository.findByDossierId(created.get(0).getId()))
+                .isNotEmpty()
+                .allSatisfy(
+                        c -> {
+                            assertThat(c.getMeta().get(ConsentProof.TEXT))
+                                    .isEqualTo(
+                                            "J’accepte d’être recontacté(e) par le particulier qui"
+                                                    + " publie cette annonce au sujet de ma"
+                                                    + " demande, par téléphone, WhatsApp ou"
+                                                    + " e-mail.");
+                            assertThat(c.getMeta().get(ConsentProof.VERSION))
+                                    .isEqualTo("ASSISTANT_CONTACT_V1");
+                        });
+        assertThat(ConsentProof.assistantContact("ar", null, true))
+                .isEqualTo(
+                        "أوافق على أن يتواصل معي الشخص الذي نشر هذا الإعلان بخصوص طلبي، عبر الهاتف"
+                                + " أو واتساب أو البريد الإلكتروني.");
+    }
+
+    /**
+     * EX-AGT-042 : le serveur ne garde une preuve que pour la case qu'il connaît. Une fenêtre qui
+     * ne dit pas quelle case elle a montrée, ou qui en nomme une autre (page restée ouverte avant
+     * un changement de texte, ancienne case sans le nom de l'annonceur), reçoit 400 {@code
+     * CONSENT_TEXT_OUTDATED} : ni dossier, ni consentement.
+     */
+    @Test
+    void consentBox_anotherVersionThanTheOneInForce_nothingIsKept() throws Exception {
+        settings.setEnabled(true);
+        agency(AGENCY_B, "Agence Océan");
+        switchOn(AGENCY_B);
+        Annonce b = annonce(AGENCY_B, AnnonceStatus.PUBLISHED);
+        long before = consentementRepository.count();
+
+        Map<String, Object> notSaid = handoff(b.getId(), true);
+        notSaid.remove("consentVersion");
+        post(notSaid, "localhost")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("CONSENT_TEXT_OUTDATED")));
+
+        for (String other : List.of("PUBLIC_CONTACT_V1", "ASSISTANT_CONTACT_V0", " ")) {
+            Map<String, Object> body = handoff(b.getId(), true);
+            body.put("consentVersion", other);
+            post(body, "localhost")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value(containsString("CONSENT_TEXT_OUTDATED")));
+        }
+
+        // Sans la case cochée, c'est la case qui manque, quelle que soit la version.
+        Map<String, Object> unchecked = handoff(b.getId(), false);
+        unchecked.remove("consentVersion");
+        post(unchecked, "localhost")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("CONSENT_REQUIRED")));
+
+        assertThat(dossiers()).isEmpty();
+        assertThat(consentementRepository.count()).isEqualTo(before);
+    }
+
+    // Cas sans objet pour la case d'accord (CA-AGT-021) :
+    // - 403 sans droit, 404 autre agence, restrictAgentsToOwnDossiers : la route est publique,
+    //   sans session ; la frontière entre agences est tenue par l'annonce choisie (tests
+    //   « agencyDomain_… » et « conversationAboutAnotherAgencysListing_… »).
+    // - 402 lecture seule, 403 module fermé : une agence qui ne peut pas faire tourner son
+    //   assistant reçoit 409 ASSISTANT_OFF avant toute preuve
+    //   (« agencyThatCannotRunItsAssistant_receivesNoVisitor »).
+    // - Rejeu du même envoi : les doublons sont l'objet d'EX-AGT-043 (CA-AGT-022), pas de cette
+    //   exigence.
 
     /**
      * CA-AGT-019 (EX-AGT-040), portail commun : pour un plafond de 2, la troisième fenêtre du jour

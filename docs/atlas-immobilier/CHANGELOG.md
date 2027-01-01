@@ -1,3 +1,16 @@
+# Changelog — agents-ia-sf33-lot-2-recontact-accord-2027-01-01
+
+- Assistant du portail : dès qu'une annonce est choisie, « Être recontacté(e) » reste à portée à chaque étape. Le bouton est sous les choix de la recherche guidée (acheter ou louer, ville, budget, pièces) et parmi ceux des résultats ; il ouvre la demande sur l'annonce de la page. Si l'annonceur ne reçoit pas par l'assistant, « Ouvrir le formulaire de contact » prend sa place.
+- « Rappelez-moi » écrit au milieu d'une recherche ouvre la demande, au lieu de reposer la question en cours.
+- La case d'accord de la fenêtre nomme l'annonceur : « J’accepte d’être recontacté(e) par [agence] au sujet de ma demande, par téléphone, WhatsApp ou e-mail. ». Pour un particulier, elle dit « le particulier qui publie cette annonce », sans son nom. En arabe aussi.
+- La preuve d'accord du dossier garde ce texte, écrit par le serveur, avec sa version (`ASSISTANT_CONTACT_V1`) et sa langue. La fenêtre dit quelle version elle a montrée ; si ce n'est pas celle en vigueur, le serveur répond 400 `CONSENT_TEXT_OUTDATED`, ne garde rien, et la fenêtre demande de recharger la page.
+- Les autres formulaires (contact de la fiche, réservation de visite, programmes neufs) gardent leur case et sa version `PUBLIC_CONTACT_V1`.
+- Corrigé au passage, vu dans un navigateur : en thème sombre, un choix survolé n'avait pas assez de contraste.
+- Serveur : `POST /api/v1/portal/assistant/handoff` attend `consentVersion`. Aucune migration.
+- À faire avant l'ouverture au public : validation du texte d'accord par l'avocat, en français et en arabe.
+- Pas encore là : les doublons, le badge « Vérifié Atlas » et le signalement depuis la conversation (fin de la demande 2.2) ; les langues, l'arabe relu et le parcours Playwright (2.3).
+- SF-33 : EX-AGT-042 et 044 faites ; CA-AGT-021, et CA-AGT-020 pour « Être recontacté(e) ».
+
 # Changelog — dossiers-par-type-lot-8-prix-mandat-2027-01-01
 
 - Mandat de vente : carte « Prix et positionnement » sur la fiche du dossier, sous « Diffusion ». Elle montre le prix affiché (celui de l'annonce ; à défaut le prix demandé par le propriétaire), le net vendeur, l'estimation de l'agence, une jauge du prix sur l'estimation haute avec une phrase de lecture, et l'écart au repère de prix.
