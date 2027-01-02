@@ -1,3 +1,7 @@
+# Changelog — menu-demandes-de-demo-2027-01-02
+
+- Espace Pro : le menu ne demande plus le nombre de demandes de démo pour une agence, que le serveur refusait (403) à chaque chargement. `GET /api/v1/me` dit `atlasTeam`, vrai pour l'organisation de l'équipe Atlas seulement. Le refus du serveur est inchangé.
+
 # Changelog — agents-ia-sf33-jeu-d-essai-des-textes-2027-01-02
 
 - Jeu d'essai du suivi des leads, de l'estimation et de la diffusion : l'IA rédige de vrais textes sur des biens et des clients fictifs, avec les mêmes demandes et les mêmes contrôles qu'en service. L'écran montre chaque texte à relire et dit pourquoi un texte est écarté. Le contrôle porte sur les chiffres, les contacts et la langue ; le style reste à juger par l'agence. L'assistant du portail garde ses questions et ses refus.

@@ -21,6 +21,8 @@ export interface Account {
   orgId: string | null;
   agencyName: string | null;
   agencyVerified: boolean;
+  /** Membre de l'organisation de l'équipe Atlas, seule à lire les demandes de démo. */
+  atlasTeam?: boolean;
   /** Couleurs de marque de l'agence (SF-13) ; null : celles d'Atlas. */
   brandColor?: string | null;
   accentColor?: string | null;

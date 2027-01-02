@@ -64,6 +64,8 @@ public class AccountService {
             String orgId,
             String agencyName,
             boolean agencyVerified,
+            /** Organisation de l'équipe Atlas : seule à lire les demandes de démo. */
+            boolean atlasTeam,
             String brandColor,
             String accentColor,
             OnboardingState.Onboarding onboarding) {}
@@ -106,6 +108,9 @@ public class AccountService {
     private final DossierRepository dossiers;
     private final com.example.backend.repository.AgencyProfileRepository agencyProfiles;
     private com.example.backend.branding.AgencyBrandService brands;
+
+    @org.springframework.beans.factory.annotation.Value("${atlas.portal.platform-org-id:ORG-001}")
+    private String platformOrgId = "ORG-001";
 
     private OnboardingState onboarding;
 
@@ -195,6 +200,7 @@ public class AccountService {
                 orgId,
                 agencyName(org, orgId),
                 org != null && org.isVerified(),
+                platformOrgId.equals(orgId),
                 org == null ? null : org.getBrandColor(),
                 org == null ? null : org.getAccentColor(),
                 onboarding == null ? null : onboarding.of(org, orgId, phone));

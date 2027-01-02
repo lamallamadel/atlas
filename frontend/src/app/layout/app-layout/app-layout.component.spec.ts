@@ -8,7 +8,7 @@ import { of } from 'rxjs';
 
 import { AppLayoutComponent } from './app-layout.component';
 import { AuthService } from '../../services/auth.service';
-import { AccountApiService } from '../../services/account-api.service';
+import { Account, AccountApiService } from '../../services/account-api.service';
 import { ThemeService } from '../../services/theme.service';
 import { CoopApiService } from '../../services/coop-api.service';
 import { DossierApiService } from '../../services/dossier-api.service';
@@ -143,6 +143,25 @@ describe('AppLayoutComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('ne compte les demandes de démo que pour l’équipe Atlas', () => {
+    const count = vi.spyOn(TestBed.inject(DossierApiService), 'countByCaseType').mockReturnValue(of(2));
+    count.mockClear();
+    const me = vi.spyOn(TestBed.inject(AccountApiService), 'me');
+    const reopen = (account: object) => {
+      me.mockReturnValue(of(account as Account));
+      const f = TestBed.createComponent(AppLayoutComponent);
+      f.detectChanges();
+      const shown = f.componentInstance.hasB2bDemos();
+      f.destroy();
+      return shown;
+    };
+    // Une agence : le serveur refuserait (403), l'écran ne demande rien.
+    expect(reopen({ name: 'Samira Bennis', atlasTeam: false })).toBe(false);
+    expect(count).not.toHaveBeenCalled();
+    expect(reopen({ name: 'Équipe Atlas', atlasTeam: true })).toBe(true);
+    expect(count).toHaveBeenCalledWith('CRM_LEAD_B2B_DEMO');
   });
 
   it('should toggle user menu', () => {
