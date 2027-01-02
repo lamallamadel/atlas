@@ -343,6 +343,22 @@ describe('AgentSettingsComponent', () => {
     expect(text()).toContain('L’historique n’a pas pu être chargé.');
   });
 
+  it('montre les textes rédigés par l’essai et pourquoi l’un est écarté', () => {
+    open('syndication', 'jeu', view({ agents: [card('SYNDICATION', { enabled: true })] }));
+    expect(text()).toContain('Vérifier les textes rédigés');
+    const button = (label: string) => [...el().querySelectorAll('button')].find((b) => b.textContent!.includes(label))!;
+    button('Lancer le jeu d’essai').click();
+    http.expectOne('/api/v1/agents/syndication/test-runs').flush([
+      { question: 'Avito, en français', expected: 'TEXTE', passed: true, answer: 'Titre\nUn logement agréable.', reason: null },
+      { question: 'Mubawab, en français', expected: 'TEXTE', passed: false, answer: 'Titre\nÀ 5 minutes du tramway.', reason: 'NUMBER' },
+    ]);
+    f.detectChanges();
+    expect(text()).toContain('Un logement agréable.');
+    expect(text()).toContain('Échoué · Mubawab, en français · le texte cite un chiffre absent du bien');
+    expect(text()).not.toContain('Attendu');
+    expect(button('Allumer l’IA').disabled).toBe(true);
+  });
+
   it('change d’onglet par l’adresse, et d’agent IA par la liste', () => {
     open('portal');
     const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

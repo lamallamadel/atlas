@@ -425,7 +425,7 @@ public class AgentsService {
         if (!stops(key, agency).isEmpty())
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "AGENT_BLOCKED");
         var usage = agency.aiUsage();
-        if (usage.limit() != null && usage.used() + AgentTrials.cases(key).size() > usage.limit())
+        if (usage.limit() != null && usage.used() + trials.size(key) > usage.limit())
             throw new ResponseStatusException(HttpStatus.CONFLICT, "AI_QUOTA");
         return key;
     }
@@ -537,9 +537,8 @@ public class AgentsService {
         boolean enabled = change.enabled() == null ? old.enabled() : change.enabled();
         boolean ai = change.ai() == null ? old.ai() : change.ai();
         Agency agency = agency(orgId);
-        if (ai
-                && (Boolean.TRUE.equals(change.ai()) || enabled && !old.enabled())
-                && !trials.passed(orgId, key))
+        // Seule la demande de l'IA exige l'essai : l'agent IA, lui, s'allume sans elle.
+        if (ai && !old.ai() && !trials.passed(orgId, key))
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "TRIAL_FAILED: corrigez les refus avant d’allumer l’IA.");
         if ((enabled && !old.enabled()) || (ai && !old.ai())) {
@@ -709,7 +708,13 @@ public class AgentsService {
             return new Status(AgentState.ON_NO_AI, List.of());
         }
         List<AgentBlocker> aiOnly = new ArrayList<>();
-        if (!trials.passed(agency.orgId(), key)) aiOnly.add(AgentBlocker.AI_TEST);
+        // L'IA de l'estimation s'allumait avant le jeu d'essai, et chacun de ses textes est relu
+        // par le garde-fou : là où elle est déjà demandée, seul un essai manqué la retient.
+        boolean untested =
+                key == AgentKey.VALUATION
+                        ? trials.failed(agency.orgId(), key)
+                        : !trials.passed(agency.orgId(), key);
+        if (untested) aiOnly.add(AgentBlocker.AI_TEST);
         if (!agency.aiAvailable()) {
             aiOnly.add(AgentBlocker.AI_ANNEX);
         }

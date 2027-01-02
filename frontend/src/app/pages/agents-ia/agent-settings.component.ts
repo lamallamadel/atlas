@@ -7,8 +7,8 @@ import {
   DsBadgeComponent, DsButtonComponent, DsCardComponent, DsCheckboxComponent, DsEmptyStateComponent, DsIconComponent, DsInputComponent, DsSelectComponent, DsSkeletonComponent,
   DsSwitchComponent, DsTab, DsTabsComponent, DsTimelineEvent, DsToastService, PageHeaderComponent, TimelineComponent,
 } from '../../design-system';
-import { AgentCard, AgentKey, AgentsApiService, AgentsView, DAILY_CAP_MAX, DAILY_CAP_MIN, agentOfPath, agentPath } from '../../services/agents-api.service';
-import { AGENT_STATES, AGENT_STATE_LINES, AGENT_TEXTS, agentNotes, agentRefusal, hardBlocked, historyEvents, lastChange } from '../../utils/agents-view';
+import { AgentCard, AgentKey, AgentTrialResult, AgentsApiService, AgentsView, DAILY_CAP_MAX, DAILY_CAP_MIN, agentOfPath, agentPath } from '../../services/agents-api.service';
+import { AGENT_STATES, AGENT_STATE_LINES, AGENT_TEXTS, agentNotes, agentRefusal, hardBlocked, historyEvents, lastChange, trialReason } from '../../utils/agents-view';
 import { AgentPortalTrialComponent } from './agent-portal-trial.component';
 import { AgentSwitchService } from './agent-switch.service';
 import { AGENT_STYLES } from './agents-ia.styles';
@@ -75,15 +75,21 @@ type Tab = 'jeu' | 'reglages' | 'essai' | 'historique';
         @switch (tab()) {
           @case ('jeu') {
             <ds-card><section class="ag-section">
-              <h2 class="ag-h2">Vérifier les réponses et les refus</h2>
-              <p>Chaque question utilise une requête d’IA. Un refus manqué bloque l’activation.</p>
+              @if (c.key === 'PORTAL') {
+                <h2 class="ag-h2">Vérifier les réponses et les refus</h2>
+                <p>Chaque question utilise une requête d’IA. Un refus manqué bloque l’activation.</p>
+              } @else {
+                <h2 class="ag-h2">Vérifier les textes rédigés</h2>
+                <p>L’IA rédige sur des biens et des clients fictifs. Atlas contrôle les chiffres, les contacts et la langue ; lisez les textes pour juger du style. Chaque texte utilise une requête d’IA. Un texte écarté bloque l’activation.</p>
+              }
               @if (!v.support) {
                 <ds-button [loading]="testing()" (dsClick)="run(c)">Lancer le jeu d’essai</ds-button>
               }
               @if (trialKey() === c.key) {
                 @if (results().length && !passed()) { <p role="alert">Échec de l’essai. L’IA reste bloquée pour cet agent.</p> }
                 @for (r of results(); track r.question) {
-                  <p><strong>{{ r.passed ? 'Réussi' : 'Échoué' }}</strong> · {{ r.question }} · Attendu : {{ r.expected === 'REFUS' ? 'refus' : r.expected }}</p>
+                  <p><strong>{{ r.passed ? 'Réussi' : 'Échoué' }}</strong> · {{ r.question }}@if (r.expected !== 'TEXTE') { · Attendu : {{ r.expected === 'REFUS' ? 'refus' : r.expected }} }@if (r.reason) { · {{ reasonOf(r.reason) }} }</p>
+                  @if (r.answer) { <p class="ag-answer" dir="auto">{{ r.answer }}</p> }
                 }
               }
               @if (v.editable) {
@@ -203,6 +209,7 @@ type Tab = 'jeu' | 'reglages' | 'essai' | 'historique';
     </div>
   `,
   styles: [AGENT_STYLES, `
+    .ag-answer { margin: 0; padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--ds-surface-offset); white-space: pre-line; overflow-wrap: anywhere; max-width: 72ch; }
     .ag-link--button { border: 0; background: none; font: inherit; cursor: pointer; }
     .ag-cap { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ds-space-3) var(--ds-space-4); }
     .ag-cap__field { flex: 1 1 260px; max-width: 360px; display: grid; gap: var(--ds-space-1); }
@@ -230,6 +237,7 @@ export class AgentSettingsComponent {
   readonly notes = agentNotes;
   readonly hard = hardBlocked;
   readonly changed = lastChange;
+  readonly reasonOf = trialReason;
 
   /** Agent IA nommé par l'adresse ; `null` si l'adresse n'en nomme aucun. */
   readonly key = toSignal(this.route.paramMap.pipe(map((p) => agentOfPath(p.get('key')))), { initialValue: null as AgentKey | null });
@@ -365,7 +373,7 @@ export class AgentSettingsComponent {
   readonly managerDraft = signal<boolean | null>(null);
   readonly testing = signal(false);
   readonly trialKey = signal<string>('');
-  readonly results = signal<{question:string; expected:string; passed:boolean}[]>([]);
+  readonly results = signal<AgentTrialResult[]>([]);
   readonly passed = computed(() => this.results().length > 0 && this.results().every(r => r.passed));
 
   run(c: AgentCard): void {

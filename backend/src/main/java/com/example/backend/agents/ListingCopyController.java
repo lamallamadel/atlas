@@ -5,7 +5,6 @@ import com.example.backend.brain.BrainClientService;
 import com.example.backend.entitlement.*;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.util.TenantContext;
-import com.example.backend.valuation.ValuationPitch;
 import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -50,60 +49,21 @@ public class ListingCopyController {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "AI_UNAVAILABLE: vérifiez l’activation, l’annexe et le quota.");
-        Map<String, String> facts = new LinkedHashMap<>();
-        if (a.getCategory() != null
-                && Set.of(
-                                "appartement",
-                                "villa",
-                                "maison",
-                                "terrain",
-                                "bureau",
-                                "local commercial",
-                                "riad",
-                                "studio",
-                                "duplex",
-                                "immeuble",
-                                "ferme",
-                                "entrepôt")
-                        .contains(a.getCategory().toLowerCase(Locale.ROOT)))
-            facts.put("category", a.getCategory().toLowerCase(Locale.ROOT));
-        if (a.getType() != null) facts.put("transaction", a.getType().name());
-        if (a.getRooms() != null) facts.put("rooms", a.getRooms().toString());
-        if (a.getBedrooms() != null) facts.put("bedrooms", a.getBedrooms().toString());
-        if (a.getSurface() != null) facts.put("surface", a.getSurface().toString());
-        if (a.getPrice() != null) facts.put("price", a.getPrice().toPlainString());
         var text =
                 brain.agentText(
                                 AiFunction.SYNDICATION,
-                                Map.of(
-                                        "task",
-                                        "listing",
-                                        "portal",
-                                        req.portal(),
-                                        "language",
-                                        req.language(),
-                                        "facts",
-                                        facts))
+                                ListingCopy.body(a, req.portal(), req.language()))
                         .orElseThrow(
                                 () ->
                                         new ResponseStatusException(
                                                 HttpStatus.SERVICE_UNAVAILABLE, "LLM_UNAVAILABLE"));
-        String[] pair = text.split("\\R", 2);
-        if (pair.length != 2
-                || pair[0].isBlank()
-                || pair[0].length() > 120
-                || pair[1].isBlank()
-                || text.matches("(?is).*(https?:|www[.]|@|[<>]|[+]212).*"))
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "COPY_REFUSED");
-        // Un prix ou une surface inventés partiraient sur tous les canaux de l'annonce.
-        List<Double> known = new ArrayList<>();
-        for (Number n : new Number[] {a.getRooms(), a.getBedrooms(), a.getSurface(), a.getPrice()})
-            if (n != null) known.add(n.doubleValue());
-        if (ValuationPitch.inventsNumber(pair[0], known)
-                || ValuationPitch.inventsNumber(pair[1], known))
+        var checked = ListingCopy.check(text, a, req.language());
+        if (checked.rejection() != null)
             throw new ResponseStatusException(
                     HttpStatus.UNPROCESSABLE_ENTITY,
-                    "COPY_NUMBERS: le texte proposé cite un chiffre absent de l’annonce.");
-        return new Proposal(pair[0].strip(), pair[1].strip());
+                    checked.rejection() == ListingCopy.Rejection.NUMBER
+                            ? "COPY_NUMBERS: le texte proposé cite un chiffre absent de l’annonce."
+                            : "COPY_REFUSED");
+        return checked.proposal();
     }
 }
