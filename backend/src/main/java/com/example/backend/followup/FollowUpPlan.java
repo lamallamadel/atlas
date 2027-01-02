@@ -97,6 +97,23 @@ public class FollowUpPlan extends BaseEntity {
         setUpdatedAt(now);
     }
 
+    void activate(String by, LocalDateTime now) {
+        status = ACTIVE;
+        validatedAt = now;
+        validatedBy = by;
+        stopReason = null;
+    }
+
+    void pause(String reason) {
+        status = PAUSED;
+        stopReason = reason;
+    }
+
+    void resume() {
+        status = ACTIVE;
+        stopReason = null;
+    }
+
     public Long getId() {
         return id;
     }

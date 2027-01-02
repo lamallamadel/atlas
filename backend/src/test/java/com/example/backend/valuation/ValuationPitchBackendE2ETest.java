@@ -95,6 +95,7 @@ class ValuationPitchBackendE2ETest extends BaseBackendE2ETest {
         agencies.active(A);
         agencies.active(B);
         agencies.moduleOn(A, Feature.MODULE_AGENT_VALUATION);
+        agencies.trialPassed(A, "VALUATION");
         agent("{\"enabled\":true}");
         when(brain.writeValuationPitch(any())).thenReturn(Optional.of(AI_TEXT));
     }
@@ -889,6 +890,7 @@ class ValuationPitchBackendE2ETest extends BaseBackendE2ETest {
     void theTrialOnlyHoldsBackTheAiOfTheValuationAgent() throws Exception {
         agencies.aiOn(A);
         fresh();
+        agencies.trialPassed(A, "PORTAL");
         mockMvc.perform(
                         put("/api/v1/agents/portal")
                                 .header(TENANT_HEADER, A)

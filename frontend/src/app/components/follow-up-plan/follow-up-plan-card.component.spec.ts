@@ -1,3 +1,4 @@
+import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
@@ -8,12 +9,23 @@ import { FollowUpPlanDismissService } from './follow-up-plan-dismiss.service';
 
 describe('FollowUpPlanCardComponent', () => {
   const dismissal = { dismiss: vi.fn() };
+  it('réserve la validation au manager sans empêcher la préparation du texte', () => {
+    const {text} = create(plan({canManage: true, canEdit: true, canValidate: false}));
+    expect(text()).toContain('Validation réservée');
+    expect(text()).not.toContain('Valider le plan');
+    expect(text()).toContain('Modifier');
+  });
+  it('masque les actions sur le plan actif d’un autre membre', () => {
+    const {text} = create(plan({status: 'ACTIVE', canManage: false, canEdit: false}));
+    expect(text()).not.toContain('Arrêter le plan');
+    expect(text()).not.toContain('Modifier');
+  });
 
   function create(p: FollowUpPlan, enabled = true) {
     dismissal.dismiss.mockReset().mockReturnValue(of('dismissed'));
     TestBed.configureTestingModule({
       imports: [FollowUpPlanCardComponent],
-      providers: [provideRouter([]), { provide: FollowUpPlanDismissService, useValue: dismissal }],
+      providers: [provideHttpClient(), provideRouter([]), { provide: FollowUpPlanDismissService, useValue: dismissal }],
     });
     const fixture = TestBed.createComponent(FollowUpPlanCardComponent);
     fixture.componentRef.setInput('plan', p);

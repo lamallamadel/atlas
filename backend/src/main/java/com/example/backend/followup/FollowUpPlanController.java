@@ -38,6 +38,28 @@ public class FollowUpPlanController {
         return plans.of(id);
     }
 
+    public record Edit(String text) {}
+
+    @org.springframework.web.bind.annotation.PutMapping(
+            "/api/v1/follow-up-plans/{id}/steps/{position}")
+    public FollowUpPlans.View edit(
+            @PathVariable Long id,
+            @PathVariable int position,
+            @org.springframework.web.bind.annotation.RequestBody Edit edit) {
+        return plans.decide(id, position, edit.text(), "EDIT");
+    }
+
+    @PostMapping("/api/v1/follow-up-plans/{id}/validate")
+    public FollowUpPlans.View validate(@PathVariable Long id) {
+        return plans.decide(id, 0, null, "VALIDATE");
+    }
+
+    @PostMapping("/api/v1/follow-up-plans/{id}/stop")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void stop(@PathVariable Long id) {
+        plans.decide(id, 0, null, "STOP");
+    }
+
     @PostMapping("/api/v1/follow-up-plans/{id}/dismiss")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void dismiss(@PathVariable Long id) {

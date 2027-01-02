@@ -17,6 +17,8 @@ export interface FollowUpStep {
   category: 'FOLLOW_UP' | 'OTHER_LISTINGS';
   templateName: string;
   text: string;
+  queued?: boolean;
+  postponements?: number;
   status: 'PLANNED' | 'SENT' | 'POSTPONED' | 'SKIPPED' | 'FAILED';
 }
 
@@ -27,6 +29,9 @@ export interface FollowUpPlan {
   clientName: string;
   /** Membre qui suit le dossier ; `null` quand personne ne s'en occupe. */
   agentName: string | null;
+  canManage?: boolean;
+  canValidate?: boolean;
+  canEdit?: boolean;
   status: FollowUpPlanStatus;
   language: 'fr' | 'ar';
   silentSince: string;
@@ -60,6 +65,12 @@ export class FollowUpPlansApiService {
   /** Dernier plan du dossier, ouvert ou non. */
   of(dossierId: number): Observable<FollowUpOverview> {
     return this.http.get<FollowUpOverview>(`/api/v1/dossiers/${dossierId}/follow-up-plan`, { context: silent() });
+  }
+
+  decide(id: number, action: 'validate' | 'stop' | 'edit', position = 0, text = '') {
+    const url = '/api/v1/follow-up-plans/' + id;
+    return action === 'edit' ? this.http.put<FollowUpPlan>(url + '/steps/' + position, { text })
+      : this.http.post<FollowUpPlan | null>(url + '/' + action, null);
   }
 
   dismiss(id: number): Observable<void> {

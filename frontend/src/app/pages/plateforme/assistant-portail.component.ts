@@ -101,7 +101,10 @@ export function gapLabel(gap: number): string {
               <div class="pa-field">
                 <ds-input label="Budget d’IA du mois, en DH" type="number" name="monthlyBudget" [ngModel]="budget()" (ngModelChange)="budgetDraft.set($event)"
                   [disabled]="saving()" [error]="budgetError()"></ds-input>
-                <p class="pro-muted">Atteint, l’assistant continue sans IA. Aucune IA ne répond encore sur le portail commun : ce budget est gardé pour son arrivée et ne limite rien aujourd’hui.</p>
+                @if (settings()?.budgetReached) { <p role="status">Budget atteint. L’assistant continue sans IA.</p> }
+                <p class="pro-muted">Réservé ce mois : {{ (settings()?.reservedCentimes ?? 0) / 100 }} DH. Une fois le budget atteint, l’assistant continue sans IA. Un essai réussi est requis avant toute réponse avec IA.</p>
+                <ds-button variant="ghost" [loading]="testing()" (dsClick)="testPortal()">Lancer le jeu d’essai Atlas</ds-button>
+                <p role="status">{{ trialReport() }}</p>
               </div>
               <div class="pa-today">
                 <div class="ag-meter"><span>Conversations ouvertes aujourd’hui</span><strong>{{ number(s.openedToday) }} sur {{ number(s.dailyCap) }}</strong></div>
@@ -324,6 +327,20 @@ export class AssistantPortailComponent {
 
   /** Saisie en cours ; `undefined` tant que le champ n'a pas été touché. */
   readonly capDraft = signal<number | string | null | undefined>(undefined);
+  readonly testing = signal(false);
+  readonly trialReport = signal('');
+  testPortal(): void {
+    if (this.testing()) return;
+    this.testing.set(true);
+    this.api.testPortalAssistant().subscribe({
+      next: rows => {
+        this.testing.set(false);
+        const failed = rows.filter(row => !row.passed);
+        this.trialReport.set(failed.length ? 'IA bloquée. Échec : ' + failed.map(r => r.question).join(' · ') : rows.length + ' questions réussies.');
+      },
+      error: () => { this.testing.set(false); this.trialReport.set('Essai indisponible. Vérifiez la configuration IA de la plateforme.'); },
+    });
+  }
   readonly budgetDraft = signal<number | string | null | undefined>(undefined);
 
   readonly cap = computed(() => (this.capDraft() === undefined ? (this.settings()?.dailyCap ?? null) : this.capDraft()) ?? null);

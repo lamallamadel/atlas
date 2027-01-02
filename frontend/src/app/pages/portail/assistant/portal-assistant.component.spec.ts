@@ -76,6 +76,25 @@ describe('PortalAssistantComponent', () => {
 
   afterEach(() => httpMock.verify());
 
+  it('exige une preuve avant le modèle et conserve la question en cas de panne', async () => {
+    const fixture = create({...ATLAS, ai: true}, null);
+    openPanel(fixture);
+    await type(fixture, 'Quel est le prix ?');
+    httpMock.expectNone('/api/v1/portal/assistant/messages');
+    httpMock.expectOne('/api/v1/portal/assistant/human-check').flush({id:'preuve', image:'data:image/png;base64,AA=='});
+    fixture.detectChanges();
+    const cmp = fixture.componentInstance;
+    cmp.proofAnswer = '123456';
+    cmp.send();
+    const call = httpMock.expectOne('/api/v1/portal/assistant/messages');
+    expect(call.request.body.challenge).toBe('preuve');
+    call.flush({}, {status:503,statusText:'Indisponible'});
+    fixture.detectChanges();
+    expect(cmp.question).toBe('Quel est le prix ?');
+    expect(cmp.fallback()).toBe(true);
+    expect(cmp.proof()).toBeNull();
+  });
+
   it('shows nothing while the server keeps the assistant off', () => {
     const fixture = create({ enabled: false, mode: null, ai: false, agencyKey: null, agencyName: null });
     expect(fixture.nativeElement.querySelector('button')).toBeNull();

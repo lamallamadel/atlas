@@ -227,6 +227,20 @@
       </div>
 
       @if (!refused()) {
+      @if (config()?.ai) {
+        <p class="pa-hint" role="status">
+          @if (!remaining()) { {{ arabicUi() ? 'بلغتم حد 30 رسالة.' : 'Limite de 30 messages atteinte.' }} }
+          @if (fallback()) { {{ arabicUi() ? 'نواصل دون ذكاء اصطناعي.' : 'La conversation continue sans IA.' }} }
+          @else { {{ remaining() }} / 30 {{ arabicUi() ? 'رسالة متبقية' : 'messages IA restants' }} }
+        </p>
+        @if (proof(); as check) {
+          <label class="pa-hint">{{ arabicUi() ? 'أدخل الأرقام الظاهرة' : 'Recopiez les chiffres pour continuer avec l’IA' }}
+            <img [src]="check.image" alt="" width="192" height="58">
+            <input [(ngModel)]="proofAnswer" maxlength="6" inputmode="numeric" autocomplete="off">
+          </label>
+          <button type="button" (click)="guided()">{{ arabicUi() ? 'المتابعة دون ذكاء اصطناعي' : 'Continuer sans IA' }}</button>
+        }
+      }
       <form class="pa-composer" (ngSubmit)="send()">
         <label class="pa-sr" for="pa-question">{{ 'Votre message' | t }}</label>
         <textarea #composer id="pa-question" name="question" rows="1" maxlength="600" [placeholder]="'Écrivez votre message…' | t"

@@ -13,7 +13,7 @@ import { AgentPortalTrialComponent } from './agent-portal-trial.component';
 import { AgentSwitchService } from './agent-switch.service';
 import { AGENT_STYLES } from './agents-ia.styles';
 
-type Tab = 'reglages' | 'essai' | 'historique';
+type Tab = 'jeu' | 'reglages' | 'essai' | 'historique';
 
 /**
  * Page d'un agent IA (SF-33) : ses réglages, son essai (UC-AGT2) et son historique.
@@ -73,6 +73,24 @@ type Tab = 'reglages' | 'essai' | 'historique';
         <ds-tabs [tabs]="tabs()" [activeTab]="tab()" label="Réglages, essai et historique" (tabChange)="open($event)"></ds-tabs>
 
         @switch (tab()) {
+          @case ('jeu') {
+            <ds-card><section class="ag-section">
+              <h2 class="ag-h2">Vérifier les réponses et les refus</h2>
+              <p>Chaque question utilise une requête d’IA. Un refus manqué bloque l’activation.</p>
+              @if (!v.support) {
+                <ds-button [loading]="testing()" (dsClick)="run(c)">Lancer le jeu d’essai</ds-button>
+              }
+              @if (trialKey() === c.key) {
+                @if (results().length && !passed()) { <p role="alert">Échec de l’essai. L’IA reste bloquée pour cet agent.</p> }
+                @for (r of results(); track r.question) {
+                  <p><strong>{{ r.passed ? 'Réussi' : 'Échoué' }}</strong> · {{ r.question }} · Attendu : {{ r.expected === 'REFUS' ? 'refus' : r.expected }}</p>
+                }
+              }
+              @if (v.editable) {
+                <ds-button [disabled]="testing() || (!c.ai && (trialKey() !== c.key || !passed()))" (dsClick)="useAi(c)">{{ c.ai ? 'Couper l’IA' : 'Allumer l’IA' }}</ds-button>
+              }
+            </section></ds-card>
+          }
           @case ('essai') {
             @if (v.support) {
               <div class="ag-note" role="note"><p>L’essai est réservé à l’administrateur et au manager de l’agence. L’accès support ne le lance pas.</p></div>
@@ -133,6 +151,15 @@ type Tab = 'reglages' | 'essai' | 'historique';
                 </section>
               </ds-card>
             }
+            @if (c.key === 'FOLLOW_UP') {
+              <ds-card><section class="ag-section">
+                <h2 class="ag-h2">Calendrier de suivi</h2>
+                <ds-input label="Jours après validation, de 1 à 60 (quatre au plus)" [disabled]="!v.editable" [ngModel]="daysDraft() ?? (c.settings.delays ?? [1,3,7,14]).join(', ')" (ngModelChange)="daysDraft.set($event)"></ds-input>
+                <ds-input label="Canaux par priorité : WHATSAPP, SMS, EMAIL" [disabled]="!v.editable" [ngModel]="channelsDraft() ?? (c.settings.channels ?? ['WHATSAPP','SMS','EMAIL']).join(', ')" (ngModelChange)="channelsDraft.set($event)"></ds-input>
+                <ds-checkbox label="Validation par un manager ou l’administrateur" [disabled]="!v.editable" [checked]="managerDraft() ?? c.settings.managerApproval ?? false" (checkedChange)="managerDraft.set($event)"></ds-checkbox>
+                @if (v.editable) { <ds-button [loading]="capSaving()" (dsClick)="calendar(c)">Enregistrer le calendrier</ds-button> }
+              </section></ds-card>
+            }
             @if (c.key === 'PORTAL' && c.settings.dailyCap !== undefined) {
               <ds-card>
                 <section class="ag-section" aria-labelledby="ag-domain">
@@ -160,11 +187,11 @@ type Tab = 'reglages' | 'essai' | 'historique';
                 </section>
               </ds-card>
               <div class="ag-note" role="note">
-                <p>L’interrupteur de l’IA de cet agent IA arrive avec la suite des agents IA.</p>
+                <p>L’IA se règle dans « Jeu d’essai ».</p>
               </div>
             } @else {
               <div class="ag-note" role="note">
-                <p>Pour l’instant, cet agent IA se règle par son interrupteur. Ses réglages et l’interrupteur de l’IA arrivent avec la suite des agents IA.</p>
+                <p>L’IA se règle dans « Jeu d’essai ».</p>
               </div>
             }
           }
@@ -219,6 +246,7 @@ export class AgentSettingsComponent {
   readonly tabs = computed<DsTab[]>(() => [
     { value: 'reglages', label: 'Réglages' },
     ...(this.card()?.preview ? [{ value: 'essai', label: 'Essayer' }] : []),
+    { value: 'jeu', label: 'Jeu d’essai' },
     { value: 'historique', label: 'Historique' },
   ]);
   readonly tab = computed<Tab>(() => {
@@ -332,6 +360,38 @@ export class AgentSettingsComponent {
   }
 
   /** Enregistre ce qui a changé, et seulement cela : ni l'interrupteur, ni un réglage laissé tel quel. */
+  readonly daysDraft = signal<string | null>(null);
+  readonly channelsDraft = signal<string | null>(null);
+  readonly managerDraft = signal<boolean | null>(null);
+  readonly testing = signal(false);
+  readonly trialKey = signal<string>('');
+  readonly results = signal<{question:string; expected:string; passed:boolean}[]>([]);
+  readonly passed = computed(() => this.results().length > 0 && this.results().every(r => r.passed));
+
+  run(c: AgentCard): void {
+    this.testing.set(true);
+    this.results.set([]);
+    this.api.testRun(c.key).pipe(takeUntilDestroyed(this.destroyed)).subscribe({
+      next: rows => { this.trialKey.set(c.key); this.results.set(rows); this.testing.set(false); },
+      error: e => { this.testing.set(false); this.toasts.error(agentRefusal(e)); },
+    });
+  }
+
+  useAi(c: AgentCard): void {
+    this.api.useAi(c.key, !c.ai).pipe(takeUntilDestroyed(this.destroyed)).subscribe(() => this.reload());
+  }
+
+  calendar(c: AgentCard): void {
+    const delays = this.daysDraft()?.split(',').map(Number) ?? c.settings.delays ?? [1,3,7,14];
+    const channels = this.channelsDraft()?.split(',').map(s => s.trim().toUpperCase()) ?? c.settings.channels ?? ['WHATSAPP','SMS','EMAIL'];
+    const managerApproval = this.managerDraft() ?? c.settings.managerApproval ?? false;
+    this.capSaving.set(true);
+    this.api.configure(c.key, { delays, channels, managerApproval }).pipe(takeUntilDestroyed(this.destroyed)).subscribe({
+      next: () => { this.capSaving.set(false); this.toasts.success('Calendrier enregistré.'); this.reload(); },
+      error: e => { this.capSaving.set(false); this.toasts.error(agentRefusal(e)); },
+    });
+  }
+
   saveOwn(card: AgentCard): void {
     if (this.capSaving() || this.capError(card) || !this.ownChanged(card)) return;
     const cap = this.capChanged(card) ? this.capAsked(card) : null;

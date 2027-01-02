@@ -139,6 +139,12 @@ public class AgentWorker {
         guard(
                 "message reçu",
                 () -> {
+                    inOrg(
+                            event.orgId(),
+                            () -> {
+                                plans.received(event.orgId(), dossierId);
+                                return true;
+                            });
                     if (open(event.orgId())) {
                         queue.add(
                                 event.orgId(),
@@ -165,6 +171,8 @@ public class AgentWorker {
                                                 dossiers.findById(e.id())
                                                         .filter(AgentWorker::live)
                                                         .isPresent();
+                                        if (live && e.changed("status"))
+                                            plans.halt(e.orgId(), e.id(), "STAGE_CHANGED");
                                         if (!live) {
                                             plans.closeFor(e.orgId(), e.id());
                                             queue.drop(e.orgId(), e.id(), "Dossier clos");
