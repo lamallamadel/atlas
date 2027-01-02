@@ -31,10 +31,10 @@ import { WriteActionDirective } from '../directives/write-action.directive';
     </ds-card>`,
   styles: [`
     .controls,.compare {display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-space-4);}
-    select {font:inherit;padding:var(--ds-space-2);color:inherit;background:var(--ds-color-surface,Canvas);}
+    select {font:inherit;padding:var(--ds-space-2);color:inherit;background:var(--ds-surface);}
     .compare {align-items:stretch;margin-top:var(--ds-space-4);}
     section {flex:1 1 17rem;min-width:0;overflow-wrap:anywhere;padding:var(--ds-space-4);}
-    .draft {border-inline-start:3px solid var(--ds-color-primary,currentColor);}
+    .draft {border-inline-start:3px solid var(--ds-copper);}
   `],
 })
 export class ListingCopyComponent {
