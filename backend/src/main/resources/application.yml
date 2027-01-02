@@ -243,9 +243,13 @@ atlas:
   # CNDP d'Atlas et que les textes ne sont pas relus.
   portal-assistant:
     enabled: ${ATLAS_PORTAL_ASSISTANT_ENABLED:false}
-    # Conversations par jour, au plus, sur le portail commun (SF-33, EX-AGT-040) ; 0 ferme la
-    # fenêtre. Chaque agence règle le sien pour son domaine depuis l'écran Agents IA. Propriété
-    # provisoire : la table de réglages de la plateforme la remplace au lot 6 (T-AGT-03).
+    # Coupe-circuit de tout le serveur : coupé, aucune fenêtre, ni sur le portail commun ni sur
+    # le domaine d'une agence. L'interrupteur du portail commun, lui, se règle à l'écran
+    # « Assistant du portail » de la console de la plateforme (SF-33, EX-AGT-110, T-AGT-09).
+    # Conversations par jour, au plus, sur le portail commun (SF-33, EX-AGT-040) : valeur de
+    # départ, tant que l'équipe Atlas n'a rien enregistré à l'écran (table
+    # portal_assistant_settings, T-AGT-03) ; ensuite la table l'emporte. Chaque agence règle le
+    # sien pour son domaine depuis l'écran Agents IA.
     daily-cap: ${ATLAS_PORTAL_ASSISTANT_DAILY_CAP:1500}
   portal:
     # Organisation de l'équipe Atlas : demandes de démo, alertes et codes envoyés au nom

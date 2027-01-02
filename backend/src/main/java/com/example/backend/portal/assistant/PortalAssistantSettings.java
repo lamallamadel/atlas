@@ -7,13 +7,16 @@ import org.springframework.stereotype.Component;
  * Réglages de l'assistant du portail tenus par le serveur.
  *
  * <ul>
- *   <li>{@code atlas.portal-assistant.enabled} (coupé par défaut) : coupe-circuit général. Coupé,
- *       la fenêtre n'apparaît pas et le passage de main répond 404.
+ *   <li>{@code atlas.portal-assistant.enabled} (coupé par défaut) : coupe-circuit de tout le
+ *       serveur. Coupé, la fenêtre n'apparaît nulle part et le passage de main répond 404.
  *   <li>{@code atlas.portal-assistant.daily-cap} : plafond de conversations par jour du portail
- *       commun (SF-33, EX-AGT-040). Le plafond d'une agence, sur son domaine, est réglé par son
- *       administrateur dans l'écran Agents IA. Celui du portail commun passe à l'écran de l'équipe
- *       Atlas au lot 6.
+ *       commun (SF-33, EX-AGT-040), valeur de départ tant que l'équipe Atlas n'a rien enregistré.
+ *       Le plafond d'une agence, sur son domaine, est réglé par son administrateur dans l'écran
+ *       Agents IA.
  * </ul>
+ *
+ * <p>L'interrupteur et le plafond du portail commun se règlent à l'écran de l'équipe Atlas : voir
+ * {@link PortalAssistantCommonSettings} (SF-33, EX-AGT-110).
  */
 @Component
 public class PortalAssistantSettings {

@@ -263,7 +263,7 @@ services:
       IMMO_MOCK_ENABLED: "true"
       # Parrainage (SF-14) : éteint par défaut ; ATLAS_REFERRAL_ENABLED=true dans infra/.env pour l'allumer.
       ATLAS_REFERRAL_ENABLED: ${ATLAS_REFERRAL_ENABLED:-false}
-      # Assistant du portail (sans IA) : éteint par défaut ; ATLAS_PORTAL_ASSISTANT_ENABLED=true dans infra/.env pour l'allumer.
+      # Assistant du portail (sans IA) : coupe-circuit du serveur, éteint par défaut ; ATLAS_PORTAL_ASSISTANT_ENABLED=true dans infra/.env pour l'allumer. Le portail commun se règle ensuite à l'écran « Assistant du portail ».
       ATLAS_PORTAL_ASSISTANT_ENABLED: ${ATLAS_PORTAL_ASSISTANT_ENABLED:-false}
 
       SPRING_DATA_REDIS_HOST: redis
