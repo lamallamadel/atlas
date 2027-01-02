@@ -408,7 +408,7 @@ Seul `ASSISTANT` existe dans le code (lot A0). Les autres codes sont à créer, 
 - Étape d'un plan de suivi : catégorie `FOLLOW_UP`, `OTHER_LISTINGS` ; statut `PLANNED`, `SENT`, `POSTPONED`, `SKIPPED`, `FAILED`.
 - `LISTING_ALERT_KIND` : `MISSING_FIELD`, `PHOTOS`, `DUPLICATE`, `PRICE_OUTLIER`, `FEED_STALE`, `SOLD_STILL_PUBLISHED`, `NO_REQUEST_30D` ; statut d'une alerte : `OPEN`, `FIXED`, `IGNORED`.
 - Estimation : périmètre `DISTRICT`, `CITY` ; fiabilité `GOOD`, `MEDIUM`, `LOW`.
-- Modules : `module.agent.portal`, `module.agent.follow_up`, `module.agent.valuation`, `module.agent.syndication`, coupés par défaut.
+- Modules : `module.agent.portal`, `module.agent.follow_up`, coupés par défaut ; `module.agent.syndication` et `module.agent.valuation`, ouverts par défaut depuis la livraison de leur agent IA.
 - Fonctions d'IA (`ai/AiFunction`) : `PORTAL`, `ESTIMATE`, `SYNDICATION`.
 - Type de demande d'un lead : `ASSISTANT` (lot A0).
 

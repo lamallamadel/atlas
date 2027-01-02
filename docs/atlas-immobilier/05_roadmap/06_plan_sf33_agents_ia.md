@@ -164,7 +164,7 @@ L'ordre nominal est celui des numéros : 0, 1, 2, 3, 4, 5, 6, 7, 8. Trois règle
 | 2 | Assistant du portail, suite sans IA | 5 à 8 | 11 à 17 | Relecture de l'arabe (2.3 seulement) |
 | 3 | Diffusion | 5 à 8 | 16 à 25 | Personne |
 | 4 | Estimation | 6 à 9 | 22 à 34 | Personne ; T-AGT-01 |
-| 4.3 | Estimation : cas du particulier, ouverture du module | 3,5 à 5,5 | Ajouté le 2027-01-01, hors du cumul de départ | Personne : décisions arrêtées le 2027-01-01 ; T-AGT-01 avant l'ouverture |
+| 4.3 | Estimation : cas du particulier, ouverture du module | 3,5 à 5,5 | Ajouté le 2027-01-01, hors du cumul de départ | Personne : décisions arrêtées le 2027-01-01 ; T-AGT-01 reste à confirmer, l'ouverture est faite sans elle |
 | 5 | Suivi des leads | 8 à 12 | 30 à 46 | Meta, avocat |
 | 6 | Volet plateforme | 3 à 5 | 33 à 51 | Personne |
 | 7 | IA du portail, jeu d'essai | 8 à 12 | 41 à 63 | CNDP, annexe IA, clé européenne |
@@ -295,7 +295,7 @@ Chaque lot se termine par les contrôles communs du § 8. Les lignes « Fini qua
 
 ### Lot 4.3 — Estimation : cas du particulier et ouverture du module (3,5 à 5,5 jours)
 
-Préparé le 2027-01-01, après lecture du dépôt au commit `29fc621`. Les demandes 4.3.1 et 4.3.2 sont faites le 2027-01-01. La demande 4.3.3 est coupée en deux le même jour : l'essai sans IA et les garde-fous sont faits ; l'ouverture par défaut est une demande de fusion à l'état de brouillon, à fusionner après la semaine des agences pilotes. Les décisions du lot sont arrêtées le même jour, telles que proposées : D-AGT-13, 21, 22, 23, 24, 25, et D-AGT-09 et 14 pour l'estimation.
+Préparé le 2027-01-01, après lecture du dépôt au commit `29fc621`. Les demandes 4.3.1 et 4.3.2 sont faites le 2027-01-01. La demande 4.3.3 est coupée en deux le même jour : l'essai sans IA et les garde-fous sont faits ; l'ouverture par défaut est faite par une demande de fusion à part, fusionnée le même jour à la demande d'Adel, sans attendre la semaine des agences pilotes prévue par D-AGT-24. Les décisions du lot sont arrêtées le même jour, telles que proposées : D-AGT-13, 21, 22, 23, 24, 25, et D-AGT-09 et 14 pour l'estimation.
 
 - **But.** Qu'un particulier et l'agence qui lui répond ne lisent pas deux fourchettes pour le même bien ; que l'agence chiffre le bien d'un particulier avant le rendez-vous de mandat, sans attendre une annonce ; que l'estimation soit ouverte aux agences, avec un retour arrière sans perte.
 - **Exigences.** EX-AGT-091 à 099, EX-AGT-128 ; EX-AGT-082, 085, 089 et 090 restent vraies.
@@ -319,7 +319,7 @@ Préparé le 2027-01-01, après lecture du dépôt au commit `29fc621`. Les dema
   - Tests : nouveau `ValuationMandateRequestBackendE2ETest` (autorisé puis relu, corps refusé 400, comptable et particulier 403, autre agence 404, lecture seule 402, module coupé 403, agent IA éteint 409, deux demandes identiques gardent deux estimations ; « agent limité à ses dossiers » : à trancher au démarrage, selon que la demande ou la proposition porte un agent attitré ; sans objet, le cas s'écrit en commentaire) ; règle d'invariant « une annonce ou une demande » avec le test qui prouve qu'elle détecte ; routes ajoutées au balayage d'isolement ; specs Vitest des trois composants ; parcours 57 (l'agence estime et envoie, le particulier lit la proposition, état relu par l'API, axe en clair et en sombre, 390 px).
 - **Demande 4.3.3 — Ouverture (0,5 à 1 jour).** Coupée en deux le 2027-01-01, pour que la correction de l'essai passe avant la première agence pilote (étape 1 de l'ouverture pas à pas).
   - Première partie, faite le 2027-01-01 : arrêt `AI_TRIAL` dans `AgentsService` et `AgentBlocker` (estimation du bien seulement, l'agent IA reste allumé sans IA) ; phrase et lien « Voir les forfaits » de la carte ; CA-AGT-072, 073 et 075 dans `ValuationPitchBackendE2ETest` ; `AgencyStates.paying` pour poser une agence qui paie un niveau donné. Aucune migration, aucune route nouvelle, rien ne change pour une agence dont le module est coupé.
-  - Seconde partie, en brouillon : `module.agent.valuation` retiré de la liste de `application.yml`, `EntitlementDefaultsTest`, CA-AGT-071. À fusionner après une semaine de pilotes sans écart (D-AGT-24) et la confirmation de T-AGT-01.
+  - Seconde partie, faite le 2027-01-01 à la demande d'Adel, sans la semaine de pilotes prévue par D-AGT-24 ; T-AGT-01 reste à confirmer : `module.agent.valuation` retiré de la liste de `application.yml` ; `EntitlementDefaultsTest` ; CA-AGT-071 dans `EntitlementDefaultsTest` et `ValuationBackendE2ETest` ; `infra/README.md` dit quoi faire de `ATLAS_FEATURES_OFF_BY_DEFAULT`.
   - Ce qui était prévu, pour mémoire :
   - Serveur : `module.agent.valuation` retiré de la liste de `application.yml` ; `EntitlementDefaultsTest` mis à jour ; les règles restent en version 1 (D-AGT-21) ; une agence en essai n'obtient pas l'IA de l'argumentaire (EX-AGT-128, `AgentsService`) ; commentaire de `PlanFeatures` et texte de la maquette qui disent encore « proposition de D-AGT-09 » mis à jour.
   - Tests : CA-AGT-071, 072, 073, 075.
@@ -344,10 +344,10 @@ Ce qui passe d'une organisation à l'autre : les annonces publiées, lues pour l
 
 **Ouverture du module, pas à pas.**
 
-1. Décisions arrêtées le 2027-01-01 (D-AGT-09 et 14 pour l'estimation, D-AGT-13, 21 et 24). Reste à confirmer T-AGT-01. La correction de l'essai sans IA (EX-AGT-128) est faite le 2027-01-01 : elle doit être en production avant d'ouvrir le module à une agence pilote en essai.
-2. Pilotes : l'équipe Atlas ouvre le module à deux ou trois agences dans la console (une ligne `feature_flag` par agence, sans déploiement). L'administrateur de chacune allume l'agent IA. Compter 30 secondes avant que l'ouverture se voie.
-3. Une semaine de lecture : part des estimations sans chiffre, argumentaires écartés (`pitch_rejection`), avis de valeur téléchargés, ligne « Argumentaire d’estimation » de la consommation d'IA.
-4. Ouverture par défaut : la seconde partie de la demande 4.3.3, en brouillon jusque-là. Vérifier d'abord si le serveur de production définit `ATLAS_FEATURES_OFF_BY_DEFAULT` : elle remplace la liste, il faut alors en retirer la clé aussi.
+1. Décisions arrêtées le 2027-01-01 (D-AGT-09 et 14 pour l'estimation, D-AGT-13, 21 et 24). Reste à confirmer T-AGT-01. La correction de l'essai sans IA (EX-AGT-128) est faite le 2027-01-01 : elle est fusionnée avant l'ouverture par défaut.
+2. Pilotes (étape prévue par D-AGT-24, non faite : l'ouverture par défaut est fusionnée le 2027-01-01 à la demande d'Adel) : l'équipe Atlas ouvre le module à deux ou trois agences dans la console (une ligne `feature_flag` par agence, sans déploiement). L'administrateur de chacune allume l'agent IA. Compter 30 secondes avant que l'ouverture se voie.
+3. Lecture, à faire après l'ouverture faute de semaine de pilotes : part des estimations sans chiffre, argumentaires écartés (`pitch_rejection`), avis de valeur téléchargés, ligne « Argumentaire d’estimation » de la consommation d'IA.
+4. Ouverture par défaut : la seconde partie de la demande 4.3.3, fusionnée le 2027-01-01. Vérifier avant le déploiement si le serveur de production définit `ATLAS_FEATURES_OFF_BY_DEFAULT` : elle remplace la liste, il faut alors en retirer la clé aussi.
 5. Ce que voit une agence après l'ouverture : la carte « Estimation du bien » à l'état Éteint, ou à l'arrêt avec « Agence » au niveau Essentiel ; l'onglet « Estimation » de la fiche d'annonce, qui dit que l'agent IA est éteint ; aucun calcul et aucun appel à un modèle tant que l'administrateur n'a rien allumé.
 6. Retour arrière : remettre la clé dans `ATLAS_FEATURES_OFF_BY_DEFAULT` (sans nouvelle version du code), ou couper le module pour une agence dans la console. Les routes répondent 403 `FEATURE_DISABLED`, la carte et l'onglet disparaissent, les estimations et la trace des PDF restent (CA-AGT-073).
 

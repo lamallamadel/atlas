@@ -758,4 +758,58 @@ class ValuationBackendE2ETest extends BaseBackendE2ETest {
                 .containsEntry("VALUATION_PDFS", 0L);
         assertThat(valuations.count()).isEqualTo(2);
     }
+
+    /**
+     * CA-AGT-071 : le module ouvert par défaut n'allume rien. L'agence B n'a aucune ligne {@code
+     * feature_flag} pour l'estimation et n'a rien réglé : la carte existe, éteinte ; estimer répond
+     * 409 {@code AGENT_OFF} et rien n'est calculé, jusqu'au clic de son administrateur.
+     */
+    @Test
+    void theOpenModuleSwitchesNothingOnUntilTheAdminDoes() throws Exception {
+        long id = rival("Maârif", 80, 1_200_000);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM feature_flag WHERE org_id = ? AND"
+                                        + " feature_key = 'module.agent.valuation'",
+                                Long.class,
+                                B))
+                .isZero();
+        String valuationsOfB = "SELECT COUNT(*) FROM valuation WHERE org_id = ?";
+
+        mockMvc.perform(
+                        get("/api/v1/agents")
+                                .header(TENANT_HEADER, B)
+                                .with(asUser(B, "u-b-admin", "ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.agents[2].key").value("VALUATION"))
+                .andExpect(jsonPath("$.agents[2].state").value("OFF"))
+                .andExpect(jsonPath("$.agents[2].enabled").value(false))
+                .andExpect(jsonPath("$.agents[2].blockers").value(hasSize(0)));
+        refused(estimate(B, "u-b-agent", "AGENT", id, "{}"), 409, "AGENT_OFF");
+        page(B, "u-b-agent", "AGENT", id)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.running").value(false))
+                .andExpect(jsonPath("$.latest").value(nullValue()));
+        assertThat(jdbc.queryForObject(valuationsOfB, Long.class, B)).isZero();
+
+        // L'agent de l'agence ne l'allume pas : seul son administrateur le fait.
+        mockMvc.perform(
+                        put("/api/v1/agents/valuation")
+                                .header(TENANT_HEADER, B)
+                                .with(asUser(B, "u-b-agent", "AGENT"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"enabled\":true}"))
+                .andExpect(status().isForbidden());
+        refused(estimate(B, "u-b-agent", "AGENT", id, "{}"), 409, "AGENT_OFF");
+
+        mockMvc.perform(
+                        put("/api/v1/agents/valuation")
+                                .header(TENANT_HEADER, B)
+                                .with(asUser(B, "u-b-admin", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"enabled\":true}"))
+                .andExpect(status().isOk());
+        estimate(B, "u-b-agent", "AGENT", id, "{}").andExpect(status().isCreated());
+        assertThat(jdbc.queryForObject(valuationsOfB, Long.class, B)).isEqualTo(1);
+    }
 }

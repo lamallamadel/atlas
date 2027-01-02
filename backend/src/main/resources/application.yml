@@ -183,8 +183,11 @@ atlas:
   # Modules coupés tant que le super-admin ne les active pas pour une agence (ligne feature_flag).
   # Décision du 14/12/2026 : Coop habitat et API publique masqués au lancement ; marque blanche
   # et IA restent actives. Liste de clés du catalogue Feature, séparées par des virgules.
+  # SF-33 : la diffusion des annonces (lot 3) puis l'estimation du bien (lot 4.3, EX-AGT-097) sont
+  # sorties de la liste. Ouvrir un module n'allume aucun agent IA : l'administrateur de l'agence
+  # le fait. La variable remplace toute la liste : un serveur qui la définit garde ses clés.
   features:
-    off-by-default: ${ATLAS_FEATURES_OFF_BY_DEFAULT:module.coop_habitat,module.meeting,module.agent.portal,module.agent.follow_up,module.agent.valuation,module.dossier_finance}
+    off-by-default: ${ATLAS_FEATURES_OFF_BY_DEFAULT:module.coop_habitat,module.meeting,module.agent.portal,module.agent.follow_up,module.dossier_finance}
     # Modules gardés (SF-03 R-CRM-26 : module.dossier_finance) : fermés sans ligne feature_flag,
     # même si la liste ci-dessus les oublie. Écrire une clé ici l'ouvre à toutes les agences :
     # à ne faire qu'après l'avis du juriste (Q4). Vide en production.
