@@ -251,7 +251,7 @@ final class MarkedRows {
                     "referral_attribution", Map.of("source", "LIEN", "status", "EN_ATTENTE"),
                     "referral_reward", Map.of("type", "AVOIR", "status", "ACQUISE"),
                     "referral_payout", Map.of("status", "PREPARE", "quarter", "2027-T1"),
-                    // une seule ligne, d'identifiant 1 (V280) ; plafond dans les bornes de l'écran
+                    // une seule ligne, d'identifiant 1 (V282) ; plafond dans les bornes de l'écran
                     "portal_assistant_settings", Map.of("id", 1, "daily_cap", 1500));
 
     private static boolean isText(String type) {

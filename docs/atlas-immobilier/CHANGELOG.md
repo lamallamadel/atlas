@@ -5,7 +5,7 @@
 - Chaque enregistrement laisse une ligne au journal de la plateforme (« Assistant du portail commun réglé »), avec l'auteur et le changement en clair ; la page montre les dernières.
 - Le budget du mois ne limite rien aujourd'hui : aucune IA ne répond encore sur le portail commun (lot 7) et D-AGT-15 n'est pas arrêtée.
 - Un administrateur d'agence, un manager, un modérateur ou un comptable n'a ni l'entrée de menu, ni la page, ni la route (403).
-- Déploiement : migration `V280` (table `portal_assistant_settings`, vide au départ). Tant que l'équipe Atlas n'a rien enregistré, rien ne change : l'assistant du portail commun suit le serveur et son plafond reste celui de `ATLAS_PORTAL_ASSISTANT_DAILY_CAP`. Après le premier enregistrement, la table l'emporte sur cette variable. `ATLAS_PORTAL_ASSISTANT_ENABLED` reste le coupe-circuit de tout le serveur : coupé, la page le dit et l'interrupteur n'ouvre rien (T-AGT-09, à confirmer).
+- Déploiement : migration `V282` (table `portal_assistant_settings`, vide au départ). Tant que l'équipe Atlas n'a rien enregistré, rien ne change : l'assistant du portail commun suit le serveur et son plafond reste celui de `ATLAS_PORTAL_ASSISTANT_DAILY_CAP`. Après le premier enregistrement, la table l'emporte sur cette variable. `ATLAS_PORTAL_ASSISTANT_ENABLED` reste le coupe-circuit de tout le serveur : coupé, la page le dit et l'interrupteur n'ouvre rien (T-AGT-09, à confirmer).
 - SF-33 : EX-AGT-110 ; CA-AGT-053 ; T-AGT-03 appliquée ; règle 1 du plan appliquée (lot 6 avant le lot 5). Correction de la ligne du lot 4.3 : l'ouverture par défaut de l'estimation n'a pas attendu la semaine des agences pilotes, et T-AGT-01 reste à confirmer.
 
 # Changelog — dossiers-par-type-suites-lots-1-9-2027-01-01
