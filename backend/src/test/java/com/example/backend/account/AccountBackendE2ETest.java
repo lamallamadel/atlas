@@ -40,6 +40,9 @@ class AccountBackendE2ETest extends BaseBackendE2ETest {
 
     private static final String ORG = "compte-agence";
 
+    @org.springframework.beans.factory.annotation.Value("${atlas.portal.platform-org-id:ORG-001}")
+    private String platformOrg;
+
     /** PNG 1×1 valide (signature vérifiée par le serveur). */
     private static final byte[] PNG =
             java.util.Base64.getDecoder()
@@ -399,6 +402,19 @@ class AccountBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.role").value("AGENT"))
                 .andExpect(jsonPath("$.agencyName").value(ORG))
                 .andExpect(jsonPath("$.agencyVerified").value(false));
+    }
+
+    /** L'écran ne demande les demandes de démo que pour l'organisation de l'équipe Atlas. */
+    @Test
+    void onlyThePlatformOrganizationIsTheAtlasTeam() throws Exception {
+        for (String org : List.of(ORG, platformOrg)) {
+            mockMvc.perform(
+                            get("/api/v1/me")
+                                    .header(TENANT_HEADER, org)
+                                    .with(asUser(org, "u-admin", "ADMIN")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.atlasTeam").value(org.equals(platformOrg)));
+        }
     }
 
     @Test

@@ -213,6 +213,7 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
       next: a => {
         this.agencyTheme.set(a?.brandColor, a?.accentColor);
         this.nav.agencyVerified.set(!!a?.agencyVerified);
+        if (a?.atlasTeam && !this.accountantOnly) this.loadDemoCount();
       },
       // Compte illisible : ne pas cacher la bourse à une agence qui y a peut-être droit.
       error: () => this.nav.agencyVerified.set(true),
@@ -222,12 +223,6 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
     if (this.accountantOnly) return;
     // Libellés des étapes tels que l'agence les a écrits : un seul jeu pour tous les écrans.
     this.stageLabels.load();
-    this.subscriptions.add(
-      this.dossierApiService.countByCaseType('CRM_LEAD_B2B_DEMO').subscribe({
-        next: count => this.hasB2bDemos.set(count > 0),
-        error: () => this.hasB2bDemos.set(false),
-      })
-    );
     this.subscriptions.add(this.dossiersPendingCount$.subscribe({ next: (n) => this.dossiersPending.set(n ?? 0), error: () => this.dossiersPending.set(0) }));
     this.refreshRelances();
     this.subscriptions.add(
@@ -239,6 +234,16 @@ export class AppLayoutComponent implements OnInit, OnDestroy {
       ).subscribe({
         next: count => this.hasCoop.set(count > 0 || (count === 0 && this.canSeeTeam)),
         error: () => this.hasCoop.set(false),
+      })
+    );
+  }
+
+  /** Entrée « Demandes de démo » : le serveur la refuse (403) à toute autre organisation. */
+  private loadDemoCount(): void {
+    this.subscriptions.add(
+      this.dossierApiService.countByCaseType('CRM_LEAD_B2B_DEMO').subscribe({
+        next: count => this.hasB2bDemos.set(count > 0),
+        error: () => this.hasB2bDemos.set(false),
       })
     );
   }
