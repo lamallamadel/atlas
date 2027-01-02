@@ -1,3 +1,15 @@
+# Changelog — agents-ia-sf33-lot-6-2-neutralite-volumes-2027-01-02
+
+- Console de la plateforme, page « Assistant du portail » : trois sections nouvelles, lues par l'équipe Atlas seule.
+- « 30 derniers jours » : conversations ouvertes, visiteurs transmis et échecs du portail commun. Un échec est un passage de main refusé. Le portail commun n'a pas encore de coût d'IA : aucune IA n'y répond (lot 7).
+- « Neutralité entre annonceurs » : pour chaque annonceur du portail commun, sa part des annonces citées par l'assistant, sa part des visiteurs transmis et l'écart. Le seuil est arrêté à 20 points sur 30 jours (D-AGT-17, 2027-01-02). Les particuliers sont comptés ensemble, sous « Particuliers ».
+- Au-delà du seuil, dans un sens ou dans l'autre, la page nomme l'annonceur et une ligne « Écart de neutralité » s'ouvre dans « À traiter ». Elle disparaît quand l'écart repasse sous le seuil. Rien n'est corrigé de lui-même : l'ordre de la recherche est à vérifier.
+- Sous 20 visiteurs transmis sur la période, la page montre les parts sans verdict et n'ouvre aucune alerte.
+- « Agences : volumes et coûts » : par agence, l'état de son assistant, ses conversations, ses visiteurs transmis, ses échecs et ses requêtes d'IA. Aucun contenu, aucun interrupteur ; le nom de l'agence mène à sa fiche, où s'ouvre l'accès support en lecture seule. Le coût se lit en requêtes d'IA : aucun tarif en dirhams n'est arrêté (D-AGT-15).
+- Un administrateur d'agence, un manager, un agent, un modérateur ou un comptable ne lit ni la mesure ni les volumes (403).
+- Déploiement : migration `V283` (table `portal_assistant_advertiser_day`, vide au départ), à passer à la main en production avant le déploiement. La mesure commence à zéro : les 30 jours se remplissent à partir du déploiement. Aucune donnée personnelle n'est comptée.
+- SF-33 : EX-AGT-111, EX-AGT-112 ; CA-AGT-054, CA-AGT-055 ; D-AGT-17 arrêtée pour la neutralité ; lot 6 fait.
+
 # Changelog — agents-ia-sf33-lot-6-1-reglages-portail-commun-2027-01-02
 
 - Console de la plateforme : nouvelle page « Assistant du portail » (`/plateforme/assistant-portail`), réservée à l'équipe Atlas. Elle allume et éteint l'assistant du portail commun, règle son plafond de conversations par jour (de 100 à 20 000) et garde un budget d'IA du mois (jusqu'à 100 000 DH).

@@ -21,7 +21,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
@@ -137,8 +139,47 @@ public class PortalAssistantService {
      * @param orgId organisation qui reçoit le dossier
      * @param created faux quand la demande a complété un dossier déjà ouvert (EX-AGT-043) : le
      *     visiteur était déjà transmis
+     * @param advertiser l'annonceur pour la mesure de neutralité : l'agence, ou les particuliers
+     *     ensemble ({@link PortalAssistantNeutrality#OWNERS})
+     * @param common le visiteur vient du portail commun, pas du domaine d'une agence
      */
-    public record Handoff(String agency, String orgId, boolean created) {}
+    public record Handoff(
+            String agency, String orgId, boolean created, String advertiser, boolean common) {}
+
+    /**
+     * Recherche faite par la fenêtre.
+     *
+     * @param cited annonces de la page par annonceur, sur le portail commun seulement ; vide sur le
+     *     domaine d'une agence, où la mesure de neutralité n'a pas de sens
+     */
+    public record Found(Page<PublicAnnonceResponse> page, Map<String, Integer> cited) {}
+
+    /**
+     * 409 {@code ASSISTANT_OFF} au passage de main : l'agence de l'annonce ne reçoit pas les
+     * visiteurs de l'assistant. Sur le portail commun, le refus est compté pour l'annonceur
+     * (EX-AGT-112) ; rien n'est gardé du visiteur.
+     */
+    public static class HandoffRefused extends ResponseStatusException {
+        private final String advertiser;
+        private final boolean common;
+
+        HandoffRefused(String advertiser, boolean common) {
+            super(
+                    HttpStatus.CONFLICT,
+                    "ASSISTANT_OFF: l'assistant ne transmet pas de visiteur à cette agence."
+                            + " Utilisez le formulaire de contact de la fiche.");
+            this.advertiser = advertiser;
+            this.common = common;
+        }
+
+        public String advertiser() {
+            return advertiser;
+        }
+
+        public boolean common() {
+            return common;
+        }
+    }
 
     /** Ce que la recherche de l'assistant accepte : les critères que la fenêtre propose. */
     public record SearchRequest(
@@ -260,28 +301,40 @@ public class PortalAssistantService {
      * domaine servi, quoi que l'écran envoie (EX-AGT-034). 404 quand l'assistant est coupé.
      */
     @Transactional(readOnly = true)
-    public Page<PublicAnnonceResponse> search(SearchRequest request, String host) {
+    public Found search(SearchRequest request, String host) {
         refuseWhenOff(host);
-        String agencyOrgId =
-                domainOrgId(host).orElseGet(() -> search.agencyOrgId(request.agency()));
-        return search.search(
-                new PortalAnnonceSearch.Query(
-                        null,
-                        request.city(),
-                        request.type(),
-                        null,
-                        request.priceMax(),
-                        null,
-                        null,
-                        request.rooms(),
-                        null,
-                        request.district(),
-                        agencyOrgId,
-                        null,
-                        AnnonceService.MapBounds.of(null, null, null, null),
-                        request.page(),
-                        request.size(),
-                        request.sort()));
+        Optional<String> domainOrg = domainOrgId(host);
+        String agencyOrgId = domainOrg.orElseGet(() -> search.agencyOrgId(request.agency()));
+        Map<String, Integer> cited = new LinkedHashMap<>();
+        Page<PublicAnnonceResponse> page =
+                search.search(
+                        query(request, agencyOrgId),
+                        // Portail commun seulement : la mesure compare les annonceurs entre eux.
+                        domainOrg.isPresent()
+                                ? null
+                                : seen ->
+                                        cited.putAll(PortalAssistantNeutrality.byAdvertiser(seen)));
+        return new Found(page, cited);
+    }
+
+    private static PortalAnnonceSearch.Query query(SearchRequest request, String agencyOrgId) {
+        return new PortalAnnonceSearch.Query(
+                null,
+                request.city(),
+                request.type(),
+                null,
+                request.priceMax(),
+                null,
+                null,
+                request.rooms(),
+                null,
+                request.district(),
+                agencyOrgId,
+                null,
+                AnnonceService.MapBounds.of(null, null, null, null),
+                request.page(),
+                request.size(),
+                request.sort());
     }
 
     /**
@@ -311,8 +364,9 @@ public class PortalAssistantService {
     public Handoff handoff(HandoffRequest request, String host, String ip, String userAgent) {
         refuseWhenOff(host);
         Annonce annonce = visibleOn(request.annonceId(), host);
+        boolean common = domainOrgId(host).isEmpty();
         if (!receives(annonce)) {
-            throw assistantOff();
+            throw new HandoffRefused(PortalAssistantNeutrality.advertiserOf(annonce), common);
         }
         PortalLeadRequest lead = new PortalLeadRequest();
         lead.setAnnonceId(annonce.getId());
@@ -331,7 +385,12 @@ public class PortalAssistantService {
         PublicLeadService.Received received =
                 leads.createOrCompleteLead(
                         lead, ip, userAgent, true, consentShown(request, agency, owner));
-        return new Handoff(agency, annonce.getOrgId(), received.created());
+        return new Handoff(
+                agency,
+                annonce.getOrgId(),
+                received.created(),
+                PortalAssistantNeutrality.advertiserOf(annonce),
+                common);
     }
 
     /**

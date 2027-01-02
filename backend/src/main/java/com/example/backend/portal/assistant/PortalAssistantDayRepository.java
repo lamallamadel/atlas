@@ -2,6 +2,7 @@ package com.example.backend.portal.assistant;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -10,7 +11,22 @@ import org.springframework.data.repository.query.Param;
 public interface PortalAssistantDayRepository
         extends JpaRepository<PortalAssistantDayEntity, Long> {
 
+    /** Somme d'une organisation sur une période : fenêtres ouvertes et visiteurs transmis. */
+    interface Sum {
+        String getOrgId();
+
+        long getConversations();
+
+        long getHandoffs();
+    }
+
     boolean existsByOrgIdAndDay(String orgId, LocalDate day);
+
+    @Query(
+            "select d.orgId as orgId, coalesce(sum(d.conversations), 0) as conversations,"
+                    + " coalesce(sum(d.handoffs), 0) as handoffs from PortalAssistantDayEntity d"
+                    + " where d.day >= :from and d.day <= :to group by d.orgId")
+    List<Sum> sums(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /** Fenêtres ouvertes ce jour-là ; null si aucune ligne. */
     @Query(

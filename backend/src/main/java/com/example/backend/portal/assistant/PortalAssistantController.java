@@ -52,10 +52,15 @@ public class PortalAssistantController {
 
     private final PortalAssistantService assistant;
     private final PortalAssistantDays days;
+    private final PortalAssistantNeutrality neutrality;
 
-    public PortalAssistantController(PortalAssistantService assistant, PortalAssistantDays days) {
+    public PortalAssistantController(
+            PortalAssistantService assistant,
+            PortalAssistantDays days,
+            PortalAssistantNeutrality neutrality) {
         this.assistant = assistant;
         this.days = days;
+        this.neutrality = neutrality;
     }
 
     @GetMapping("/config")
@@ -102,10 +107,18 @@ public class PortalAssistantController {
             @RequestParam(defaultValue = "id,desc") String sort,
             HttpServletRequest http) {
         try {
-            return assistant.search(
-                    new PortalAssistantService.SearchRequest(
-                            type, city, district, priceMax, rooms, agency, page, size, sort),
-                    http.getServerName());
+            PortalAssistantService.Found found =
+                    assistant.search(
+                            new PortalAssistantService.SearchRequest(
+                                    type, city, district, priceMax, rooms, agency, page, size,
+                                    sort),
+                            http.getServerName());
+            // Portail commun : les annonces citées sont comptées par annonceur, pour la mesure de
+            // neutralité (EX-AGT-111). Rien de la recherche ni du visiteur n'est gardé.
+            if (!found.cited().isEmpty()) {
+                counted("Annonces citées", () -> neutrality.cited(found.cited()));
+            }
+            return found.page();
         } finally {
             TenantContext.clear();
         }
@@ -128,15 +141,28 @@ public class PortalAssistantController {
     public ResponseEntity<Map<String, String>> handoff(
             @Valid @RequestBody PortalAssistantService.HandoffRequest request,
             HttpServletRequest http) {
-        PortalAssistantService.Handoff done =
-                assistant.handoff(
-                        request,
-                        http.getServerName(),
-                        PortalPublicController.clientIp(http),
-                        http.getHeader("User-Agent"));
+        PortalAssistantService.Handoff done;
+        try {
+            done =
+                    assistant.handoff(
+                            request,
+                            http.getServerName(),
+                            PortalPublicController.clientIp(http),
+                            http.getHeader("User-Agent"));
+        } catch (PortalAssistantService.HandoffRefused refused) {
+            if (refused.common()) {
+                counted("Passage de main refusé", () -> neutrality.refused(refused.advertiser()));
+            }
+            throw refused;
+        }
         // Une demande qui complète un dossier ouvert n'est pas un visiteur transmis de plus.
         if (done.created()) {
-            count(done.orgId());
+            counted("Visiteur transmis à " + done.orgId(), () -> days.handoff(done.orgId()));
+            if (done.common()) {
+                counted(
+                        "Visiteur transmis depuis le portail commun",
+                        () -> neutrality.handoff(done.advertiser()));
+            }
         }
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(
@@ -146,19 +172,21 @@ public class PortalAssistantController {
     }
 
     /**
-     * Le dossier est créé : un compteur qui échoue ne doit ni le défaire, ni refuser la réponse.
+     * Un compteur qui échoue ne doit ni défaire le dossier créé, ni refuser la réponse. La toute
+     * première ligne d'un jour peut être créée deux fois en même temps : l'appel est rejoué une
+     * fois.
      */
-    private void count(String orgId) {
+    private void counted(String what, Runnable count) {
         try {
-            days.handoff(orgId);
+            count.run();
         } catch (DataIntegrityViolationException sameMoment) {
             try {
-                days.handoff(orgId);
+                count.run();
             } catch (RuntimeException e) {
-                log.warn("Visiteur transmis non compté pour {}", orgId, e);
+                log.warn("{} : non compté", what, e);
             }
         } catch (RuntimeException e) {
-            log.warn("Visiteur transmis non compté pour {}", orgId, e);
+            log.warn("{} : non compté", what, e);
         }
     }
 }

@@ -5,7 +5,9 @@ import com.example.backend.util.DbTime;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -104,6 +106,28 @@ public class AiCallLog {
                                 rs.getLong("t_out"),
                                 Math.round(rs.getDouble("ms"))),
                 DbTime.toDb(LocalDateTime.now().minusDays(days)));
+    }
+
+    /** Requêtes d'IA d'une agence sur une période, toutes fonctions confondues. */
+    public record Requests(long calls, long failures) {}
+
+    /**
+     * Requêtes d'IA par agence depuis {@code days} jours : l'unité des forfaits, lue par l'équipe
+     * Atlas dans la table des volumes (SF-33, EX-AGT-112). Jamais le contenu.
+     */
+    public Map<String, Requests> requestsByOrg(int days) {
+        Map<String, Requests> byOrg = new HashMap<>();
+        jdbc.query(
+                "SELECT org_id, SUM(calls) AS n,"
+                        + " SUM(CASE WHEN succeeded THEN 0 ELSE 1 END) AS failed"
+                        + " FROM ai_call_log WHERE created_at >= ? GROUP BY org_id",
+                rs -> {
+                    byOrg.put(
+                            rs.getString("org_id"),
+                            new Requests(rs.getLong("n"), rs.getLong("failed")));
+                },
+                DbTime.toDb(LocalDateTime.now().minusDays(days)));
+        return byOrg;
     }
 
     private static String cut(String s, int max) {

@@ -16,6 +16,7 @@ const KINDS: Record<TodoKind, { label: string; plural: string; route: (i: TodoIt
   AGENCY_REQUEST: { label: 'Demande d’agence', plural: 'Demandes d’agences', route: () => '/plateforme/demandes' },
   TRANSFER: { label: 'Virement à valider', plural: 'Virements à valider', route: () => '/plateforme/abonnements' },
   TRIAL_ENDING: { label: 'Essai qui expire', plural: 'Essais qui expirent', route: (i) => `/plateforme/organisations/${i.orgId}` },
+  NEUTRALITY_GAP: { label: 'Écart de neutralité', plural: 'Écarts de neutralité', route: () => '/plateforme/assistant-portail' },
 };
 const DAY = 86_400_000;
 

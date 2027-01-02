@@ -26,6 +26,9 @@ public interface OrganizationRepository extends JpaRepository<OrganizationEntity
 
     java.util.List<OrganizationEntity> findByOrgIdIn(java.util.Collection<String> orgIds);
 
+    /** Toutes les organisations d'un type (table des volumes de la console, SF-33). */
+    java.util.List<OrganizationEntity> findByOrgType(String orgType);
+
     java.util.List<OrganizationEntity> findByVerificationStatus(String verificationStatus);
 
     /** Agences dont l'adresse de contact est celle-ci (parrainage, SF-14). */

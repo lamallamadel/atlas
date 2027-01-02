@@ -4,6 +4,8 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -80,6 +82,22 @@ public class PortalAssistantDays {
         LocalDate from = to.minusDays(FIGURE_DAYS - 1L);
         return new Week(
                 days.conversationsBetween(orgId, from, to), days.handoffsBetween(orgId, from, to));
+    }
+
+    /**
+     * Fenêtres ouvertes et visiteurs transmis de chaque organisation sur {@code days} jours
+     * glissants, aujourd'hui compris : la table des volumes de la console (EX-AGT-112). Réservé à
+     * l'équipe Atlas, qui n'y lit que des nombres.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Week> period(int days) {
+        LocalDate to = today();
+        return this.days.sums(to.minusDays(Math.max(1, days) - 1L), to).stream()
+                .collect(
+                        Collectors.toMap(
+                                PortalAssistantDayRepository.Sum::getOrgId,
+                                s -> new Week(s.getConversations(), s.getHandoffs()),
+                                (a, b) -> a));
     }
 
     private void row(String orgId, LocalDate day) {

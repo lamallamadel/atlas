@@ -201,7 +201,7 @@ export interface ReportedListing {
 }
 
 export type TodoKind =
-  'AGENCY_VERIFICATION' | 'PROPERTY_VERIFICATION' | 'LISTING_REVIEW' | 'REPORT' | 'AGENCY_REQUEST' | 'TRANSFER' | 'TRIAL_ENDING';
+  'AGENCY_VERIFICATION' | 'PROPERTY_VERIFICATION' | 'LISTING_REVIEW' | 'REPORT' | 'AGENCY_REQUEST' | 'TRANSFER' | 'TRIAL_ENDING' | 'NEUTRALITY_GAP';
 
 export interface TodoItem {
   kind: TodoKind;
@@ -219,6 +219,52 @@ export interface PlatformTodo {
   items: TodoItem[];
   /** Tout est compté, même au-delà des lignes renvoyées. */
   counts: Partial<Record<TodoKind, number>>;
+}
+
+/** Un annonceur du portail commun : une agence, ou les particuliers comptés ensemble (`owners`). Parts et écart en points, arrondis. */
+export interface NeutralityRow {
+  advertiser: string;
+  name: string;
+  owners: boolean;
+  cited: number;
+  handoffs: number;
+  refused: number;
+  citedShare: number;
+  handoffShare: number;
+  gap: number;
+  beyond: boolean;
+}
+
+/** Neutralité entre annonceurs sur le portail commun (EX-AGT-111) ; `measured` : assez de visiteurs transmis pour juger les parts. */
+export interface PortalAssistantNeutrality {
+  days: number;
+  threshold: number;
+  minHandoffs: number;
+  cited: number;
+  handoffs: number;
+  refused: number;
+  measured: boolean;
+  beyond: boolean;
+  rows: NeutralityRow[];
+}
+
+export interface AgencyAssistantVolume {
+  orgId: string;
+  name: string;
+  assistant: 'ON' | 'ON_NO_AI' | 'OFF';
+  conversations: number;
+  handoffs: number;
+  refused: number;
+  aiRequests: number;
+  aiFailures: number;
+}
+
+/** Volumes et coûts (EX-AGT-112) : des nombres, jamais un contenu. `total` compte aussi les agences au-delà de celles rendues. */
+export interface PortalAssistantVolumes {
+  days: number;
+  common: { conversations: number; handoffs: number; refused: number };
+  agencies: AgencyAssistantVolume[];
+  total: number;
 }
 
 /** Réglage du serveur : rempli ou non, jamais sa valeur. */
@@ -267,6 +313,14 @@ export class PlatformApiService {
   /** Une valeur absente n'est pas touchée. Chaque changement est inscrit au journal de la plateforme. */
   setPortalAssistant(change: PortalAssistantChange): Observable<PortalAssistantSettings> {
     return this.http.put<PortalAssistantSettings>('/api/v1/admin/portal-assistant', change, silent());
+  }
+
+  portalAssistantNeutrality(): Observable<PortalAssistantNeutrality> {
+    return this.http.get<PortalAssistantNeutrality>('/api/v1/admin/portal-assistant/neutrality', silent());
+  }
+
+  portalAssistantVolumes(): Observable<PortalAssistantVolumes> {
+    return this.http.get<PortalAssistantVolumes>('/api/v1/admin/portal-assistant/volumes', silent());
   }
 
   journal(f: { orgId?: string; action?: string; page?: number }): Observable<PlatformPage<JournalEntry>> {
