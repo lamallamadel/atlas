@@ -4,14 +4,17 @@ import com.example.backend.agents.AgentKey;
 import com.example.backend.agents.AgentsService;
 import com.example.backend.entity.ConsentementEntity;
 import com.example.backend.entity.Dossier;
+import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.entity.enums.ConsentementChannel;
 import com.example.backend.entity.enums.ConsentementStatus;
 import com.example.backend.entity.enums.ConsentementType;
+import com.example.backend.entity.enums.MessageChannel;
 import com.example.backend.entity.enums.MessageDirection;
 import com.example.backend.integrations.WhatsAppTemplateCatalog;
 import com.example.backend.repository.ConsentementRepository;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.WhatsAppTemplateRepository;
+import com.example.backend.security.AccessPolicy;
 import com.example.backend.service.TemplateFieldResolver;
 import com.example.backend.util.CurrentUser;
 import com.example.backend.util.TenantContext;
@@ -28,6 +31,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -75,6 +79,8 @@ public class FollowUpPlans {
             String category,
             String templateName,
             String text,
+            boolean queued,
+            int postponements,
             String status) {}
 
     public record View(
@@ -89,6 +95,9 @@ public class FollowUpPlans {
             String stopReason,
             String stoppedByName,
             LocalDateTime stoppedAt,
+            boolean canManage,
+            boolean canValidate,
+            boolean canEdit,
             List<StepView> steps) {}
 
     /**
@@ -101,6 +110,7 @@ public class FollowUpPlans {
 
     private record Draft(int delay, String channel, String category, String template) {}
 
+    @Autowired private com.example.backend.visits.VisitSettingsService visits;
     private final FollowUpPlanRepository plans;
     private final FollowUpStepRepository steps;
     private final DossierRepository dossiers;
@@ -109,6 +119,14 @@ public class FollowUpPlans {
     private final TemplateFieldResolver fields;
     private final AgentsService agents;
     private final EntityManager em;
+
+    @Autowired @org.springframework.context.annotation.Lazy
+    private com.example.backend.service.OutboundMessageService outbound;
+
+    @Autowired private com.example.backend.messagequota.MessageQuotaService quota;
+    @Autowired private com.example.backend.whatsapptemplates.AutomaticTemplates automatic;
+    @Autowired private com.example.backend.billing.SubscriptionService subscriptions;
+    @Autowired private com.example.backend.platform.SuspendedOrganizations suspended;
 
     public FollowUpPlans(
             FollowUpPlanRepository plans,
@@ -159,11 +177,13 @@ public class FollowUpPlans {
                         .filter(d -> !mine || (me != null && me.equals(d.getAssignedTo())))
                         .collect(Collectors.toMap(Dossier::getId, Function.identity()));
         Map<Long, List<FollowUpStep>> byPlan = stepsOf(found);
+        var hours = visits.get(org);
+        boolean approval = Boolean.TRUE.equals(agents.followSettings(org).get("managerApproval"));
         return new Inbox(
                 agents.running(org, AgentKey.FOLLOW_UP),
                 found.stream()
                         .filter(p -> clients.containsKey(p.getDossierId()))
-                        .map(p -> view(p, clients.get(p.getDossierId()), byPlan))
+                        .map(p -> view(p, clients.get(p.getDossierId()), byPlan, hours, approval))
                         .toList());
     }
 
@@ -184,7 +204,7 @@ public class FollowUpPlans {
     @Transactional
     public void dismiss(Long id) {
         FollowUpPlan p =
-                plans.findById(id)
+                plans.findByOrgIdAndId(TenantContext.getOrgId(), id)
                         .filter(x -> x.getOrgId().equals(TenantContext.getOrgId()))
                         .orElseThrow(
                                 () -> new EntityNotFoundException("Plan de suivi introuvable"));
@@ -229,52 +249,37 @@ public class FollowUpPlans {
                 return false;
             }
         }
-        boolean whatsapp =
-                filled(d.getLeadPhone())
-                        && granted(
-                                d, ConsentementChannel.WHATSAPP, ConsentementType.TRANSACTIONNEL);
-        boolean email =
-                filled(d.getLeadEmail())
-                        && granted(d, ConsentementChannel.EMAIL, ConsentementType.TRANSACTIONNEL);
-        if (!whatsapp && !email) {
-            return false;
-        }
-        String main = whatsapp ? WHATSAPP : EMAIL;
-        // EX-AGT-069 : sans accord de prospection sur le canal, l'étape n'est pas proposée.
-        boolean prospecting =
-                granted(
-                        d,
-                        whatsapp ? ConsentementChannel.WHATSAPP : ConsentementChannel.EMAIL,
-                        ConsentementType.MARKETING);
+        var config = agents.followSettings(org);
+        List<?> channels =
+                config.get("channels") instanceof List<?> selected
+                        ? selected
+                        : List.of(WHATSAPP, "SMS", EMAIL);
+        List<?> delays = config.get("delays") instanceof List<?> custom ? custom : DEFAULT_DELAYS;
         List<Draft> drafts = new ArrayList<>();
-        drafts.add(
-                new Draft(
-                        DEFAULT_DELAYS.get(0),
-                        main,
-                        FollowUpStep.FOLLOW_UP,
-                        WhatsAppTemplateCatalog.PLAN_FIRST));
-        drafts.add(
-                new Draft(
-                        DEFAULT_DELAYS.get(1),
-                        main,
-                        FollowUpStep.FOLLOW_UP,
-                        WhatsAppTemplateCatalog.PLAN_SECOND));
-        if (prospecting) {
-            drafts.add(
-                    new Draft(
-                            DEFAULT_DELAYS.get(2),
-                            main,
-                            FollowUpStep.OTHER_LISTINGS,
-                            WhatsAppTemplateCatalog.PLAN_OTHER_LISTINGS));
+        for (int i = 0; i < delays.size(); i++) {
+            boolean other = i == 2 && delays.size() == 4;
+            boolean finalStep = i > 0 && i == delays.size() - 1;
+            String category = other ? FollowUpStep.OTHER_LISTINGS : FollowUpStep.FOLLOW_UP;
+            String channel =
+                    channels.stream()
+                            .map(Object::toString)
+                            .filter(c -> permitted(d, c, category))
+                            .findFirst()
+                            .orElse(null);
+            if (channel == null) continue;
+            if (finalStep && !config.containsKey("channels") && permitted(d, EMAIL, category))
+                channel = EMAIL;
+            String template =
+                    i == 0
+                            ? WhatsAppTemplateCatalog.PLAN_FIRST
+                            : finalStep
+                                    ? WhatsAppTemplateCatalog.PLAN_LAST
+                                    : other
+                                            ? WhatsAppTemplateCatalog.PLAN_OTHER_LISTINGS
+                                            : WhatsAppTemplateCatalog.PLAN_SECOND;
+            drafts.add(new Draft(((Number) delays.get(i)).intValue(), channel, category, template));
         }
-        // Le dernier message passe par l'e-mail quand le client le permet : il ferme le suivi.
-        drafts.add(
-                new Draft(
-                        DEFAULT_DELAYS.get(3),
-                        email ? EMAIL : main,
-                        FollowUpStep.FOLLOW_UP,
-                        WhatsAppTemplateCatalog.PLAN_LAST));
-
+        if (drafts.isEmpty()) return false;
         String language = language(d);
         FollowUpPlan plan = new FollowUpPlan();
         plan.setOrgId(org);
@@ -285,6 +290,7 @@ public class FollowUpPlans {
         plan.setCreatedAt(now);
         plan.setUpdatedAt(now);
         plan = plans.save(plan);
+        notifyMember(d, "Plan de suivi à valider");
         int position = 0;
         for (Draft draft : drafts) {
             FollowUpStep s = new FollowUpStep();
@@ -309,19 +315,7 @@ public class FollowUpPlans {
      */
     @Transactional
     public void closeFor(String org, Long dossierId) {
-        LocalDateTime now = LocalDateTime.now();
-        for (FollowUpPlan p :
-                plans.findByOrgIdAndDossierIdAndStatusIn(org, dossierId, FollowUpPlan.OPEN)) {
-            p.close(
-                    FollowUpPlan.PROPOSED.equals(p.getStatus())
-                            ? FollowUpPlan.DISMISSED
-                            : FollowUpPlan.STOPPED,
-                    FollowUpPlan.CASE_CLOSED,
-                    null,
-                    null,
-                    now);
-            plans.save(p);
-        }
+        halt(org, dossierId, FollowUpPlan.CASE_CLOSED);
     }
 
     // ------------------------------------------------------------------ règles
@@ -406,14 +400,36 @@ public class FollowUpPlans {
     }
 
     private View view(FollowUpPlan p, Dossier d, Map<Long, List<FollowUpStep>> byPlan) {
+        return view(
+                p,
+                d,
+                byPlan,
+                visits.get(p.getOrgId()),
+                Boolean.TRUE.equals(agents.followSettings(p.getOrgId()).get("managerApproval")));
+    }
+
+    private View view(
+            FollowUpPlan p,
+            Dossier d,
+            Map<Long, List<FollowUpStep>> byPlan,
+            com.example.backend.visits.VisitSettingsService.VisitSettings hours,
+            boolean needsApproval) {
         LocalDate today = LocalDate.now(MOROCCO);
         Function<FollowUpStep, LocalDate> dueOn =
                 s ->
                         s.getDueAt() != null
                                 ? s.getDueAt().toLocalDate()
                                 : FollowUpPlan.PROPOSED.equals(p.getStatus())
-                                        ? today.plusDays(s.getDelayDays())
+                                        ? FollowSchedule.opening(
+                                                        today.plusDays(s.getDelayDays())
+                                                                .atStartOfDay(),
+                                                        hours)
+                                                .toLocalDate()
                                         : null;
+        boolean manager = AccessPolicy.isManagerOrAdmin() && !CurrentUser.hasAnyRole("SUPER_ADMIN");
+        boolean manage =
+                manager || CurrentUser.id().filter(u -> u.equals(d.getAssignedTo())).isPresent();
+        boolean approve = manager || (manage && !needsApproval);
         return new View(
                 p.getId(),
                 p.getDossierId(),
@@ -426,6 +442,9 @@ public class FollowUpPlans {
                 p.getStopReason(),
                 p.getStoppedByName(),
                 p.getStoppedAt(),
+                manage,
+                approve,
+                approve || (manage && p.getValidatedAt() == null),
                 byPlan.getOrDefault(p.getId(), List.of()).stream()
                         .map(
                                 s ->
@@ -437,8 +456,403 @@ public class FollowUpPlans {
                                                 s.getCategory(),
                                                 s.getTemplateName(),
                                                 s.getText(),
+                                                s.getOutboundMessageId() != null
+                                                        && "PLANNED".equals(s.getStatus()),
+                                                s.getPostponed(),
                                                 s.getStatus()))
                         .toList());
+    }
+
+    private static ResponseStatusException conflict(String code) {
+        return new ResponseStatusException(
+                HttpStatus.CONFLICT, code + ": vérifiez le plan de suivi.");
+    }
+
+    private boolean permitted(Dossier d, String channel, String category) {
+        var c = ConsentementChannel.valueOf(channel);
+        return filled(EMAIL.equals(channel) ? d.getLeadEmail() : d.getLeadPhone())
+                && granted(d, c, ConsentementType.TRANSACTIONNEL)
+                && (!FollowUpStep.OTHER_LISTINGS.equals(category)
+                        || granted(d, c, ConsentementType.MARKETING));
+    }
+
+    private List<FollowUpStep> sequence(FollowUpPlan p) {
+        return steps.findByPlanIdInOrderByPlanIdAscPositionAsc(List.of(p.getId()));
+    }
+
+    @Autowired @org.springframework.context.annotation.Lazy
+    private com.example.backend.service.NotificationService notifications;
+
+    @Autowired private com.example.backend.service.WhatsAppSessionWindowService sessions;
+
+    @Autowired @org.springframework.context.annotation.Lazy
+    private com.example.backend.ai.AiProposals proposals;
+
+    @Autowired private com.example.backend.brain.BrainClientService brain;
+
+    private void notifyMember(Dossier d, String title) {
+        notifications.createInAppNotification(
+                d.getOrgId(),
+                d.getId(),
+                com.example.backend.service.NotificationService.recipientFor(d),
+                title,
+                "Consultez le plan dans l’onglet IA du dossier.",
+                "/pro/dossiers/" + d.getId() + "?onglet=ia");
+    }
+
+    @org.springframework.context.event.EventListener
+    @Transactional
+    public void appointment(com.example.backend.event.AppointmentCreatedEvent event) {
+        var a = event.getAppointment();
+        if (a.getDossier() != null && AppointmentStatus.PLANNED.contains(a.getStatus()))
+            halt(a.getOrgId(), a.getDossier().getId(), "VISIT");
+    }
+
+    @Transactional
+    public void received(String org, Long id) {
+        var open = plans.findByOrgIdAndDossierIdAndStatusIn(org, id, FollowUpPlan.OPEN);
+        if (open.isEmpty()) return;
+        var p = open.get(0);
+        boolean active = p.getValidatedAt() != null;
+        halt(org, id, "REPLY");
+        if (!active || !agents.aiAllowed(org, AgentKey.FOLLOW_UP)) return;
+        var d = dossiers.findById(id).filter(x -> org.equals(x.getOrgId())).orElse(null);
+        if (d == null || !permitted(d, WHATSAPP, FollowUpStep.FOLLOW_UP)) return;
+        brain.agentText(
+                        com.example.backend.ai.AiFunction.FOLLOW_UP,
+                        Map.of(
+                                "task",
+                                "reply",
+                                "language",
+                                p.getLanguage(),
+                                "facts",
+                                Map.of("event", "message_received")))
+                .filter(
+                        text ->
+                                text.length() <= 500
+                                        && !text.matches("(?is).*(https?:|www[.]|@|[<>]|[0-9]).*"))
+                .ifPresent(
+                        text ->
+                                proposals.propose(
+                                        org,
+                                        id,
+                                        com.example.backend.ai.AiProposal.FOLLOW_UP,
+                                        "Réponse proposée après le message du client",
+                                        Map.of(
+                                                "message",
+                                                text,
+                                                "language",
+                                                p.getLanguage(),
+                                                "channel",
+                                                WHATSAPP,
+                                                "engine",
+                                                "AI"),
+                                        d.getAnnonceId()));
+    }
+
+    public boolean duringHours(String org) {
+        var now = LocalDateTime.now(MOROCCO);
+        return FollowSchedule.opening(now, visits.get(org)).equals(now);
+    }
+
+    public boolean sendable(com.example.backend.entity.OutboundMessageEntity message) {
+        String org = message.getOrgId();
+        if (!subscriptions.access(org).canWrite() || !agents.running(org, AgentKey.FOLLOW_UP))
+            return false;
+        var d =
+                dossiers.findById(message.getDossierId())
+                        .filter(x -> org.equals(x.getOrgId()))
+                        .orElse(null);
+        if (d == null
+                || d.getArchivedAt() != null
+                || Set.of("WON", "LOST").contains(d.getStatus().name())) return false;
+        var p = plans.findFirstByOrgIdAndDossierIdOrderByIdDesc(org, d.getId()).orElse(null);
+        if (p == null || !"ACTIVE".equals(p.getStatus())) return false;
+        return sequence(p).stream()
+                .anyMatch(
+                        s ->
+                                message.getId().equals(s.getOutboundMessageId())
+                                        && permitted(d, s.getChannel(), s.getCategory())
+                                        && message.getTo()
+                                                .equals(
+                                                        EMAIL.equals(s.getChannel())
+                                                                ? d.getLeadEmail()
+                                                                : d.getLeadPhone()));
+    }
+
+    private void end(FollowUpPlan p, String reason) {
+        if ("STOP".equals(reason))
+            dossiers.findById(p.getDossierId())
+                    .filter(d -> p.getOrgId().equals(d.getOrgId()))
+                    .ifPresent(d -> notifyMember(d, "Plan arrêté à la demande du client"));
+        p.close(
+                FollowUpPlan.PROPOSED.equals(p.getStatus())
+                        ? FollowUpPlan.DISMISSED
+                        : FollowUpPlan.STOPPED,
+                reason,
+                CurrentUser.id().orElse(null),
+                CurrentUser.displayName().orElse(null),
+                LocalDateTime.now());
+        for (var s : sequence(p))
+            if (s.getOutboundMessageId() != null) {
+                var msg =
+                        em.find(
+                                com.example.backend.entity.OutboundMessageEntity.class,
+                                s.getOutboundMessageId(),
+                                jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+                if (msg != null
+                        && p.getOrgId().equals(msg.getOrgId())
+                        && Set.of("QUEUED", "THROTTLED").contains(msg.getStatus().name()))
+                    msg.setStatus(com.example.backend.entity.enums.OutboundMessageStatus.CANCELLED);
+            }
+    }
+
+    @Transactional
+    public View decide(Long id, int position, String body, String action) {
+        if (CurrentUser.hasAnyRole("SUPER_ADMIN"))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "SUPPORT_READ_ONLY");
+        String org = TenantContext.getOrgId();
+        var p = plans.findByOrgIdAndId(org, id).orElseThrow(EntityNotFoundException::new);
+        Dossier d = require(p.getDossierId());
+        boolean manager = AccessPolicy.isManagerOrAdmin();
+        if (!manager && !CurrentUser.id().filter(u -> u.equals(d.getAssignedTo())).isPresent())
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "PLAN_ASSIGNEE: dossier non attribué à cet agent.");
+        if (!agents.running(org, AgentKey.FOLLOW_UP)) throw conflict("AGENT_OFF");
+        var seq = sequence(p);
+        LocalDateTime now = LocalDateTime.now(MOROCCO);
+        if ("STOP".equals(action)) {
+            if (!Set.of("ACTIVE", "PAUSED").contains(p.getStatus()))
+                throw conflict("PLAN_NOT_ACTIVE");
+            end(p, "MEMBER");
+        } else if ("EDIT".equals(action)) {
+            if (!FollowUpPlan.OPEN.contains(p.getStatus())) throw conflict("STEP_ALREADY_SENT");
+            var s =
+                    seq.stream()
+                            .filter(x -> x.getPosition() == position)
+                            .findFirst()
+                            .orElseThrow(EntityNotFoundException::new);
+            if (s.getOutboundMessageId() != null || !"PLANNED".equals(s.getStatus()))
+                throw conflict("STEP_ALREADY_SENT");
+            if (body == null || body.isBlank() || body.length() > 1024)
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "STEP_TEXT: 1 à 1024 caractères.");
+            if (p.getValidatedAt() != null
+                    && !manager
+                    && Boolean.TRUE.equals(agents.followSettings(org).get("managerApproval")))
+                throw conflict("MANAGER_REQUIRED");
+            s.setText(body.strip());
+        } else {
+            if (!"PROPOSED".equals(p.getStatus())) throw conflict("PLAN_NOT_PROPOSED");
+            if (!manager && Boolean.TRUE.equals(agents.followSettings(org).get("managerApproval")))
+                throw conflict("MANAGER_REQUIRED");
+            var hours = visits.get(org);
+            for (var s : seq) {
+                if (!permitted(d, s.getChannel(), s.getCategory()))
+                    throw conflict("CONSENT_MISSING");
+                s.schedule(
+                        FollowSchedule.opening(
+                                now.toLocalDate().plusDays(s.getDelayDays()).atStartOfDay(),
+                                hours));
+            }
+            if (!quota.allows(org, 1)) throw conflict("MESSAGE_QUOTA");
+            p.activate(CurrentUser.id().orElseThrow(), LocalDateTime.now());
+        }
+        return view(p, d, Map.of(id, seq));
+    }
+
+    @Transactional
+    public void halt(String org, Long dossierId, String reason) {
+        for (var row : plans.findByOrgIdAndDossierIdAndStatusIn(org, dossierId, FollowUpPlan.OPEN))
+            plans.findByOrgIdAndId(org, row.getId())
+                    .filter(p -> FollowUpPlan.OPEN.contains(p.getStatus()))
+                    .ifPresent(p -> end(p, reason));
+    }
+
+    @Transactional
+    public void unsubscribe(String org, String phone) {
+        var numbers = com.example.backend.people.PhoneNumbers.variants(phone);
+        if (numbers.isEmpty()) return;
+        for (Dossier d :
+                em.createQuery(
+                                "select d from Dossier d where d.orgId=:org and d.leadPhone in :phones",
+                                Dossier.class)
+                        .setParameter("org", org)
+                        .setParameter("phones", numbers)
+                        .getResultList()) {
+            halt(org, d.getId(), "STOP");
+            for (var type : List.of(ConsentementType.TRANSACTIONNEL, ConsentementType.MARKETING)) {
+                if (!granted(d, ConsentementChannel.WHATSAPP, type)) continue;
+                var proof = new ConsentementEntity();
+                proof.setOrgId(org);
+                proof.setDossier(d);
+                proof.setChannel(ConsentementChannel.WHATSAPP);
+                proof.setConsentType(type);
+                proof.setStatus(ConsentementStatus.REVOKED);
+                proof.setMeta(Map.of("source", "WHATSAPP_STOP"));
+                consents.save(proof);
+            }
+        }
+    }
+
+    @Transactional
+    public void dispatch(String org, Long id, LocalDateTime now) {
+        var p = plans.findByOrgIdAndId(org, id).orElse(null);
+        if (p == null || !Set.of("ACTIVE", "PAUSED").contains(p.getStatus())) return;
+        if (suspended.isSuspended(org) || !subscriptions.access(org).canWrite()) {
+            end(p, "AGENCY_BLOCKED");
+            return;
+        }
+        if (!agents.running(org, AgentKey.FOLLOW_UP)) {
+            end(p, "AGENT_OFF");
+            return;
+        }
+        var d =
+                dossiers.findById(p.getDossierId())
+                        .filter(x -> org.equals(x.getOrgId()))
+                        .orElse(null);
+        if (d == null
+                || d.getArchivedAt() != null
+                || Set.of("WON", "LOST").contains(d.getStatus().name())) {
+            end(p, "CASE_CLOSED");
+            return;
+        }
+        if (em.createQuery(
+                                "select count(a) from AppointmentEntity a where a.dossier=:d and a.status in :states and a.startTime>:now",
+                                Long.class)
+                        .setParameter("d", d)
+                        .setParameter("states", AppointmentStatus.PLANNED)
+                        .setParameter("now", LocalDateTime.now())
+                        .getSingleResult()
+                > 0) {
+            end(p, "VISIT");
+            return;
+        }
+        if (em.createQuery(
+                                "select count(m) from MessageEntity m where m.dossier=:d and m.direction=:dir and m.createdAt>=:since",
+                                Long.class)
+                        .setParameter("d", d)
+                        .setParameter("dir", MessageDirection.INBOUND)
+                        .setParameter("since", p.getValidatedAt())
+                        .getSingleResult()
+                > 0) {
+            end(p, "REPLY");
+            return;
+        }
+        for (var s : sequence(p)) {
+            if (!Set.of("PLANNED", "POSTPONED").contains(s.getStatus())) continue;
+            if (s.getOutboundMessageId() != null) {
+                var m =
+                        em.find(
+                                com.example.backend.entity.OutboundMessageEntity.class,
+                                s.getOutboundMessageId());
+                if (m == null || !org.equals(m.getOrgId())) return;
+                switch (m.getStatus()) {
+                    case SENT -> {
+                        if (WHATSAPP.equals(s.getChannel())
+                                && m.getSentAt() != null
+                                && m.getSentAt().isAfter(LocalDateTime.now().minusHours(24)))
+                            return;
+                        s.finish("SENT");
+                    }
+                    case DELIVERED -> s.finish("SENT");
+                    case FAILED, CANCELLED -> {
+                        if ("131049".equals(m.getErrorCode())) {
+                            s.delay(FollowSchedule.opening(now.plusHours(24), visits.get(org)));
+                            notifyMember(
+                                    d,
+                                    s.getPostponed() == 2 && "SKIPPED".equals(s.getStatus())
+                                            ? "Étape sautée après deux reports WhatsApp"
+                                            : "Étape reportée par WhatsApp");
+                        } else s.finish("FAILED");
+                        return;
+                    }
+                    default -> {
+                        return;
+                    }
+                }
+                continue;
+            }
+            if (s.getDueAt() == null
+                    || s.getDueAt().isAfter(now)
+                    || !FollowSchedule.opening(now, visits.get(org)).equals(now)) return;
+            if (!permitted(d, s.getChannel(), s.getCategory())) {
+                end(p, "CONSENT_WITHDRAWN");
+                return;
+            }
+            String channel = s.getChannel();
+            Map<String, Object> payload = null;
+            String template = null;
+            if (WHATSAPP.equals(channel)) {
+                var t =
+                        templates
+                                .findByOrgIdAndNameAndLanguage(
+                                        org, s.getTemplateName(), p.getLanguage())
+                                .map(TemplateText::of)
+                                .filter(TemplateText::fillable)
+                                .orElse(null);
+                if (t != null) {
+                    var values = fields.resolve(d, t.fields(), p.getLanguage(), null, false);
+                    if (values.missing() == null && s.getText().equals(t.fill(values.values())))
+                        payload =
+                                automatic
+                                        .payload(
+                                                org,
+                                                s.getTemplateName(),
+                                                p.getLanguage(),
+                                                values.values())
+                                        .orElse(null);
+                }
+                if (payload != null) template = s.getTemplateName();
+                else if (sessions.isWithinSessionWindow(org, d.getLeadPhone()))
+                    payload = Map.of("body", s.getText());
+                else {
+                    var choices =
+                            agents.followSettings(org).get("channels") instanceof List<?> c
+                                    ? c
+                                    : List.of(WHATSAPP, "SMS", EMAIL);
+                    channel =
+                            choices.stream()
+                                    .skip(choices.indexOf(WHATSAPP) + 1L)
+                                    .map(Object::toString)
+                                    .filter(c -> permitted(d, c, s.getCategory()))
+                                    .findFirst()
+                                    .orElse(null);
+                    if (channel == null) {
+                        s.finish("SKIPPED");
+                        return;
+                    }
+                }
+            }
+            if (!quota.allows(org, "SMS".equals(channel) ? 10 : 1)) {
+                p.pause("MESSAGE_QUOTA");
+                return;
+            }
+            if (payload == null)
+                payload = Map.of("body", s.getText(), "htmlBody", orgHtml(s.getText()));
+            p.resume();
+            s.setChannel(channel);
+            String to = EMAIL.equals(channel) ? d.getLeadEmail() : d.getLeadPhone();
+            var msg =
+                    outbound.createOutboundMessage(
+                            d.getId(),
+                            MessageChannel.valueOf(channel),
+                            to,
+                            template,
+                            "Suivi de votre demande",
+                            payload,
+                            "plan:" + id + ":" + s.getPosition() + ":" + s.getPostponed(),
+                            FollowUpStep.OTHER_LISTINGS.equals(s.getCategory())
+                                    ? ConsentementType.MARKETING
+                                    : ConsentementType.TRANSACTIONNEL);
+            s.queued(msg.getId());
+            return;
+        }
+        p.close("DONE", null, null, null, LocalDateTime.now());
+    }
+
+    private static String orgHtml(String body) {
+        return org.springframework.web.util.HtmlUtils.htmlEscape(body);
     }
 
     private Dossier require(Long id) {

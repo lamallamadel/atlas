@@ -95,6 +95,54 @@ class PortalAssistantBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    void messagesRequireProofAndDisabledAiDoesNotIssueChallenges() throws Exception {
+        var post =
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/api/v1/portal/assistant/messages");
+        mockMvc.perform(
+                        post.contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"question\":\"Prix ?\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                                "/api/v1/portal/assistant/human-check"))
+                .andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void thirtyMessagesThenExpiredConversationsArePurged() throws Exception {
+        settings.setEnabled(true);
+        var id = java.util.UUID.randomUUID().toString();
+        jdbc.update(
+                "insert into portal_conversation(id,org_id,mode,language,lines,message_count,expires_at) values(?,?,'ATLAS','fr','',30,?)",
+                id,
+                platformOrgId,
+                java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(3600)));
+        mockMvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                                        "/api/v1/portal/assistant/messages")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"conversation\":\""
+                                                + id
+                                                + "\",\"question\":\"Prix ?\"}"))
+                .andExpect(status().isTooManyRequests());
+        jdbc.update(
+                "update portal_conversation set expires_at=? where id=?",
+                java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(60)),
+                id);
+        messagesApi.purge();
+        assertThat(
+                        jdbc.queryForObject(
+                                "select count(*) from portal_conversation where id=?",
+                                Integer.class,
+                                id))
+                .isZero();
+    }
+
+    @Autowired private PortalMessages messagesApi;
+
     private ResultActions open(String host) throws Exception {
         return mockMvc.perform(
                 org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(

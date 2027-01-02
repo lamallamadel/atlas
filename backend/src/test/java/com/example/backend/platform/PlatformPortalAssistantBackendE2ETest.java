@@ -73,6 +73,16 @@ class PlatformPortalAssistantBackendE2ETest extends BaseBackendE2ETest {
         return change(body, "SUPER_ADMIN");
     }
 
+    @Test
+    void onlyPlatformCanRunCommonTrials() throws Exception {
+        for (String role : java.util.List.of("ADMIN", "MODERATOR", "ACCOUNTANT"))
+            mockMvc.perform(
+                            post(ROUTE + "/test-runs")
+                                    .header(TENANT_HEADER, PLATFORM)
+                                    .with(asUser(PLATFORM, "user-1", role)))
+                    .andExpect(status().isForbidden());
+    }
+
     private ResultActions current() throws Exception {
         return mockMvc.perform(
                 get(ROUTE)

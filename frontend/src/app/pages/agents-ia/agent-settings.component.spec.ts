@@ -67,20 +67,20 @@ describe('AgentSettingsComponent', () => {
     expect(el().querySelector('ds-badge')!.textContent!.trim()).toBe('Éteint');
     expect(text()).toContain('Aucun changement enregistré');
     expect(toggle()!.checked).toBe(false);
-    expect(tabs()).toEqual(['Réglages', 'Essayer', 'Historique']);
+    expect(tabs()).toEqual(['Réglages', 'Essayer', 'Jeu d’essai', 'Historique']);
     expect(text()).toContain('Ce que fait cet agent IA');
     expect(text()).toContain('Non utilisée : les textes viennent des modèles');
     // L'assistant du portail a son plafond du jour ; le reste de ses réglages arrive ensuite.
     expect(text()).toContain('Sur votre domaine');
-    expect(text()).toContain('L’interrupteur de l’IA de cet agent IA arrive avec la suite des agents IA.');
-    expect(text()).not.toContain('Jeu d’essai');
+    expect(text()).toContain('L’IA se règle dans « Jeu d’essai ».');
+    expect(text()).toContain('Jeu d’essai');
   });
 
   it('ne propose pas l’essai d’un agent IA qui n’en a pas encore', () => {
     open('follow_up', 'essai');
-    expect(tabs()).toEqual(['Réglages', 'Historique']);
+    expect(tabs()).toEqual(['Réglages', 'Jeu d’essai', 'Historique']);
     // Un agent IA sans réglage propre ne se règle encore que par son interrupteur, et l'écran le dit.
-    expect(text()).toContain('Pour l’instant, cet agent IA se règle par son interrupteur.');
+    expect(text()).toContain('Calendrier de suivi');
     expect(text()).not.toContain('Sur votre domaine');
     // L'adresse demande un onglet absent : on reste sur les réglages.
     expect(text()).toContain('Ce que fait cet agent IA');

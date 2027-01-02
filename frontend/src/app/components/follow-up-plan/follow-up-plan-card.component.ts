@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { DsBadgeComponent, DsButtonComponent, DsCardComponent, DsIconComponent, StageStepperComponent } from '../../design-system';
 import { WriteActionDirective } from '../../directives/write-action.directive';
-import type { FollowUpPlan } from '../../services/follow-up-plans-api.service';
+import { FollowUpPlansApiService, type FollowUpPlan } from '../../services/follow-up-plans-api.service';
 import { PLAN_BADGES, PLAN_CHANNELS, PLAN_LANGUAGES, STEP_BADGES, planStages, stepConsent } from '../../utils/follow-up-plan-view';
 import { FollowUpPlanDismissService } from './follow-up-plan-dismiss.service';
 
@@ -44,6 +44,8 @@ import { FollowUpPlanDismissService } from './follow-up-plan-dismiss.service';
           </p>
         }
 
+        @if (reason(); as why) { <p class="fp__note" role="status">{{ why }}</p> }
+        @if (failure()) { <p role="alert">{{ failure() }}</p> }
         <ds-stage-stepper [stages]="stages()" ariaLabel="Étapes du plan"></ds-stage-stepper>
 
         <ol class="fp__steps">
@@ -55,13 +57,24 @@ import { FollowUpPlanDismissService } from './follow-up-plan-dismiss.service';
               </div>
               <div class="fp__body">
                 <div class="fp__meta">
-                  <ds-badge size="sm" [status]="steps[s.status].status" [showDot]="false">{{ steps[s.status].label }}</ds-badge>
+                  <ds-badge size="sm" [status]="steps[s.status].status" [showDot]="false">{{ s.queued ? 'En file' : steps[s.status].label }}</ds-badge>
                   <span class="fp__channel"><ds-icon [name]="channels[s.channel].icon" [size]="16" aria-hidden="true"></ds-icon>{{ channels[s.channel].label }}</span>
                   <span>Accord : {{ consent(s) }}</span>
                   <span>Modèle <code>{{ s.templateName }}</code></span>
                   @if (s.category === 'OTHER_LISTINGS') { <span>Propose d’autres biens</span> }
                 </div>
+                @if (s.status === 'SKIPPED') { <p>{{ s.postponements === 2 ? 'Limite WhatsApp après deux reports.' : 'Aucun modèle approuvé ni autre canal autorisé.' }}</p> }
+                @if (s.status === 'POSTPONED') { <p>Limite WhatsApp : report de 24 h au minimum.</p> }
+                @if (enabled() && editing() === s.position) {
+                  <label>Texte à envoyer<textarea #copy maxlength="1024" rows="5" [value]="s.text" dir="auto"></textarea></label>
+                  <ds-button appWriteAction [loading]="busy()" (dsClick)="decide('edit', s.position, copy.value)">Enregistrer</ds-button>
+                  <ds-button variant="ghost" (dsClick)="editing.set(0)">Annuler</ds-button>
+                } @else {
                 <p class="fp__text" [attr.lang]="plan().language" [attr.dir]="plan().language === 'ar' ? 'rtl' : null">{{ s.text }}</p>
+                @if (enabled() && plan().canEdit !== false && !s.queued && s.status === 'PLANNED' && ['PROPOSED','ACTIVE','PAUSED'].includes(plan().status)) {
+                  <ds-button variant="ghost" size="sm" appWriteAction [ariaLabel]="'Modifier le message J+' + s.delayDays" (dsClick)="editing.set(s.position)">Modifier</ds-button>
+                }
+                }
               </div>
             </li>
           }
@@ -71,10 +84,20 @@ import { FollowUpPlanDismissService } from './follow-up-plan-dismiss.service';
           @if (plan().status === 'PROPOSED') { Rien ne part avant la validation du plan entier. }
           Quatre messages au plus sans réponse.
         </p>
+        @if (enabled() && plan().canManage !== false && !editing()) {
+          @if (plan().status === 'PROPOSED') {
+            <p class="fp__muted">Hors de la fenêtre WhatsApp de 24 h, un texte modifié sans modèle approuvé passe au canal autorisé suivant. Sans alternative, l’étape est sautée.</p>
+            @if (plan().canValidate === false) { <p>Validation réservée au manager ou à l’administrateur.</p> }
+            @else { <ds-button appWriteAction [loading]="busy()" (dsClick)="decide('validate')">Valider le plan</ds-button> }
+          } @else if (plan().status === 'ACTIVE' || plan().status === 'PAUSED') {
+            <ds-button appWriteAction [loading]="busy()" (dsClick)="decide('stop')">Arrêter le plan</ds-button>
+          }
+        }
       </section>
     </ds-card>
   `,
   styles: [`
+    textarea { display:block; width:100%; font:inherit; color:inherit; background:transparent; padding:var(--ds-space-2); }
     .fp { display: flex; flex-direction: column; gap: var(--ds-space-4); }
     .fp__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--ds-space-3); }
     .fp__heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-3); }
@@ -112,6 +135,24 @@ export class FollowUpPlanCardComponent {
   readonly busy = signal(false);
   readonly badge = computed(() => PLAN_BADGES[this.plan().status]);
   readonly stages = computed(() => planStages(this.plan()));
+
+  private readonly api = inject(FollowUpPlansApiService);
+  readonly editing = signal(0);
+  readonly failure = signal('');
+  readonly reason = computed(() => {
+    const reasons: Record<string,string> = { AGENT_OFF: 'Suivi des leads éteint.', MESSAGE_QUOTA: 'Quota de messages atteint. Le plan est en pause.', STOP: 'Le client a demandé l’arrêt.', REPLY: 'Le client a répondu.', VISIT: 'Une visite est prévue.', STAGE_CHANGED: 'Le dossier a changé d’étape.', MEMBER: 'Arrêt demandé par un membre.', CASE_CLOSED: 'Dossier clos.', AGENCY_BLOCKED: 'Agence bloquée.', CONSENT_WITHDRAWN: 'Accord retiré ou expiré.' };
+    return this.plan().status === 'DISMISSED' && ['MEMBER','CASE_CLOSED'].includes(this.plan().stopReason ?? '') ? '' : reasons[this.plan().stopReason ?? ''];
+  });
+
+  decide(action: 'validate'|'stop'|'edit', position = 0, text = ''): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.failure.set('');
+    this.api.decide(this.plan().id, action, position, text).subscribe({
+      next: () => { this.busy.set(false); this.editing.set(0); this.changed.emit(); },
+      error: e => { this.busy.set(false); this.failure.set(e.error?.detail?.includes('MANAGER_REQUIRED') ? 'Ce plan doit être validé par un manager ou l’administrateur.' : 'Action refusée. Vérifiez vos droits, les accords et le quota.'); },
+    });
+  }
 
   dismiss(): void {
     if (this.busy()) return;

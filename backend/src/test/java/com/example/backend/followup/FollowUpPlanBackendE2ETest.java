@@ -71,6 +71,7 @@ class FollowUpPlanBackendE2ETest extends BaseBackendE2ETest {
     private static final String KARIM = "karim-suivi";
     private static final String LIST = "/api/v1/follow-up-plans";
 
+    @Autowired private FollowUpPlans service;
     @Autowired private AgentWorker worker;
     @Autowired private AgentsService agents;
     @Autowired private AgencyStates agencies;
@@ -236,6 +237,123 @@ class FollowUpPlanBackendE2ETest extends BaseBackendE2ETest {
      * brouillon, aucun message en file, aucune étape « autres biens » sans accord de prospection.
      */
     @Test
+    void dispatchOnceAndRevokeBeforeDelivery() throws Exception {
+        Dossier d = silent(A, NADIA, "fr_MA");
+        consent(d, ConsentementChannel.EMAIL, ConsentementType.TRANSACTIONNEL);
+        worker.queueSilentClients();
+        long id = planOf(d);
+        mockMvc.perform(
+                        post(LIST + "/" + id + "/validate")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, NADIA, "AGENT")))
+                .andExpect(status().isOk());
+        var at =
+                LocalDate.now(FollowUpPlans.MOROCCO)
+                        .plusDays(8)
+                        .with(
+                                java.time.temporal.TemporalAdjusters.nextOrSame(
+                                        java.time.DayOfWeek.MONDAY))
+                        .atTime(11, 0);
+        try {
+            com.example.backend.util.TenantContext.setOrgId(A);
+            service.dispatch(A, id, at);
+            service.dispatch(A, id, at);
+            assertThat(count("outbound_message", A)).isEqualTo(1);
+            service.halt(A, d.getId(), "VISIT");
+            assertThat(
+                            jdbc.queryForObject(
+                                    "select status from outbound_message where org_id=?",
+                                    String.class,
+                                    A))
+                    .isEqualTo("CANCELLED");
+        } finally {
+            com.example.backend.util.TenantContext.clear();
+        }
+    }
+
+    @Test
+    void editValidateAndStopWithoutSendingEarly() throws Exception {
+        Dossier d = followable(A, NADIA);
+        worker.queueSilentClients();
+        long id = planOf(d);
+        String url = LIST + "/" + id;
+        mockMvc.perform(
+                        put(url + "/steps/1")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, NADIA, "AGENT"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"text\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(
+                        put(url + "/steps/1")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, NADIA, "AGENT"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"text\":\"Bonjour Nadia\"}"))
+                .andExpect(status().isOk());
+        ofDossier(A, NADIA, "AGENT", d.getId())
+                .andExpect(jsonPath("$.plan.steps[0].text").value("Bonjour Nadia"));
+        mockMvc.perform(
+                        post(url + "/validate")
+                                .header(TENANT_HEADER, B)
+                                .with(asUser(B, KARIM, "ADMIN")))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(
+                        post(url + "/validate")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, KARIM, "AGENT")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(
+                        post(url + "/validate")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, NADIA, "AGENT")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+        mockMvc.perform(
+                        post(url + "/validate")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, NADIA, "AGENT")))
+                .andExpect(status().isConflict());
+        assertThat(count("outbound_message", A)).isZero();
+        mockMvc.perform(
+                        post(url + "/stop")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, NADIA, "AGENT")))
+                .andExpect(status().isNoContent());
+        ofDossier(A, NADIA, "AGENT", d.getId())
+                .andExpect(jsonPath("$.plan.status").value("STOPPED"))
+                .andExpect(jsonPath("$.plan.stopReason").value("MEMBER"));
+        assertThat(count("outbound_message", A)).isZero();
+    }
+
+    @Test
+    void stopWithdrawsBothWhatsAppConsentsWithoutTouchingAnotherAgency() throws Exception {
+        Dossier d = followable(A, NADIA);
+        consent(d, ConsentementChannel.WHATSAPP, ConsentementType.MARKETING);
+        worker.queueSilentClients();
+        long id = planOf(d);
+        mockMvc.perform(
+                        post(LIST + "/" + id + "/validate")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, NADIA, "AGENT")))
+                .andExpect(status().isOk());
+        service.unsubscribe(B, d.getLeadPhone());
+        ofDossier(A, NADIA, "AGENT", d.getId())
+                .andExpect(jsonPath("$.plan.status").value("ACTIVE"));
+        service.unsubscribe(A, d.getLeadPhone());
+        service.unsubscribe(A, d.getLeadPhone());
+        ofDossier(A, NADIA, "AGENT", d.getId())
+                .andExpect(jsonPath("$.plan.stopReason").value("STOP"));
+        assertThat(
+                        jdbc.queryForObject(
+                                "select count(*) from consentement where org_id=? and dossier_id=? and status='REVOKED'",
+                                Integer.class,
+                                A,
+                                d.getId()))
+                .isEqualTo(2);
+    }
+
+    @Test
     void aSilentClientGetsAPlanInsteadOfADraftAndNothingIsQueued() throws Exception {
         Dossier d = followable(A, NADIA);
 
@@ -278,9 +396,17 @@ class FollowUpPlanBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.plans[0].language").value("fr"))
                 .andExpect(jsonPath("$.plans[0].steps[*].delayDays").value(contains(1, 3, 14)))
                 .andExpect(
-                        jsonPath("$.plans[0].steps[0].dueOn").value(today.plusDays(1).toString()))
+                        jsonPath("$.plans[0].steps[0].dueOn")
+                                .value(
+                                        FollowSchedule.due(today.atStartOfDay(), 1)
+                                                .toLocalDate()
+                                                .toString()))
                 .andExpect(
-                        jsonPath("$.plans[0].steps[2].dueOn").value(today.plusDays(14).toString()))
+                        jsonPath("$.plans[0].steps[2].dueOn")
+                                .value(
+                                        FollowSchedule.due(today.atStartOfDay(), 14)
+                                                .toLocalDate()
+                                                .toString()))
                 // Texte du modèle, rempli avec le dossier, sans IA (EX-AGT-075).
                 .andExpect(
                         jsonPath("$.plans[0].steps[0].text")
@@ -307,8 +433,8 @@ class FollowUpPlanBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.agents[1].todo").value(1))
                 .andExpect(jsonPath("$.agents[1].figures[0].code").value("PLANS_PROPOSED"))
                 .andExpect(jsonPath("$.agents[1].figures[0].value").value(1))
-                .andExpect(jsonPath("$.agents[1].figures[1].value").value(nullValue()))
-                .andExpect(jsonPath("$.agents[1].figures[2].value").value(nullValue()));
+                .andExpect(jsonPath("$.agents[1].figures[1].value").value(0))
+                .andExpect(jsonPath("$.agents[1].figures[2].value").value(0));
     }
 
     /** EX-AGT-069 : l'étape « autres biens » n'existe qu'avec l'accord de prospection. */

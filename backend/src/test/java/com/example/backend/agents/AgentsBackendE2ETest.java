@@ -78,6 +78,18 @@ class AgentsBackendE2ETest extends BaseBackendE2ETest {
         agencies.active(B);
     }
 
+    @Test
+    void trialIsMandatoryForThePortalAndRestrictedToManagers() throws Exception {
+        for (String role : List.of("ACCOUNTANT", "AGENT"))
+            mockMvc.perform(
+                            post(URL + "/portal/test-runs")
+                                    .header(TENANT_HEADER, A)
+                                    .with(asUser(A, "u-1", role)))
+                    .andExpect(status().isForbidden());
+        change(A, "portal", "{\"ai\":true}", "ADMIN").andExpect(status().isConflict());
+        read(A, "ADMIN").andExpect(jsonPath("$.agents[0].ai").value(false));
+    }
+
     private ResultActions read(String orgId, String... roles) throws Exception {
         return mockMvc.perform(
                 get(URL).header(TENANT_HEADER, orgId).with(asUser(orgId, "u-" + roles[0], roles)));
@@ -159,8 +171,8 @@ class AgentsBackendE2ETest extends BaseBackendE2ETest {
                 // Suivi des leads : les plans proposés se comptent (lot 5.1), le reste attend.
                 .andExpect(jsonPath("$.agents[1].figures[0].code").value("PLANS_PROPOSED"))
                 .andExpect(jsonPath("$.agents[1].figures[0].value").value(0))
-                .andExpect(jsonPath("$.agents[1].figures[1].value").value(nullValue()))
-                .andExpect(jsonPath("$.agents[1].figures[2].value").value(nullValue()))
+                .andExpect(jsonPath("$.agents[1].figures[1].value").value(0))
+                .andExpect(jsonPath("$.agents[1].figures[2].value").value(0))
                 .andExpect(jsonPath("$.agents[1].todo").value(nullValue()))
                 .andExpect(jsonPath("$.agents[0].todo").value(nullValue()))
                 // Essai : quotas du niveau Agence pour trois utilisateurs.

@@ -37,6 +37,18 @@ public class PlatformPortalAssistantController {
         this.volumes = volumes;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.example.backend.agents.AgentTrials trials;
+
+    @org.springframework.beans.factory.annotation.Value("${atlas.portal.platform-org-id:ORG-001}")
+    private String platformOrg;
+
+    @org.springframework.web.bind.annotation.PostMapping("/test-runs")
+    @PlatformAction(value = "PORTAL_ASSISTANT_TEST", org = "'PLATFORM'", target = "'PORTAL'")
+    public java.util.List<com.example.backend.agents.AgentTrials.Result> testRun() {
+        return trials.platform(platformOrg);
+    }
+
     @GetMapping
     public PortalAssistantCommonSettings.Current current() {
         return settings.current();

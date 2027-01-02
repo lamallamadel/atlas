@@ -17,6 +17,15 @@ public interface FollowUpPlanRepository extends JpaRepository<FollowUpPlan, Long
     List<FollowUpPlan> findByOrgIdAndStatusOrderBySilentSinceAscIdAsc(
             String orgId, String status, Pageable page);
 
+    long countByOrgIdAndValidatedAtGreaterThanEqual(String orgId, LocalDateTime since);
+
+    long countByOrgIdAndStopReasonAndStoppedAtGreaterThanEqual(
+            String orgId, String reason, LocalDateTime since);
+
+    @org.springframework.data.jpa.repository.Lock(
+            jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    Optional<FollowUpPlan> findByOrgIdAndId(String orgId, Long id);
+
     long countByOrgIdAndStatus(String orgId, String status);
 
     long countByOrgIdAndCreatedAtGreaterThanEqual(String orgId, LocalDateTime since);

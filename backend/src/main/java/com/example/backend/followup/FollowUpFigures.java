@@ -28,6 +28,16 @@ public class FollowUpFigures {
 
     /** Plans proposés que personne n'a encore validés ni écartés : ce qu'il reste à traiter. */
     @Transactional(readOnly = true)
+    public long validated(String org) {
+        return plans.countByOrgIdAndValidatedAtGreaterThanEqual(
+                org, LocalDateTime.now().minusDays(FIGURE_DAYS));
+    }
+
+    public long replies(String org) {
+        return plans.countByOrgIdAndStopReasonAndStoppedAtGreaterThanEqual(
+                org, "REPLY", LocalDateTime.now().minusDays(FIGURE_DAYS));
+    }
+
     public long toValidate(String orgId) {
         return plans.countByOrgIdAndStatus(orgId, FollowUpPlan.PROPOSED);
     }

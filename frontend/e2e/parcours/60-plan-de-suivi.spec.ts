@@ -84,6 +84,23 @@ test('plan de suivi : proposé au client silencieux, lu sur le dossier, écarté
   // Rejoué : le serveur refuse, rien ne change.
   expect((await api.raw('POST', `/api/v1/follow-up-plans/${plan.id}/dismiss`)).status()).toBe(409);
 
+  // Sur l’autre dossier, vérifier la validation unique et l’arrêt avant la première échéance.
+  await expect.poll(async () => (await plans('proposed')).length).toBeGreaterThan(0);
+  const second = (await plans('proposed'))[0];
+  await page.goto(`/pro/dossiers/${second.dossierId}?onglet=ia`);
+  await carte.getByRole('button', { name: 'Modifier le message J+1', exact: true }).click();
+  await carte.getByLabel('Texte à envoyer').fill('Votre recherche est-elle toujours en cours ?');
+  await carte.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(carte.getByText('Votre recherche est-elle toujours en cours ?')).toBeVisible();
+  await carte.getByRole('button', { name: 'Valider le plan' }).click();
+  await expect(carte.getByRole('button', { name: 'Arrêter le plan' })).toBeVisible();
+  expect((await api.raw('POST', `/api/v1/follow-up-plans/${second.id}/validate`)).status()).toBe(409);
+  await page.setViewportSize({width: 390, height: 844});
+  await sansViolationAxe(page, 'main');
+  await carte.getByRole('button', { name: 'Arrêter le plan' }).click();
+  await expect(carte.getByText('Arrêt demandé par un membre.')).toBeVisible();
+  expect((await plans('stopped')).some(p => p.id === second.id)).toBe(true);
+
   // Le dossier libre est partagé ; dès qu'un collègue le prend, son plan ne l'est plus.
   const admin = apiPour(membre('parc-suivi-admin', 'ADMIN'));
   const agent = apiPour(membre('parc-suivi-agent', 'AGENT'));

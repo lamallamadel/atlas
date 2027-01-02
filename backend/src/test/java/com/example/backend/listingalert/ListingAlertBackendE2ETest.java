@@ -81,6 +81,43 @@ class ListingAlertBackendE2ETest extends BaseBackendE2ETest {
 
     // ── Gestes ────────────────────────────────────────────────────────────────
 
+    @Test
+    void portalTextRequiresAiAndNeverEditsTheListing() throws Exception {
+        var id = published(A, AGENT_1, complete("Maârif", 70, "700000"));
+        String path = "/api/v1/annonces/" + id + "/portal-text";
+        String body = "{\"portal\":\"AVITO\",\"language\":\"fr\"}";
+        mockMvc.perform(
+                        post(path)
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, AGENT_1, "AGENT"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                .andExpect(status().isConflict());
+        mockMvc.perform(
+                        post(path)
+                                .header(TENANT_HEADER, B)
+                                .with(asUser(B, AGENT_2, "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(
+                        post(path)
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "c", "ACCOUNTANT"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(
+                        post(path)
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, AGENT_1, "AGENT"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{}"))
+                .andExpect(status().isBadRequest());
+        assertThat(annonces.findById(id).orElseThrow().getTitle())
+                .isEqualTo("Appartement lumineux au Maârif");
+    }
+
     private void agent(String orgId, boolean on) throws Exception {
         mockMvc.perform(
                         put("/api/v1/agents/syndication")

@@ -11,5 +11,8 @@ public enum AiFunction {
     PHOTOS,
     DESCRIPTION,
     /** Argumentaire d'une estimation (SF-33, EX-AGT-123). */
+    PORTAL,
+    SYNDICATION,
+    FOLLOW_UP,
     ESTIMATE
 }

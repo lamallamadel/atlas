@@ -209,6 +209,11 @@ public class AgentsService {
     private final PortalAssistantDays portalDays;
     private final ListingAlertFigures listingAlerts;
     private final ValuationFigures valuations;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private AgentTrials trials;
+
     private final FollowUpFigures followUps;
 
     public AgentsService(
@@ -340,7 +345,12 @@ public class AgentsService {
     }
 
     /** Réglages propres à l'agent IA tels que l'écran les montre, valeurs par défaut comprises. */
+    public Map<String, Object> followSettings(String org) {
+        return stored(org).get(AgentKey.FOLLOW_UP).settings();
+    }
+
     private static Map<String, Object> ownSettings(AgentKey key, Stored s) {
+        if (key == AgentKey.FOLLOW_UP) return s.settings();
         if (key != AgentKey.PORTAL) {
             return Map.of();
         }
@@ -361,6 +371,12 @@ public class AgentsService {
             return next;
         }
         for (Map.Entry<String, Object> e : asked.entrySet()) {
+            if (key == AgentKey.FOLLOW_UP
+                    && com.example.backend.followup.FollowSchedule.valid(
+                            e.getKey(), e.getValue())) {
+                next.put(e.getKey(), e.getValue());
+                continue;
+            }
             if (key != AgentKey.PORTAL
                     || !(DAILY_CAP.equals(e.getKey()) || ARABIC.equals(e.getKey()))) {
                 throw new ResponseStatusException(
@@ -403,6 +419,17 @@ public class AgentsService {
      * L'agent IA d'une adresse, pour une agence à qui son module est ouvert : 404 {@code
      * AGENT_UNKNOWN}, 403 {@code FEATURE_DISABLED}.
      */
+    AgentKey trialAgent(String orgId, String path) {
+        AgentKey key = openAgent(orgId, path);
+        var agency = agency(orgId);
+        if (!stops(key, agency).isEmpty())
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "AGENT_BLOCKED");
+        var usage = agency.aiUsage();
+        if (usage.limit() != null && usage.used() + AgentTrials.cases(key).size() > usage.limit())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "AI_QUOTA");
+        return key;
+    }
+
     AgentKey openAgent(String orgId, String path) {
         AgentKey key =
                 AgentKey.fromPath(path)
@@ -510,6 +537,11 @@ public class AgentsService {
         boolean enabled = change.enabled() == null ? old.enabled() : change.enabled();
         boolean ai = change.ai() == null ? old.ai() : change.ai();
         Agency agency = agency(orgId);
+        if (ai
+                && (Boolean.TRUE.equals(change.ai()) || enabled && !old.enabled())
+                && !trials.passed(orgId, key))
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "TRIAL_FAILED: corrigez les refus avant d’allumer l’IA.");
         if ((enabled && !old.enabled()) || (ai && !old.ai())) {
             List<AgentBlocker> stops = stops(key, agency);
             if (!stops.isEmpty()) {
@@ -528,18 +560,31 @@ public class AgentsService {
                 key == AgentKey.PORTAL
                         && own.containsKey(ARABIC)
                         && !own.get(ARABIC).equals(arabic(old));
-        if (enabled == old.enabled() && ai == old.ai() && !capChanged && !arabicChanged) {
+        boolean scheduleChanged = key == AgentKey.FOLLOW_UP && !own.equals(old.settings());
+        if (enabled == old.enabled()
+                && ai == old.ai()
+                && !capChanged
+                && !arabicChanged
+                && !scheduleChanged) {
             return card(key, old, agency);
         }
         Stored next =
                 new Stored(
                         enabled,
                         ai,
-                        capChanged || arabicChanged ? own : old.settings(),
+                        capChanged || arabicChanged || scheduleChanged ? own : old.settings(),
                         LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString(),
                         CurrentUser.id().orElse("inconnu"),
                         CurrentUser.displayName().orElse(null));
         write(orgId, key, next);
+        if (scheduleChanged)
+            log(
+                    orgId,
+                    key,
+                    AuditAction.UPDATE,
+                    "schedule",
+                    own.toString(),
+                    "Calendrier de suivi modifié");
         if (enabled != old.enabled()) {
             log(
                     orgId,
@@ -664,6 +709,7 @@ public class AgentsService {
             return new Status(AgentState.ON_NO_AI, List.of());
         }
         List<AgentBlocker> aiOnly = new ArrayList<>();
+        if (!trials.passed(agency.orgId(), key)) aiOnly.add(AgentBlocker.AI_TEST);
         if (!agency.aiAvailable()) {
             aiOnly.add(AgentBlocker.AI_ANNEX);
         }
@@ -734,8 +780,8 @@ public class AgentsService {
         if (key == AgentKey.FOLLOW_UP) {
             return List.of(
                     new Figure("PLANS_PROPOSED", followUps.proposedThisWeek(orgId)),
-                    new Figure("PLANS_VALIDATED", null),
-                    new Figure("PLANS_STOPPED_BY_REPLY", null));
+                    new Figure("PLANS_VALIDATED", followUps.validated(orgId)),
+                    new Figure("PLANS_STOPPED_BY_REPLY", followUps.replies(orgId)));
         }
         if (key != AgentKey.PORTAL) {
             return FIGURES.get(key).stream().map(code -> new Figure(code, null)).toList();

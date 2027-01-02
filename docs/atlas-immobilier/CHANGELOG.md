@@ -1,3 +1,9 @@
+# Changelog — agents-ia-sf33-portail-diffusion-corrections-2027-01-02
+
+- Assistant du portail avec IA : plusieurs visiteurs sont servis en même temps. Aucun verrou ne reste posé pendant l'appel au modèle ; huit appels à la fois au plus, au-delà le visiteur suit le parcours guidé.
+- Textes Avito et Mubawab : une proposition qui cite un chiffre absent de l'annonce (prix, surface, pièces, chambres) est écartée, et l'écran le dit. Les petits nombres en toutes lettres ne sont pas contrôlés.
+- `V285`, pas encore appliquée : dates avec fuseau horaire.
+
 # Changelog — dossiers-par-type-revue-2027-01-02
 
 - Prospect précisé en Achat ou en Location : la fiche relit aussitôt le projet et cherche de nouveau les biens. Le type de transaction des critères suit ce choix. Les biens de l'autre projet quittent les rapprochements du client, sauf ceux que l'agent a écartés, proposés ou fait visiter.
@@ -1894,7 +1900,6 @@ Ajouts post `docs_merged_normalized` :
 
 ## Documentation — 2026-01-10
 - Ajout de la page unique **Arborescence & déploiement (MVP)** : `docs/atlas-immobilier/03_technique/14_repo_layout_deploiement.md`
-
 
 ## Documentation — 2026-01-11
 - Ajout de la spécification **Biz — SEO & Tracking (MVP)** : `docs/atlas-immobilier/02_fonctionnel/11_biz_seo_tracking.md`

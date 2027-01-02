@@ -448,6 +448,10 @@ export class AnnonceApiService {
     return this.http.post<AnnonceResponse>(this.apiUrl, request);
   }
 
+  portalText(id: number, portal: string, language: string) {
+    return this.http.post<{ title: string; description: string }>(this.apiUrl + '/' + id + '/portal-text', { portal, language });
+  }
+
   update(id: number, request: AnnonceUpdateRequest): Observable<AnnonceResponse> {
     return this.http.put<AnnonceResponse>(`${this.apiUrl}/${id}`, request);
   }
