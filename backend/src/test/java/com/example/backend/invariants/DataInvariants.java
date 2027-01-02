@@ -246,7 +246,28 @@ public final class DataInvariants {
                                     + " r.candidate_dossier_id WHERE r.org_id <> m.org_id OR"
                                     + " r.org_id <> c.org_id OR m.case_type IS NULL OR m.case_type"
                                     + " <> 'CRM_MANDATE_RENT' OR c.case_type IS NULL OR c.case_type"
-                                    + " <> 'CRM_LEAD_RENT'"));
+                                    + " <> 'CRM_LEAD_RENT'"),
+                    new Rule(
+                            "plan-de-suivi-ouvert-unique",
+                            "un dossier a au plus un plan de suivi ouvert (proposé, actif ou en"
+                                    + " pause), qui porte sa clé d'unicité ; un plan fermé ne la"
+                                    + " porte plus (SF-33, EX-AGT-061)",
+                            "SELECT p.id FROM follow_up_plan p WHERE (p.status IN ('PROPOSED',"
+                                    + " 'ACTIVE', 'PAUSED') AND (p.open_key IS NULL OR EXISTS"
+                                    + " (SELECT 1 FROM follow_up_plan o WHERE o.dossier_id ="
+                                    + " p.dossier_id AND o.id <> p.id AND o.status IN ('PROPOSED',"
+                                    + " 'ACTIVE', 'PAUSED')))) OR (p.status NOT IN ('PROPOSED',"
+                                    + " 'ACTIVE', 'PAUSED') AND p.open_key IS NOT NULL)"),
+                    new Rule(
+                            "plan-de-suivi-non-valide-sans-envoi",
+                            "une étape d'un plan de suivi proposé ou écarté n'a ni message"
+                                    + " sortant, ni échéance, ni autre état que « prévue » : rien"
+                                    + " ne part avant la validation du plan entier (SF-33,"
+                                    + " R-AGT-11)",
+                            "SELECT s.id FROM follow_up_step s JOIN follow_up_plan p ON p.id ="
+                                    + " s.plan_id WHERE p.status IN ('PROPOSED', 'DISMISSED') AND"
+                                    + " (s.outbound_message_id IS NOT NULL OR s.due_at IS NOT NULL"
+                                    + " OR s.status <> 'PLANNED')"));
 
     private final JdbcTemplate jdbc;
 

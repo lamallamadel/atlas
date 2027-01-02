@@ -1,5 +1,7 @@
 package com.example.backend.ai;
 
+import com.example.backend.agents.AgentKey;
+import com.example.backend.agents.AgentsService;
 import com.example.backend.billing.SubscriptionService;
 import com.example.backend.daylist.DayListService;
 import com.example.backend.dto.CriteriaSuggestionResponse;
@@ -11,6 +13,7 @@ import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.event.RecordChangedEvent;
+import com.example.backend.followup.FollowUpPlans;
 import com.example.backend.platform.SuspendedOrganizations;
 import com.example.backend.publicapi.ApiEvent;
 import com.example.backend.repository.AnnonceDossierMatchRepository;
@@ -47,8 +50,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Prépare en arrière-plan ce que l'agent trouvera dans l'onglet « IA » du dossier (SF-27, lot 3) :
  * les critères d'un nouveau message, et un brouillon quand un client ne donne plus de nouvelles.
- * Rien n'est envoyé au client ni écrit sur le dossier. Agence coupée, suspendue ou en lecture seule,
- * dossier clos ou archivé : le travail est abandonné, vérifié juste avant l'appel au modèle.
+ * Rien n'est envoyé au client ni écrit sur le dossier. Agence coupée, suspendue ou en lecture
+ * seule, dossier clos ou archivé : le travail est abandonné, vérifié juste avant l'appel au modèle.
+ *
+ * <p>Quand l'agent IA « Suivi des leads » travaille pour l'agence, un client silencieux reçoit un
+ * plan de suivi à valider à la place du brouillon de relance (SF-33, EX-AGT-072) ; éteint, le
+ * brouillon revient.
  */
 @Component
 public class AgentWorker {
@@ -72,6 +79,8 @@ public class AgentWorker {
     private final DossierMatchingService matching;
     private final PropertyPitchService pitches;
     private final DayListService dayList;
+    private final AgentsService agents;
+    private final FollowUpPlans plans;
     private final JdbcTemplate jdbc;
     private final EntityManager em;
     private final TransactionTemplate tx;
@@ -91,6 +100,8 @@ public class AgentWorker {
             DossierMatchingService matching,
             PropertyPitchService pitches,
             DayListService dayList,
+            AgentsService agents,
+            FollowUpPlans plans,
             JdbcTemplate jdbc,
             EntityManager em,
             PlatformTransactionManager transactions,
@@ -108,6 +119,8 @@ public class AgentWorker {
         this.matching = matching;
         this.pitches = pitches;
         this.dayList = dayList;
+        this.agents = agents;
+        this.plans = plans;
         this.jdbc = jdbc;
         this.em = em;
         this.tx = new TransactionTemplate(transactions);
@@ -153,6 +166,7 @@ public class AgentWorker {
                                                         .filter(AgentWorker::live)
                                                         .isPresent();
                                         if (!live) {
+                                            plans.closeFor(e.orgId(), e.id());
                                             queue.drop(e.orgId(), e.id(), "Dossier clos");
                                             dismiss(
                                                     rows.findByOrgIdAndDossierIdAndStatus(
@@ -190,7 +204,12 @@ public class AgentWorker {
 
     // ------------------------------------------------------------------ tâches planifiées
 
-    /** Clients sans nouvelles depuis 3 jours, même règle que « Relances ». */
+    /**
+     * Clients sans nouvelles depuis 3 jours, même règle que « Relances ». L'agent IA « Suivi des
+     * leads » allumé, chacun reçoit un plan de suivi à valider, écrit depuis les modèles : aucun
+     * appel à un modèle d'IA, donc l'annexe IA n'est pas exigée. Éteint, la file prépare le
+     * brouillon de relance, comme avant.
+     */
     @Scheduled(cron = "${atlas.ai.queue.silent-cron:0 10 6 * * *}")
     public void queueSilentClients() {
         LocalDateTime now = LocalDateTime.now();
@@ -198,6 +217,15 @@ public class AgentWorker {
             guard(
                     "clients silencieux de " + org,
                     () -> {
+                        if (agents.running(org, AgentKey.FOLLOW_UP)) {
+                            // Un dossier qui échoue ne prive pas les autres de leur plan.
+                            for (Dossier d : inOrg(org, () -> silentBuyers(org, now))) {
+                                guard(
+                                        "plan de suivi du dossier " + d.getId(),
+                                        () -> inOrg(org, () -> plans.propose(d, now)));
+                            }
+                            return;
+                        }
                         if (!open(org)) {
                             return;
                         }
@@ -205,20 +233,19 @@ public class AgentWorker {
                                 inOrg(
                                         org,
                                         () ->
-                                                dayList.silentClients(org, now, SILENT_MAX).stream()
-                                                        .filter(
-                                                                d ->
-                                                                        DossierWorkflowCatalog
-                                                                                .isBuyer(
-                                                                                        d
-                                                                                                .getCaseType()))
+                                                silentBuyers(org, now).stream()
                                                         .filter(d -> !alreadyProposed(d))
                                                         .map(Dossier::getId)
                                                         .toList());
-                        ids.forEach(
-                                id -> queue.add(org, id, AgentQueue.Kind.DRAFT_FOLLOW_UP, now));
+                        ids.forEach(id -> queue.add(org, id, AgentQueue.Kind.DRAFT_FOLLOW_UP, now));
                     });
         }
+    }
+
+    private List<Dossier> silentBuyers(String org, LocalDateTime now) {
+        return dayList.silentClients(org, now, SILENT_MAX).stream()
+                .filter(d -> DossierWorkflowCatalog.isBuyer(d.getCaseType()))
+                .toList();
     }
 
     /** Une relance par silence : rien de neuf depuis la dernière proposition, pas de seconde. */
@@ -279,7 +306,10 @@ public class AgentWorker {
         Dossier dossier =
                 inOrg(
                         t.orgId(),
-                        () -> dossiers.findById(t.dossierId()).filter(AgentWorker::live).orElse(null));
+                        () ->
+                                dossiers.findById(t.dossierId())
+                                        .filter(AgentWorker::live)
+                                        .orElse(null));
         if (dossier == null || !DossierWorkflowCatalog.isBuyer(dossier.getCaseType())) {
             queue.done(t, "Dossier clos ou sans recherche");
             return;
@@ -339,13 +369,11 @@ public class AgentWorker {
     }
 
     private boolean dismissedBefore(AgentQueue.Task t, Map<String, Object> fresh) {
-        return rows.findByOrgIdAndDossierIdAndStatus(
-                        t.orgId(), t.dossierId(), AiProposal.DISMISSED)
+        return rows
+                .findByOrgIdAndDossierIdAndStatus(t.orgId(), t.dossierId(), AiProposal.DISMISSED)
                 .stream()
                 .filter(p -> AiProposal.CRITERIA.equals(p.getKind()))
-                .anyMatch(
-                        p ->
-                                stored(fresh).equals(stored(proposals.read(p).get("suggestion"))));
+                .anyMatch(p -> stored(fresh).equals(stored(proposals.read(p).get("suggestion"))));
     }
 
     /** Comme la base l'a gardé : un même nombre n'a pas deux types. */
@@ -469,9 +497,7 @@ public class AgentWorker {
                 s -> {
                     String previous = TenantContext.getOrgId();
                     TenantContext.setOrgId(org);
-                    em.unwrap(Session.class)
-                            .enableFilter("orgIdFilter")
-                            .setParameter("orgId", org);
+                    em.unwrap(Session.class).enableFilter("orgIdFilter").setParameter("orgId", org);
                     try {
                         return work.get();
                     } finally {

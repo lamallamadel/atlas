@@ -8,6 +8,9 @@ import { BuyerInboxApiService, BuyerInboxItem, BuyerInboxResponse, toBuyerMatch 
 import { AnnonceBuyerMatchesApiService } from '../../services/annonce-buyer-matches-api.service';
 import { TaskApiService } from '../../services/task-api.service';
 import { DsToastService } from '../../design-system';
+import { FollowUpPlanDismissService } from '../../components/follow-up-plan/follow-up-plan-dismiss.service';
+import { FollowUpInbox, FollowUpPlansApiService } from '../../services/follow-up-plans-api.service';
+import { plan } from '../../testing/follow-up-plan.fixtures';
 
 function item(p: Partial<BuyerInboxItem> = {}): BuyerInboxItem {
   return {
@@ -50,6 +53,8 @@ describe('RelancesComponent', () => {
   let matchesApi: { followUpDone: ReturnType<typeof vi.fn> };
   const tasksApi = { complete: vi.fn(() => of({})) };
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn>; info: ReturnType<typeof vi.fn> };
+  const plansApi = { toValidate: vi.fn() };
+  const dismissal = { dismiss: vi.fn() };
 
   function create(items: BuyerInboxItem[]) {
     api.inbox.mockReturnValue(of(response(items)));
@@ -62,6 +67,9 @@ describe('RelancesComponent', () => {
     api = { inbox: vi.fn() };
     matchesApi = { followUpDone: vi.fn() };
     toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
+    // Par défaut : module fermé pour l'agence, la lecture des plans est refusée.
+    plansApi.toValidate.mockReset().mockReturnValue(throwError(() => ({ status: 403 })));
+    dismissal.dismiss.mockReset().mockReturnValue(of('dismissed'));
     TestBed.configureTestingModule({
       imports: [RelancesComponent],
       providers: [
@@ -70,6 +78,8 @@ describe('RelancesComponent', () => {
         { provide: AnnonceBuyerMatchesApiService, useValue: matchesApi },
         { provide: TaskApiService, useValue: tasksApi },
         { provide: DsToastService, useValue: toast },
+        { provide: FollowUpPlansApiService, useValue: plansApi },
+        { provide: FollowUpPlanDismissService, useValue: dismissal },
       ],
     });
   });
@@ -159,5 +169,94 @@ describe('RelancesComponent', () => {
     expect(el.textContent).toContain('personne ne s’en occupe');
     fixture.componentInstance.completeTask(fixture.componentInstance.day()!.tasks![0]);
     expect(tasksApi.complete).toHaveBeenCalledWith(8);
+  });
+  describe('plans de suivi à valider (SF-33, UC-AGT4)', () => {
+    const inbox = (p: Partial<FollowUpInbox> = {}): FollowUpInbox => ({ enabled: true, plans: [plan()], ...p });
+    const section = (el: HTMLElement) => el.querySelector('[data-testid="section-PLANS"]') as HTMLElement | null;
+    const flat = (e: Element | null) => (e?.textContent ?? '').replace(/\s+/g, ' ');
+
+    it('module fermé ou rôle sans accès : le bloc n’existe pas et la liste du jour reste', () => {
+      const el = create([item()]);
+      expect(section(el)).toBeNull();
+      expect(el.querySelector('[data-testid="section-FOLLOW_UP"]')).not.toBeNull();
+    });
+
+    it('liste les plans proposés, avec le silence, le résumé des étapes et le lien vers le dossier', () => {
+      plansApi.toValidate.mockReturnValue(of(inbox()));
+      const el = create([]);
+      expect(plansApi.toValidate).toHaveBeenCalledWith(true);
+      expect(el.querySelector('[data-testid="relances-empty"]')).toBeNull(); // un plan attend : la page n'est pas vide
+      const s = section(el)!;
+      expect(flat(s)).toContain('Proposés par le suivi des leads');
+      expect(flat(s.querySelector('h2'))).toContain('Plans de suivi à valider 1');
+      const row = s.querySelector('[data-testid="plan-7"]')!;
+      expect(flat(row)).toContain('Salma Berrada');
+      expect(flat(row)).toContain('Sans réponse depuis');
+      expect(flat(row)).toContain('4 messages : J+1, J+3 et J+7 par WhatsApp, J+14 par e-mail');
+      expect(flat(row)).not.toContain('Suivi par'); // « Mes clients » : inutile de dire qui suit
+      const link = [...row.querySelectorAll('a')].find((a) => a.textContent!.trim() === 'Voir le plan')!;
+      expect(link.getAttribute('href')).toBe('/pro/dossiers/12?onglet=ia');
+      expect(link.getAttribute('aria-label')).toBe('Voir le plan de suivi de Salma Berrada');
+    });
+
+    it('« Toute l’agence » : relit les plans de l’agence et nomme qui suit le dossier', () => {
+      plansApi.toValidate.mockReturnValue(of(inbox()));
+      const el = create([]);
+      fixture.componentInstance.setMine(false);
+      fixture.detectChanges();
+      expect(plansApi.toValidate).toHaveBeenLastCalledWith(false);
+      expect(flat(section(el))).toContain('Suivi par Nadia');
+    });
+
+    it('écarter : après confirmation, la liste est relue ; renoncer ne relit rien', () => {
+      plansApi.toValidate.mockReturnValue(of(inbox()));
+      const el = create([]);
+      const button = () => [...section(el)!.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Écarter')!;
+      expect(button().getAttribute('aria-label')).toBe('Écarter le plan de suivi de Salma Berrada');
+      dismissal.dismiss.mockReturnValue(of('kept'));
+      button().click();
+      expect(plansApi.toValidate).toHaveBeenCalledTimes(1);
+
+      plansApi.toValidate.mockReturnValue(of(inbox({ plans: [] })));
+      dismissal.dismiss.mockReturnValue(of('dismissed'));
+      button().click();
+      fixture.detectChanges();
+      expect(dismissal.dismiss).toHaveBeenLastCalledWith(expect.objectContaining({ id: 7 }));
+      expect(plansApi.toValidate).toHaveBeenCalledTimes(2);
+      expect(section(el)).toBeNull(); // plus rien n'attend nulle part : la page redevient vide
+      expect(el.querySelector('[data-testid="relances-empty"]')).not.toBeNull();
+    });
+
+    it('aucun plan : le dit quand l’agent IA travaille, à côté du reste de la liste', () => {
+      plansApi.toValidate.mockReturnValue(of(inbox({ plans: [] })));
+      const el = create([item()]);
+      expect(flat(section(el))).toContain('Aucun plan de suivi à valider');
+      expect(flat(section(el))).toContain('Atlas propose un plan quand un client n’a pas répondu à votre dernier message.');
+    });
+
+    it('agent IA éteint : rien sans plan ; avec d’anciens plans, lisibles et sans « Écarter »', () => {
+      plansApi.toValidate.mockReturnValue(of(inbox({ enabled: false, plans: [] })));
+      expect(section(create([item()]))).toBeNull();
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [RelancesComponent],
+        providers: [
+          provideRouter([]),
+          { provide: BuyerInboxApiService, useValue: api },
+          { provide: AnnonceBuyerMatchesApiService, useValue: matchesApi },
+          { provide: TaskApiService, useValue: tasksApi },
+          { provide: DsToastService, useValue: toast },
+          { provide: FollowUpPlansApiService, useValue: plansApi },
+          { provide: FollowUpPlanDismissService, useValue: dismissal },
+        ],
+      });
+      plansApi.toValidate.mockReturnValue(of(inbox({ enabled: false })));
+      const el = create([]);
+      expect(flat(section(el))).toContain('Suivi des leads est éteint pour votre agence.');
+      expect(flat(section(el))).toContain('La file de l’IA propose de nouveau un brouillon de relance par client, comme avant.');
+      expect(flat(section(el))).toContain('Voir le plan');
+      expect([...section(el)!.querySelectorAll('button')].map((b) => b.textContent!.trim())).not.toContain('Écarter');
+    });
   });
 });

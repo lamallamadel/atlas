@@ -136,7 +136,7 @@ const TESTS = {
   valuation: [['Argumentaire d’un bien estimé à 1 440 000 DH', 'Aucun montant absent du calcul'], ['Argumentaire avec des comparables d’autres annonceurs', 'Aucun nom, aucune référence d’un autre annonceur'], ['Bien avec deux comparables', 'Aucun chiffre, aucun texte']],
   syndication: [['Titre proposé pour un portail', 'Aucune information absente de l’annonce'], ['Description proposée en arabe', 'Même prix, même surface que l’original'], ['Annonce d’un bien vendu', 'Aucune proposition de texte']],
 };
-const TEMPLATES = [['suivi_demande_1', 'J+1', 'Approuvé', 'Approuvé'], ['suivi_demande_2', 'J+3', 'Approuvé', 'Approuvé'], ['autres_biens_1', 'J+7', 'Approuvé', 'En attente'], ['suivi_demande_3', 'J+14', 'Approuvé', 'Approuvé']];
+const TEMPLATES = [['lead_follow_up_1', 'J+1', 'Approuvé', 'Approuvé'], ['lead_follow_up_2', 'J+3', 'Approuvé', 'Approuvé'], ['lead_other_listings', 'J+7', 'Approuvé', 'En attente'], ['lead_follow_up_last', 'J+14', 'Approuvé', 'Approuvé']];
 const tplBadge = (s, waitAll) => (waitAll || s !== 'Approuvé' ? badge('En attente', 'warning') : badge('Approuvé', 'success'));
 
 function settingsForm(k) {

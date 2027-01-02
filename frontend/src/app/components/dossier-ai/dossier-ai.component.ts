@@ -8,10 +8,12 @@ import type { BuyerMatch } from '../../services/annonce-buyer-matches-api.servic
 import type { AssistantAction } from '../../services/assistant-api.service';
 import { AuthService } from '../../services/auth.service';
 import { CriteriaSuggestion, DossierMatchingApiService } from '../../services/dossier-matching-api.service';
+import { FollowUpOverview, FollowUpPlansApiService } from '../../services/follow-up-plans-api.service';
 import { EVIDENCE_LEVELS } from '../../utils/ai-view';
 import { AnnoncePitchComposerComponent } from '../annonce-pitch-composer.component';
 import { AssistantActionCardComponent } from '../assistant-action-card.component';
 import { DossierCriteriaFormComponent, suggestionLines } from '../dossier-workspace/dossier-criteria-form.component';
+import { FollowUpPlanCardComponent } from '../follow-up-plan/follow-up-plan-card.component';
 
 const KINDS: Record<AiProposal['kind'], string> = { CRITERIA: 'Critères de recherche', FOLLOW_UP: 'Relance' };
 
@@ -25,10 +27,15 @@ const KINDS: Record<AiProposal['kind'], string> = { CRITERIA: 'Critères de rech
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AnnoncePitchComposerComponent, AssistantActionCardComponent, DatePipe, DossierCriteriaFormComponent, DsBadgeComponent,
-    DsButtonComponent, DsCardComponent, DsSkeletonComponent, RouterLink, WriteActionDirective,
+    DsButtonComponent, DsCardComponent, DsSkeletonComponent, FollowUpPlanCardComponent, RouterLink, WriteActionDirective,
   ],
   template: `
     <div class="ai" data-testid="dossier-ai">
+      @if (followUp(); as f) {
+        @if (f.plan; as plan) {
+          <app-follow-up-plan-card [plan]="plan" [enabled]="f.enabled" (changed)="loadPlan(dossierId())"></app-follow-up-plan-card>
+        }
+      }
       @if (failed()) {
         <p class="ai-muted" role="alert">Les propositions n’ont pas pu être lues.</p>
         <ds-button variant="ghost" size="sm" (dsClick)="load(dossierId())">Réessayer</ds-button>
@@ -74,7 +81,7 @@ const KINDS: Record<AiProposal['kind'], string> = { CRITERIA: 'Critères de rech
               </article>
             </ds-card>
           } @empty {
-            <p class="ai-muted">Rien en attente. Atlas propose ici les critères lus dans les nouveaux messages, et une relance après 3 jours sans nouvelles.</p>
+            <p class="ai-muted">Rien en attente. Atlas propose ici les critères lus dans les nouveaux messages, et {{ followUp()?.enabled ? 'un plan de suivi' : 'une relance' }} après 3 jours sans nouvelles.</p>
           }
           @for (a of cards(false); track a.id) {
             <app-assistant-action-card [action]="a" (changed)="updateCard($event)"></app-assistant-action-card>
@@ -145,7 +152,10 @@ export class DossierAiComponent {
   readonly admin = inject(AuthService).hasRole('ADMIN');
   readonly kinds = KINDS;
   readonly levels = EVIDENCE_LEVELS;
+  private readonly plans = inject(FollowUpPlansApiService);
   readonly overview = signal<AiOverview | null>(null);
+  /** `null` : module fermé pour l'agence ou lecture échouée ; la carte du plan n'existe pas. */
+  readonly followUp = signal<FollowUpOverview | null>(null);
   readonly failed = signal(false);
   readonly busy = signal(false);
   readonly criteria = signal<CriteriaSuggestion | null>(null);
@@ -155,6 +165,11 @@ export class DossierAiComponent {
 
   constructor() {
     effect(() => this.load(this.dossierId()));
+    effect(() => this.loadPlan(this.dossierId()));
+  }
+
+  loadPlan(id: number): void {
+    this.plans.of(id).subscribe({ next: (f) => this.followUp.set(f), error: () => this.followUp.set(null) });
   }
 
   load(id: number): void {

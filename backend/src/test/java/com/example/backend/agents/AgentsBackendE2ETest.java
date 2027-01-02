@@ -156,7 +156,12 @@ class AgentsBackendE2ETest extends BaseBackendE2ETest {
                 .andExpect(jsonPath("$.agents[0].figures[0].value").value(0))
                 .andExpect(jsonPath("$.agents[0].figures[1].value").value(0))
                 .andExpect(jsonPath("$.agents[0].figures[2].value").value(nullValue()))
-                .andExpect(jsonPath("$.agents[1].figures[*].value").value(everyItem(nullValue())))
+                // Suivi des leads : les plans proposés se comptent (lot 5.1), le reste attend.
+                .andExpect(jsonPath("$.agents[1].figures[0].code").value("PLANS_PROPOSED"))
+                .andExpect(jsonPath("$.agents[1].figures[0].value").value(0))
+                .andExpect(jsonPath("$.agents[1].figures[1].value").value(nullValue()))
+                .andExpect(jsonPath("$.agents[1].figures[2].value").value(nullValue()))
+                .andExpect(jsonPath("$.agents[1].todo").value(nullValue()))
                 .andExpect(jsonPath("$.agents[0].todo").value(nullValue()))
                 // Essai : quotas du niveau Agence pour trois utilisateurs.
                 .andExpect(jsonPath("$.consumption.plan").value(nullValue()))

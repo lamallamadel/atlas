@@ -1,3 +1,17 @@
+# Changelog — agents-ia-sf33-lot-5-1-plan-de-suivi-2027-01-02
+
+- « Suivi des leads » allumé, Atlas ne prépare plus un brouillon de relance isolé pour un acheteur sans nouvelles depuis 3 jours : il propose un plan de suivi, une fois par dossier.
+- Le plan compte quatre étapes au plus : J+1 et J+3 sur le suivi de la demande, J+7 pour proposer d'autres biens, J+14 pour le dernier message. L'étape « autres biens » n'existe que si le client a donné son accord de prospection. Le dernier message part par e-mail quand le client l'accepte.
+- Chaque étape montre son canal, l'accord du client qui la permet, le modèle et le texte, en français ou en arabe selon la langue du dossier. Les textes viennent de quatre modèles d'Atlas ; aucune IA n'est appelée.
+- Le plan se lit dans « Relances et visites », section « Plans de suivi à valider », et en tête de l'onglet « IA » du dossier. « Mes clients » ne montre que les plans de ses dossiers ; un agent limité à ses dossiers ne lit pas le plan d'un collègue.
+- Un plan se lit et s'écarte, après confirmation. Écarté, il reste lisible sur le dossier, avec le nom du membre et l'heure. Atlas n'en propose pas d'autre tant que l'agence n'a pas écrit de nouveau au client.
+- Rien ne part : la validation, la modification des textes et l'envoi arrivent avec la demande suivante (5.2). D'ici là, ne pas allumer « Suivi des leads » en production : les brouillons de relance seraient remplacés par des plans que personne ne peut valider.
+- Sans accord du client pour le suivi de sa demande, sur WhatsApp ou par e-mail, aucun plan n'est proposé.
+- Agent IA éteint : les anciens plans restent lisibles, sans bouton, et le brouillon de relance revient.
+- Un comptable ne lit aucun plan (403). Une agence en lecture seule lit ses plans et ne peut pas en écarter (402).
+- Déploiement : migration `V284` (tables `follow_up_plan` et `follow_up_step`, vides au départ), à passer à la main en production avant le déploiement. Le module `module.agent.follow_up` reste coupé par défaut. Quatre modèles WhatsApp à déposer chez Meta, en français et en arabe : `lead_follow_up_1`, `lead_follow_up_2`, `lead_other_listings`, `lead_follow_up_last`.
+- SF-33 : EX-AGT-060 et 072 faites ; EX-AGT-061, 069 et 075 en partie ; CA-AGT-028, 062 ; lot 5 en cours.
+
 # Changelog — agents-ia-sf33-lot-6-2-neutralite-volumes-2027-01-02
 
 - Console de la plateforme, page « Assistant du portail » : trois sections nouvelles, lues par l'équipe Atlas seule.

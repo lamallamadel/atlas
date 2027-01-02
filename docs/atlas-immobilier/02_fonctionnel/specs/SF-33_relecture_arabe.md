@@ -165,6 +165,17 @@ La fenêtre affiche aussi ces textes, écrits pour d'autres écrans du portail.
 | Annonce en double | إعلان مكرر | Motif de signalement de la fiche. |
 | Contenu inapproprié ou publicité | محتوى غير لائق أو إشهار | Motif de signalement de la fiche. |
 
+## Modèles WhatsApp du plan de suivi (lot 5.1, ajoutés le 2027-01-02)
+
+Ces quatre textes ne sont pas ceux de l'assistant du portail : ce sont les messages que l'agent IA « Suivi des leads » propose à l'agence pour un client dont le dossier est en arabe. Ils sont à déposer chez Meta tels quels ; une correction après l'approbation oblige à redéposer le modèle. Les parties entre accolades sont remplies par Atlas (prénom du client, projet, nom de l'agent, nom de l'agence). Même registre que le modèle « Suivi du dossier » déjà au catalogue : arabe standard, vouvoiement pluriel.
+
+| Modèle | Français | Arabe | Remarque |
+|---|---|---|---|
+| `lead_follow_up_1` (J+1) | Bonjour {{CLIENT_FIRST_NAME}}, je reviens vers vous au sujet de votre demande pour « {{PROJECT}} ». Souhaitez-vous que je vous propose un créneau de visite ? {{AGENT_NAME}}, de {{AGENCY_NAME}}, reste à votre disposition. | مرحبا {{CLIENT_FIRST_NAME}}، أعود إليكم بخصوص طلبكم حول « {{PROJECT}} ». هل ترغبون في أن أقترح عليكم موعدا للزيارة؟ {{AGENT_NAME}} من {{AGENCY_NAME}} رهن إشارتكم. | « رهن إشارتكم » : repris du modèle « Suivi du dossier ». |
+| `lead_follow_up_2` (J+3) | Bonjour {{CLIENT_FIRST_NAME}}, avez-vous eu le temps de regarder « {{PROJECT}} » ? {{AGENT_NAME}}, de {{AGENCY_NAME}}, répond à vos questions quand vous voulez. | مرحبا {{CLIENT_FIRST_NAME}}، هل أتيحت لكم الفرصة للاطلاع على « {{PROJECT}} »؟ {{AGENT_NAME}} من {{AGENCY_NAME}} يجيب عن أسئلتكم متى شئتم. | Le verbe est au masculin (« يجيب ») quel que soit l'agent : à confirmer, ou à tourner sans verbe conjugué. |
+| `lead_other_listings` (J+7, prospection) | Bonjour {{CLIENT_FIRST_NAME}}, d'autres biens peuvent correspondre à votre recherche autour de « {{PROJECT}} ». Voulez-vous que {{AGENT_NAME}}, de {{AGENCY_NAME}}, vous les envoie ? Si vous ne souhaitez plus recevoir de propositions, dites-le-nous simplement. | مرحبا {{CLIENT_FIRST_NAME}}، لدينا عقارات أخرى قد تناسب بحثكم حول « {{PROJECT}} ». هل ترغبون في أن يرسلها إليكم {{AGENT_NAME}} من {{AGENCY_NAME}}؟ إذا كنتم لا ترغبون في تلقي اقتراحاتنا، يكفي أن تخبرونا بذلك. | La dernière phrase est le moyen de refus exigé pour la prospection : elle doit rester claire. Même question sur le masculin (« يرسلها »). |
+| `lead_follow_up_last` (J+14) | Bonjour {{CLIENT_FIRST_NAME}}, sans nouvelle de votre part, {{AGENT_NAME}}, de {{AGENCY_NAME}}, ne vous écrira plus au sujet de « {{PROJECT}} ». Vous pouvez répondre à ce message à tout moment. | مرحبا {{CLIENT_FIRST_NAME}}، في غياب رد منكم، لن يراسلكم {{AGENT_NAME}} من {{AGENCY_NAME}} مجددا بخصوص « {{PROJECT}} ». يمكنكم الرد على هذه الرسالة في أي وقت. | Même question sur le masculin (« يراسلكم »). |
+
 ## Ce qui reste en français quand le portail est en arabe
 
 - Les messages d'erreur du formulaire de contact que la fenêtre reprend (nom manquant, téléphone ou e-mail illisible, envoi refusé).

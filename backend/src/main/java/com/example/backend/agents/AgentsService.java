@@ -15,6 +15,7 @@ import com.example.backend.entity.OrganizationSettings;
 import com.example.backend.entity.enums.AuditAction;
 import com.example.backend.entity.enums.AuditEntityType;
 import com.example.backend.entity.enums.TemplateStatus;
+import com.example.backend.followup.FollowUpFigures;
 import com.example.backend.listingalert.ListingAlertFigures;
 import com.example.backend.messagequota.MessageQuotaService;
 import com.example.backend.platform.SuspendedOrganizations;
@@ -208,6 +209,7 @@ public class AgentsService {
     private final PortalAssistantDays portalDays;
     private final ListingAlertFigures listingAlerts;
     private final ValuationFigures valuations;
+    private final FollowUpFigures followUps;
 
     public AgentsService(
             OrganizationSettingsRepository settings,
@@ -224,7 +226,9 @@ public class AgentsService {
             OrganizationRepository organizations,
             PortalAssistantDays portalDays,
             ListingAlertFigures listingAlerts,
-            ValuationFigures valuations) {
+            ValuationFigures valuations,
+            FollowUpFigures followUps) {
+        this.followUps = followUps;
         this.portalDays = portalDays;
         this.listingAlerts = listingAlerts;
         this.valuations = valuations;
@@ -622,8 +626,9 @@ public class AgentsService {
 
     /**
      * Prérequis que l'agence lève elle-même. Le suivi des leads écrit par WhatsApp : il lui faut un
-     * compte relié et un modèle approuvé par Meta. Les modèles propres au suivi arrivent au lot 5 ;
-     * d'ici là, un modèle approuvé de l'agence suffit.
+     * compte relié et un modèle approuvé par Meta. Un modèle approuvé de l'agence suffit tant que
+     * le plan n'envoie rien (lot 5.1) ; l'envoi d'une étape exige le sien, dans la langue du client
+     * (lot 5.2, EX-AGT-064).
      */
     private List<AgentBlocker> waits(AgentKey key, Agency agency) {
         if (key != AgentKey.FOLLOW_UP) {
@@ -707,6 +712,9 @@ public class AgentsService {
      *
      * <p>Estimation du bien (lot 4) : estimations demandées, celles qui n'ont pas donné de chiffre
      * et avis de valeur produits en PDF, sur 7 jours.
+     *
+     * <p>Suivi des leads (lot 5.1) : plans proposés sur 7 jours. Les plans validés et les plans
+     * arrêtés par une réponse se comptent avec la validation (5.2) et les arrêts (5.3).
      */
     private List<Figure> figures(AgentKey key, String orgId) {
         if (key == AgentKey.SYNDICATION) {
@@ -723,6 +731,12 @@ public class AgentsService {
                     new Figure("VALUATIONS_WITHOUT_FIGURE", week.withoutFigure()),
                     new Figure("VALUATION_PDFS", week.pdfs()));
         }
+        if (key == AgentKey.FOLLOW_UP) {
+            return List.of(
+                    new Figure("PLANS_PROPOSED", followUps.proposedThisWeek(orgId)),
+                    new Figure("PLANS_VALIDATED", null),
+                    new Figure("PLANS_STOPPED_BY_REPLY", null));
+        }
         if (key != AgentKey.PORTAL) {
             return FIGURES.get(key).stream().map(code -> new Figure(code, null)).toList();
         }
@@ -735,13 +749,19 @@ public class AgentsService {
 
     /**
      * Ce qu'il reste à traiter, pour un agent IA qui travaille ; null = pas compté. Diffusion des
-     * annonces : les alertes ouvertes de l'agence.
+     * annonces : les alertes ouvertes de l'agence. Suivi des leads : les plans à valider.
      */
     private Integer todo(AgentKey key, Status status, String orgId) {
-        if (key != AgentKey.SYNDICATION || !status.state().running()) {
+        if (!status.state().running()) {
             return null;
         }
-        return (int) Math.min(Integer.MAX_VALUE, listingAlerts.open(orgId));
+        if (key == AgentKey.SYNDICATION) {
+            return (int) Math.min(Integer.MAX_VALUE, listingAlerts.open(orgId));
+        }
+        if (key == AgentKey.FOLLOW_UP) {
+            return (int) Math.min(Integer.MAX_VALUE, followUps.toValidate(orgId));
+        }
+        return null;
     }
 
     private Consumption consumption(String orgId, Agency agency) {

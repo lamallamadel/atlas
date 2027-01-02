@@ -21,6 +21,9 @@ import { BuyerInboxApiService, BuyerInboxItem, BuyerInboxResponse, DayTask, Inbo
 import { REPLY_LABELS } from '../../components/annonce-buyer-matches.component';
 import { AnnoncePitchComposerComponent } from '../../components/annonce-pitch-composer.component';
 import { AnnonceVisitPlannerComponent } from '../../components/annonce-visit-planner.component';
+import { FollowUpPlanDismissService } from '../../components/follow-up-plan/follow-up-plan-dismiss.service';
+import { FollowUpInbox, FollowUpPlan, FollowUpPlansApiService } from '../../services/follow-up-plans-api.service';
+import { silentFor, stepsSummary } from '../../utils/follow-up-plan-view';
 
 export const SECTION_INFO: Record<InboxSection, { title: string; empty: string; icon: string }> = {
   FOLLOW_UP: { title: 'À relancer', empty: 'Aucune relance en attente.', icon: 'clock' },
@@ -43,7 +46,8 @@ type OpenPanel = { matchId: number; kind: 'follow-up' | 'plan' };
 
 /**
  * Relances : tout ce qui attend l'agent, par ordre d'urgence. Nouveaux clients sans réponse, tâches
- * du jour, réponses aux biens proposés, clients sans nouvelles, puis les rendez-vous de la semaine.
+ * du jour, réponses aux biens proposés, plans de suivi à valider (SF-33), clients sans nouvelles,
+ * puis les rendez-vous de la semaine.
  */
 @Component({
   selector: 'app-relances',
@@ -90,10 +94,19 @@ export class RelancesComponent implements OnInit {
   readonly open = signal<OpenPanel | null>(null);
   readonly busyId = signal<number | null>(null);
 
+  private readonly plansApi = inject(FollowUpPlansApiService);
+  private readonly dismissal = inject(FollowUpPlanDismissService);
+  /** `null` : module fermé pour l'agence, rôle sans accès ou lecture échouée ; le bloc n'existe pas. */
+  readonly plans = signal<FollowUpInbox | null>(null);
+  readonly busyPlan = signal<number | null>(null);
+  readonly silentFor = silentFor;
+  readonly stepsSummary = stepsSummary;
+
   readonly total = computed(() => {
     const d = this.day();
     return SECTIONS.reduce((n, s) => n + (this.counts()[s] ?? 0), 0)
-      + (d?.unanswered?.length ?? 0) + (d?.tasks?.length ?? 0) + (d?.silent?.length ?? 0) + (d?.appointments?.length ?? 0);
+      + (d?.unanswered?.length ?? 0) + (d?.tasks?.length ?? 0) + (d?.silent?.length ?? 0) + (d?.appointments?.length ?? 0)
+      + (this.plans()?.plans.length ?? 0);
   });
   readonly urgent = computed(() => waitingCount(this.counts()));
 
@@ -115,6 +128,24 @@ export class RelancesComponent implements OnInit {
         this.loading.set(false);
         this.loadError.set(true);
       },
+    });
+    this.loadPlans();
+  }
+
+  /** Les plans se lisent à part : leur absence ne vide pas la liste du jour. */
+  loadPlans(): void {
+    this.plansApi.toValidate(this.mine()).subscribe({
+      next: (r) => this.plans.set(r),
+      error: () => this.plans.set(null),
+    });
+  }
+
+  dismissPlan(p: FollowUpPlan): void {
+    if (this.busyPlan() !== null) return;
+    this.busyPlan.set(p.id);
+    this.dismissal.dismiss(p).subscribe((outcome) => {
+      this.busyPlan.set(null);
+      if (outcome !== 'kept') this.loadPlans();
     });
   }
 

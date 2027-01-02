@@ -11,10 +11,10 @@ function plansToValidate() {
 }
 const CHANNEL = { whatsapp: ['whatsapp', 'WhatsApp'], sms: ['sms', 'SMS'], email: ['mail', 'E-mail'] };
 const STEPS = [
-  { pos: 1, d: 1, when: 'mar. 29 déc.', ch: 'whatsapp', cat: 'FOLLOW_UP', tpl: 'suivi_demande_1', text: 'Bonjour Leïla, je reviens vers vous au sujet de l’appartement de Malabata. Souhaitez-vous que je vous propose un créneau de visite cette semaine ? Salma, Détroit Immobilier' },
-  { pos: 2, d: 3, when: 'jeu. 31 déc.', ch: 'whatsapp', cat: 'FOLLOW_UP', tpl: 'suivi_demande_2', text: 'Bonjour Leïla, avez-vous eu le temps de regarder la fiche de l’appartement de Malabata ? Je réponds à vos questions quand vous voulez.' },
-  { pos: 3, d: 7, when: 'lun. 4 janv.', ch: 'whatsapp', cat: 'OTHER_LISTINGS', tpl: 'autres_biens_1', text: 'Bonjour Leïla, deux autres appartements de 3 pièces viennent d’être publiés à Malabata, dans votre budget. Voulez-vous que je vous les envoie ?' },
-  { pos: 4, d: 14, when: 'lun. 11 janv.', ch: 'email', cat: 'FOLLOW_UP', tpl: 'suivi_demande_3', text: 'Bonjour Leïla, je ne vous écrirai plus à ce sujet sans nouvelle de votre part. Vous pouvez me répondre ici à tout moment.' },
+  { pos: 1, d: 1, when: 'mar. 29 déc.', ch: 'whatsapp', cat: 'FOLLOW_UP', tpl: 'lead_follow_up_1', text: 'Bonjour Leïla, je reviens vers vous au sujet de l’appartement de Malabata. Souhaitez-vous que je vous propose un créneau de visite cette semaine ? Salma, Détroit Immobilier' },
+  { pos: 2, d: 3, when: 'jeu. 31 déc.', ch: 'whatsapp', cat: 'FOLLOW_UP', tpl: 'lead_follow_up_2', text: 'Bonjour Leïla, avez-vous eu le temps de regarder la fiche de l’appartement de Malabata ? Je réponds à vos questions quand vous voulez.' },
+  { pos: 3, d: 7, when: 'lun. 4 janv.', ch: 'whatsapp', cat: 'OTHER_LISTINGS', tpl: 'lead_other_listings', text: 'Bonjour Leïla, deux autres appartements de 3 pièces viennent d’être publiés à Malabata, dans votre budget. Voulez-vous que je vous les envoie ?' },
+  { pos: 4, d: 14, when: 'lun. 11 janv.', ch: 'email', cat: 'FOLLOW_UP', tpl: 'lead_follow_up_last', text: 'Bonjour Leïla, je ne vous écrirai plus à ce sujet sans nouvelle de votre part. Vous pouvez me répondre ici à tout moment.' },
 ];
 S.texts = STEPS.map((s) => s.text);
 const STOPS = {
