@@ -215,13 +215,27 @@ export type DossierFacetParams = Pick<DossierListParams, 'leadPhone' | 'leadSour
  * Compteurs de la liste (SF-03 EX-CRM-049 et 050), calculés par le serveur en une requête sur les
  * dossiers que l'utilisateur a le droit de voir.
  */
+/** Un état commun à tous les types, tel que le serveur le décrit. */
+export interface DossierCommonState {
+  status: DossierStatus;
+  /** Étape que vise un passage vers cet état (ex. `CRM_VISIT_PLANNED` pour « Rendez-vous »). */
+  statusCode: string;
+  label: string;
+  /** OPEN, WON ou LOST. */
+  stage: string;
+  count: number;
+}
+
 export interface DossierFacets {
   /** Tous types confondus : le total de la liste sans filtre de type ni d'étape. */
   total: number;
   /** Types qui ont au moins un dossier. */
   types: { caseType: string; count: number }[];
-  /** Les six états communs, comptés dans le type choisi. */
-  statuses: { status: DossierStatus; count: number }[];
+  /**
+   * Les états communs à tous les types, dans l'ordre du serveur et comptés dans le type choisi
+   * (SF-03 R-CRM-11) : l'écran n'en tient aucune liste.
+   */
+  statuses: DossierCommonState[];
   /** Étapes du type choisi, dans l'ordre du workflow de l'agence ; vide sans type. */
   stages: { statusCode: string; label: string; stage: string | null; count: number }[];
 }

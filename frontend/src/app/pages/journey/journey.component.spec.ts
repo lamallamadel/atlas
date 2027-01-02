@@ -92,18 +92,31 @@ describe('JourneyComponent', () => {
     httpMock.expectOne(URL(12, 'PHONE')).flush(DATA);
   });
 
-  it('EX-CRM-082 : dit que l’offre ou la candidature ne se suivent que dans les mandats', () => {
+  it('EX-CRM-090 : chaque parcours a ses étapes, la vente comme la location', () => {
     const none: HTMLElement = create().nativeElement;
-    expect(text(none)).not.toContain('suivis dans les dossiers de mandat seulement');
-    const steps: JourneyStep[] = [
-      ...DATA.steps.slice(0, 4),
-      { ...STEP, key: 'OFFER', label: 'Offre ou candidature', base: 4, reached: 2, shareOfBase: 0.5 },
-      { ...STEP, key: 'COMPROMISE', label: 'Compromis ou accord du bailleur', base: 4, reached: 1, shareOfBase: 0.25 },
-      DATA.steps[4],
+    expect(text(none)).not.toContain('seulement');
+    const sale: JourneyStep[] = [
+      { ...STEP, key: 'OFFER', label: 'Offre', base: 4, reached: 2, shareOfBase: 0.5 },
+      { ...STEP, key: 'COMPROMISE', label: 'Compromis', base: 4, reached: 1, shareOfBase: 0.25 },
     ];
-    const el: HTMLElement = create({ ...DATA, steps }).nativeElement;
-    expect(text(el)).toContain('Offre ou candidature, compromis ou accord du bailleur : suivis dans les dossiers de mandat seulement (4 sur la période)');
-    expect(el.querySelectorAll('.jr-step').length).toBe(7);
+    const rent: JourneyStep[] = [
+      { ...STEP, key: 'APPLICATION', label: 'Candidature', base: 6, reached: 3, shareOfBase: 0.5 },
+      { ...STEP, key: 'LANDLORD_APPROVAL', label: 'Accord du bailleur', base: 6, reached: 1, shareOfBase: 0.167 },
+    ];
+    const withSteps = (...branch: JourneyStep[]) => ({ ...DATA, steps: [...DATA.steps.slice(0, 4), ...branch, DATA.steps[4]] });
+
+    const both: HTMLElement = create(withSteps(...sale, ...rent)).nativeElement;
+    expect(text(both)).toContain('Offre et compromis : suivis dans les mandats de vente seulement (4 sur la période).');
+    expect(text(both)).toContain('Candidature et accord du bailleur : suivis dans les mandats de location seulement (6 sur la période).');
+    expect(text(both)).toContain('Les dossiers d’achat ou de location passent de la visite à la signature.');
+    expect(Array.from(both.querySelectorAll('.jr-step__label')).map(l => l.textContent!.trim()))
+      .toEqual(['Arrivés', 'Contactés', 'Qualifiés', 'Visite', 'Offre', 'Compromis', 'Candidature', 'Accord du bailleur', 'Gagnés']);
+
+    // Location seule : rien n'est dit de l'offre ni du compromis.
+    const rentOnly: HTMLElement = create(withSteps(...rent)).nativeElement;
+    expect(text(rentOnly)).toContain('Candidature et accord du bailleur');
+    expect(text(rentOnly)).not.toContain('Offre et compromis');
+    expect(rentOnly.querySelectorAll('.jr-step').length).toBe(7);
   });
 
   it('shows an empty state when nothing arrived', () => {

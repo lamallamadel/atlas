@@ -1,5 +1,5 @@
-import type { DossierMandateTermsView, MandateConditions, MandatePricing } from '../services/dossier-mandate-terms-api.service';
-import { conditionFacts, marketNote, positionNote, pricingFacts, pricingGauge, sellerNetFact } from './dossier-mandate-terms-view';
+import type { DossierMandateTermsView, MandateConditions, MandateFees, MandatePricing } from '../services/dossier-mandate-terms-api.service';
+import { conditionFacts, feesFact, feesOf, marketNote, positionNote, pricingFacts, pricingGauge, sellerNetFact } from './dossier-mandate-terms-view';
 
 const flat = (s: string) => s.replace(/\s+/g, ' ');
 
@@ -39,6 +39,50 @@ describe('dossier-mandate-terms-view (SF-03 EX-CRM-070 à 074)', () => {
     expect(sellerNetFact(sale(), null)).toBeNull();
     expect(sellerNetFact(sale(), { commissionKind: null, commissionValue: null, commissionPayer: null })).toBeNull();
     expect(sellerNetFact(sale({ price: null }, { estimateLow: null, estimateHigh: null }), SELLER_PAYS)).toBeNull();
+  });
+
+  describe('honoraires d’un mandat conclu hors d’Atlas (EX-CRM-086)', () => {
+    const fees = (over: Partial<MandateFees> = {}): MandateFees => ({
+      commissionKind: 'PERCENT', commissionValue: 5, commissionPayer: 'SELLER', source: 'DOSSIER', editable: true,
+      updatedAt: '2027-01-12T09:00:00', updatedBy: 'Amine Tazi', ...over,
+    });
+    const NONE = fees({ commissionKind: null, commissionValue: null, commissionPayer: null, source: null, updatedAt: null, updatedBy: null });
+
+    it('CA-CRM-48 : saisis dans le dossier, ils donnent le net vendeur d’un mandat papier', () => {
+      const t = sale({ fees: fees() });
+      expect(pricingFacts(t, null).map(f => [f.label, flat(f.value)])).toEqual([
+        ['Prix affiché', '2 450 000 MAD'],
+        ['Honoraires', '5 % · Propriétaire'],
+        ['Net vendeur', '2 327 500 MAD'],
+        ['Estimation de l’agence', '2 317 000 MAD à 2 583 000 MAD'],
+      ]);
+      expect(feesFact(t)!.note).toBe('Saisis dans le dossier : le mandat a été conclu hors d’Atlas.');
+      expect(flat(sellerNetFact(t, null)!.note!)).toBe('Après 122 500 MAD d’honoraires à sa charge, hors impôts et frais de notaire.');
+    });
+
+    it('un montant fixe partagé : la moitié à la charge du vendeur', () => {
+      const t = sale({ fees: fees({ commissionKind: 'FLAT', commissionValue: 60000, commissionPayer: 'SHARED' }) });
+      expect(flat(feesFact(t)!.value)).toBe('60 000 MAD · Partagée');
+      expect(flat(sellerNetFact(t, null)!.value)).toBe('2 420 000 MAD');
+    });
+
+    it('ceux que le serveur donne priment sur ceux du mandat de la fiche ; sans eux, ceux de la fiche servent', () => {
+      expect(feesOf(sale({ fees: fees() }), SELLER_PAYS)).toEqual(expect.objectContaining({ commissionValue: 5 }));
+      expect(feesOf(sale({ fees: NONE }), SELLER_PAYS)).toBe(SELLER_PAYS);
+      expect(feesOf(sale(), SELLER_PAYS)).toBe(SELLER_PAYS);
+    });
+
+    it('mandat signé sur Atlas : le net vendeur se calcule, sans répéter les honoraires de la carte du mandat', () => {
+      const t = sale({ fees: fees({ commissionValue: 2.5, source: 'MANDATE', editable: false, updatedAt: null, updatedBy: null }) });
+      expect(feesFact(t)).toBeNull();
+      expect(pricingFacts(t, null).map(f => f.label)).toEqual(['Prix affiché', 'Net vendeur', 'Estimation de l’agence']);
+    });
+
+    it('pas encore saisis : ni honoraires ni net vendeur', () => {
+      const t = sale({ fees: NONE });
+      expect(feesFact(t)).toBeNull();
+      expect(sellerNetFact(t, null)).toBeNull();
+    });
   });
 
   it('faits d’une vente : prix affiché ou demandé selon sa source, net vendeur, fourchette', () => {

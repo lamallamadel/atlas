@@ -46,6 +46,89 @@ describe('DossierMandateTermsDialogComponent (SF-03 EX-CRM-070 et 073)', () => {
     expect(ref.close).toHaveBeenCalledWith(SAVED);
   });
 
+  describe('honoraires d’un mandat conclu hors d’Atlas (EX-CRM-086)', () => {
+    const NONE = { commissionKind: null, commissionValue: null, commissionPayer: null, source: null, editable: true, updatedAt: null, updatedBy: null };
+    const PAPER: DossierMandateTermsView = { ...SALE, fees: NONE };
+
+    it('mandat papier : la fenêtre propose les honoraires ; le taux et le payeur n’apparaissent qu’une fois le mode choisi', async () => {
+      const { fixture, el, c } = create(PAPER);
+      expect(text(el.querySelector('ds-dialog-header'))).toContain('Estimation et honoraires');
+      expect(text(el.querySelector('legend'))).toBe('Honoraires du mandat');
+      expect(labels(el)).toEqual(['Estimation basse (MAD)', 'Estimation haute (MAD)', 'Honoraires']);
+      // Comme à l'écran : le mode se choisit dans la liste.
+      const choose = async (label: string) => {
+        const select = el.querySelector<HTMLSelectElement>('fieldset select')!;
+        select.selectedIndex = [...select.options].findIndex(o => text(o) === label);
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+      await fixture.whenStable();
+      await choose('Pourcentage du prix');
+      expect(c.commissionKind).toBe('PERCENT');
+      expect(labels(el)).toEqual(['Estimation basse (MAD)', 'Estimation haute (MAD)', 'Honoraires', 'Taux (% du prix)', 'À la charge de']);
+      await choose('Montant fixe');
+      expect(labels(el)).toContain('Montant (MAD)');
+    });
+
+    it('CA-CRM-48 : les trois champs partent ensemble, avec l’estimation', () => {
+      const { c, save } = create(PAPER);
+      c.estimateLow = 2317000;
+      c.estimateHigh = 2583000;
+      c.commissionKind = 'PERCENT';
+      c.commissionValue = '5';
+      c.commissionPayer = 'SELLER';
+      c.save();
+      expect(save).toHaveBeenCalledWith(12, {
+        estimateLow: 2317000, estimateHigh: 2583000, commissionKind: 'PERCENT', commissionValue: 5, commissionPayer: 'SELLER',
+      });
+    });
+
+    it('les honoraires saisis sont repris ; « Non renseignés » les retire tous les trois', () => {
+      const { c, save } = create({ ...SALE, fees: { ...NONE, commissionKind: 'FLAT', commissionValue: 60000, commissionPayer: 'SHARED', source: 'DOSSIER' } });
+      expect([c.commissionKind, c.commissionValue, c.commissionPayer]).toEqual(['FLAT', 60000, 'SHARED']);
+      c.commissionKind = '';
+      c.save();
+      expect(save).toHaveBeenCalledWith(12, { estimateLow: null, estimateHigh: null, commissionKind: null, commissionValue: null, commissionPayer: null });
+    });
+
+    it('un taux absent, nul ou au-delà de 10 %, ou un payeur manquant, ne partent pas', () => {
+      const { fixture, el, c, save } = create(PAPER);
+      const check = () => { c.save(); fixture.changeDetectorRef.markForCheck(); fixture.detectChanges(); };
+      c.commissionKind = 'PERCENT';
+      check();
+      expect(c.errors()).toEqual({ commissionValue: 'Indiquez le taux des honoraires.', commissionPayer: 'Indiquez qui paie les honoraires.' });
+      expect(text(el)).toContain('Indiquez qui paie les honoraires.');
+      c.commissionPayer = 'BUYER';
+      c.commissionValue = 0;
+      check();
+      expect(c.errors()).toEqual({ commissionValue: 'Les honoraires doivent être positifs.' });
+      c.commissionValue = 12;
+      check();
+      expect(c.errors()).toEqual({ commissionValue: 'Le taux ne peut pas dépasser 10 %.' });
+      c.commissionKind = 'FLAT';
+      c.commissionValue = null;
+      check();
+      expect(c.errors()).toEqual({ commissionValue: 'Indiquez le montant des honoraires.' });
+      expect(save).not.toHaveBeenCalled();
+      // Un montant fixe n'a pas le plafond du taux.
+      c.commissionValue = 60000;
+      check();
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it('mandat signé sur Atlas : aucun champ d’honoraires, et rien n’en part', () => {
+      const { el, c, save } = create({ ...SALE, fees: { ...NONE, commissionKind: 'PERCENT', commissionValue: 2.5, commissionPayer: 'SELLER', source: 'MANDATE', editable: false } });
+      expect(text(el.querySelector('ds-dialog-header'))).toContain('Estimation de l’agence');
+      expect(labels(el)).toEqual(['Estimation basse (MAD)', 'Estimation haute (MAD)']);
+      c.estimateLow = 2317000;
+      c.estimateHigh = 2583000;
+      c.save();
+      expect(save).toHaveBeenCalledWith(12, { estimateLow: 2317000, estimateHigh: 2583000 });
+    });
+  });
+
   it('vente : l’estimation affichée est reprise ; les deux champs vidés la retirent', () => {
     const { c, save } = create({ ...SALE, pricing: { ...SALE.pricing!, estimateLow: 2317000, estimateHigh: 2583000, estimateSource: 'PROPOSAL' } });
     expect([c.estimateLow, c.estimateHigh]).toEqual([2317000, 2583000]);

@@ -5,7 +5,7 @@ import { vi } from 'vitest';
 import { DsDialogService } from '../../design-system';
 import { AgencyAccessService } from '../../services/agency-access.service';
 import type { DossierMandateTerms } from '../../services/dossier-api.service';
-import { DossierMandateTermsApiService, DossierMandateTermsView, MandateConditions, MandatePricing } from '../../services/dossier-mandate-terms-api.service';
+import { DossierMandateTermsApiService, DossierMandateTermsView, MandateConditions, MandateFees, MandatePricing } from '../../services/dossier-mandate-terms-api.service';
 import { DossierMandateTermsDialogComponent } from './dossier-mandate-terms-dialog.component';
 import { DossierMandateTermsComponent } from './dossier-mandate-terms.component';
 
@@ -97,6 +97,52 @@ describe('DossierMandateTermsComponent (SF-03 EX-CRM-070 à 074)', () => {
   it('mandat papier : pas de net vendeur, ses honoraires ne sont pas enregistrés', () => {
     const { el } = create({ mandate: PAPER });
     expect(facts(el).map(f => f[0])).toEqual(['Prix affiché', 'Estimation de l’agence']);
+  });
+
+  describe('honoraires d’un mandat papier ou verbal (EX-CRM-086)', () => {
+    const fees = (over: Partial<MandateFees> = {}): MandateFees => ({
+      commissionKind: 'PERCENT', commissionValue: 5, commissionPayer: 'SELLER', source: 'DOSSIER', editable: true,
+      updatedAt: '2027-01-12T09:00:00', updatedBy: 'Amine Tazi', ...over,
+    });
+    const NONE = fees({ commissionKind: null, commissionValue: null, commissionPayer: null, source: null, updatedAt: null, updatedBy: null });
+
+    it('pas encore saisis : la carte dit ce qui manque et propose de modifier l’estimation et les honoraires', () => {
+      const { el } = create({ terms: sale(pricing(), { fees: NONE }), mandate: PAPER });
+      expect(facts(el).map(f => f[0])).toEqual(['Prix affiché', 'Estimation de l’agence']);
+      expect(text(el)).toContain('Honoraires non renseignés : sans eux, le net vendeur ne se calcule pas.');
+      expect(button(el, 'Modifier')!.getAttribute('aria-label')).toBe('Modifier l’estimation et les honoraires');
+    });
+
+    it('ni estimation ni honoraires : un seul bouton pour renseigner les deux', () => {
+      const { el } = create({ terms: sale(EMPTY, { fees: NONE }), mandate: PAPER });
+      expect(button(el, 'Renseigner l’estimation et les honoraires')).toBeDefined();
+      expect(button(el, 'Modifier')).toBeUndefined();
+    });
+
+    it('CA-CRM-48 : saisis, ils s’affichent avec le net vendeur, et qui les a renseignés', () => {
+      const { el } = create({ terms: sale(pricing(), { fees: fees() }), mandate: PAPER });
+      expect(facts(el)).toEqual([
+        ['Prix affiché', expect.stringMatching(/^2\s450\s000 MAD$/)],
+        ['Honoraires', '5 % · Propriétaire'],
+        ['Net vendeur', expect.stringMatching(/^2\s327\s500 MAD$/)],
+        ['Estimation de l’agence', expect.stringMatching(/^2\s317\s000 MAD à 2\s583\s000 MAD$/)],
+      ]);
+      expect(text(el)).toContain('Honoraires renseignés par Amine Tazi le 12 janvier 2027.');
+      expect(text(el)).not.toContain('Honoraires non renseignés');
+    });
+
+    it('honoraires saisis sans estimation : le bouton devient « Modifier »', () => {
+      const { el } = create({ terms: sale(EMPTY, { fees: fees() }), mandate: PAPER });
+      expect(button(el, 'Modifier')).toBeDefined();
+      expect(facts(el).map(f => f[0])).toEqual(['Prix affiché', 'Honoraires', 'Net vendeur']);
+    });
+
+    it('mandat signé sur Atlas : rien à saisir, la carte garde ses libellés', () => {
+      const { el } = create({ terms: sale(pricing(), { fees: fees({ commissionValue: 2.5, source: 'MANDATE', editable: false, updatedAt: null, updatedBy: null }) }) });
+      expect(facts(el).map(f => f[0])).toEqual(['Prix affiché', 'Net vendeur', 'Estimation de l’agence']);
+      expect(button(el, 'Modifier')!.getAttribute('aria-label')).toBe('Modifier l’estimation');
+      expect(text(el)).not.toContain('Honoraires');
+    });
   });
 
   it('estimation de la proposition acceptée : dite telle, sans « renseignée par »', () => {

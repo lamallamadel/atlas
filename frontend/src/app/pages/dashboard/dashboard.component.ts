@@ -51,7 +51,7 @@ interface KpiCard {
 /** Libellés des statuts de dossier, comme dans la liste des dossiers. */
 export const DOSSIER_STATUS_LABELS: Record<string, string> = {
   NEW: 'Nouveau', QUALIFYING: 'En qualification', QUALIFIED: 'Qualifié',
-  APPOINTMENT: 'RDV', WON: 'Gagné', LOST: 'Perdu', ARCHIVED: 'Archivé',
+  APPOINTMENT: 'Rendez-vous', WON: 'Gagné', LOST: 'Perdu', ARCHIVED: 'Archivé',
 };
 
 const PERIOD_DESCRIPTIONS: Record<string, string> = {

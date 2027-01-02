@@ -38,6 +38,11 @@ export interface ImportJobResponse {
 
 export interface LeadExportRequest {
   columns: string[];
+  /** Type de dossier : l'export ne sort que ce type, avec les droits de la liste (SF-03 EX-CRM-083). */
+  caseType?: string;
+  /** Étape du type choisi. */
+  statusCode?: string;
+  /** État commun à tous les types, quand aucun type n'est choisi. */
   status?: string;
   startDate?: string;
   endDate?: string;
@@ -75,6 +80,12 @@ export class LeadApiService {
       params = params.set('columns', request.columns.join(','));
     }
     
+    if (request.caseType) {
+      params = params.set('caseType', request.caseType);
+    }
+    if (request.statusCode) {
+      params = params.set('statusCode', request.statusCode);
+    }
     if (request.status) {
       params = params.set('status', request.status);
     }

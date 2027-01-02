@@ -1,6 +1,6 @@
 import type { DossierMandateTerms } from '../services/dossier-api.service';
 import type { DossierMandateTermsView, MandateConditions, MandatePricing, MandateTermsKind } from '../services/dossier-mandate-terms-api.service';
-import { CommissionKind, CommissionPayer, sellerNet } from '../services/mandate-api.service';
+import { CommissionKind, CommissionPayer, commissionLabel, sellerNet } from '../services/mandate-api.service';
 
 /**
  * Libellés et phrases de la carte « Prix et positionnement » / « Conditions de location »
@@ -70,15 +70,42 @@ export interface TermsGauge {
   note: string;
 }
 
-/** Ce que la carte sait des honoraires : ceux du mandat signé sur Atlas, rien pour un mandat papier ou verbal. */
+/** Honoraires portés par le mandat de la fiche : ils servent tant que la carte n'en dit rien elle-même. */
 export type MandateCommission = Pick<DossierMandateTerms, 'commissionKind' | 'commissionValue' | 'commissionPayer'> | null | undefined;
 
 /**
- * Net vendeur : le prix, moins la part d'honoraires à la charge du vendeur. Absent tant que les
- * honoraires ne sont pas enregistrés (mandat conclu hors d'Atlas) ou qu'aucun prix ni estimation
- * ne sert de base.
+ * Honoraires à retenir (SF-03 EX-CRM-086) : ceux que le serveur donne avec la carte — mandat signé
+ * sur Atlas, sinon saisie de l'agence pour un mandat papier ou verbal — et, à défaut, ceux du
+ * mandat de la fiche.
  */
-export function sellerNetFact(t: DossierMandateTermsView, commission: MandateCommission): TermsFact | null {
+export function feesOf(t: DossierMandateTermsView, mandate: MandateCommission): MandateCommission {
+  const f = t.fees;
+  if (f?.commissionKind && f.commissionValue != null && f.commissionPayer) return f;
+  return mandate;
+}
+
+/**
+ * « 5 % · Propriétaire » : les honoraires saisis dans le dossier pour un mandat conclu hors
+ * d'Atlas. Ceux d'un mandat signé sur Atlas se lisent déjà sur la carte du mandat : ils ne sont
+ * pas répétés ici.
+ */
+export function feesFact(t: DossierMandateTermsView): TermsFact | null {
+  const f = t.fees;
+  if (f?.source !== 'DOSSIER' || !f.commissionKind || f.commissionValue == null || !f.commissionPayer) return null;
+  return {
+    label: 'Honoraires',
+    value: commissionLabel(f.commissionKind, f.commissionValue, f.commissionPayer),
+    note: 'Saisis dans le dossier : le mandat a été conclu hors d’Atlas.',
+  };
+}
+
+/**
+ * Net vendeur : le prix, moins la part d'honoraires à la charge du vendeur. Absent tant que les
+ * honoraires ne sont pas connus (mandat conclu hors d'Atlas et pas encore saisis) ou qu'aucun prix
+ * ni estimation ne sert de base.
+ */
+export function sellerNetFact(t: DossierMandateTermsView, mandate: MandateCommission): TermsFact | null {
+  const commission = feesOf(t, mandate);
   if (!commission?.commissionKind || commission.commissionValue == null || !commission.commissionPayer) return null;
   const net = sellerNet('SALE', t.price, {
     commissionKind: commission.commissionKind as CommissionKind,
@@ -100,6 +127,8 @@ export function pricingFacts(t: DossierMandateTermsView, commission: MandateComm
   if (t.price != null) {
     facts.push({ label: t.priceSource === 'LISTING' ? 'Prix affiché' : 'Prix demandé', value: money(t.price, t.currency) });
   }
+  const fees = feesFact(t);
+  if (fees) facts.push(fees);
   const net = sellerNetFact(t, commission);
   if (net) facts.push(net);
   const p = t.pricing;

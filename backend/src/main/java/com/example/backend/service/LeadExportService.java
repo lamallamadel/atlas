@@ -5,6 +5,7 @@ import com.example.backend.entity.enums.DossierSource;
 import com.example.backend.entity.enums.DossierStatus;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.util.TenantContext;
+import com.example.backend.workflow.DossierStatusCodes;
 import com.opencsv.CSVWriter;
 import jakarta.persistence.criteria.Predicate;
 import java.io.IOException;
@@ -24,13 +25,43 @@ public class LeadExportService {
     private static final DateTimeFormatter DATE_FORMATTER =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    public LeadExportService(DossierRepository dossierRepository) {
+    private final DossierService dossierService;
+
+    public LeadExportService(DossierRepository dossierRepository, DossierService dossierService) {
         this.dossierRepository = dossierRepository;
+        this.dossierService = dossierService;
     }
 
     public void exportLeads(
             Writer writer,
             DossierStatus status,
+            LocalDateTime startDate,
+            LocalDateTime endDate,
+            DossierSource source,
+            List<String> columns)
+            throws IOException {
+        exportLeads(writer, status, null, null, startDate, endDate, source, columns);
+    }
+
+    /**
+     * Refuse un type que l'agence n'a pas le droit de lire (demandes de démo), comme la liste. À
+     * appeler avant d'ouvrir le fichier : une fois l'envoi commencé, un refus ne se dit plus.
+     */
+    public void requireReadable(String caseType) {
+        if (caseType != null && !caseType.isBlank()) {
+            dossierService.ofType(caseType);
+        }
+    }
+
+    /**
+     * Comme ci-dessus, avec le type de dossier et l'étape exacte (SF-03 EX-CRM-083) : les mêmes
+     * filtres que la liste, pour que l'export rende ce que l'écran montre.
+     */
+    public void exportLeads(
+            Writer writer,
+            DossierStatus status,
+            String statusCode,
+            String caseType,
             LocalDateTime startDate,
             LocalDateTime endDate,
             DossierSource source,
@@ -42,6 +73,14 @@ public class LeadExportService {
         }
 
         Specification<Dossier> spec = buildSpecification(orgId, status, startDate, endDate, source);
+        if (caseType != null && !caseType.isBlank()) {
+            // Même règle que la liste : les demandes de démo restent à l'équipe Atlas.
+            spec = spec.and(dossierService.ofType(caseType));
+        }
+        if (statusCode != null && !statusCode.isBlank()) {
+            String code = DossierStatusCodes.normalize(statusCode.trim());
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("statusCode"), code));
+        }
         List<Dossier> dossiers = dossierRepository.findAll(spec);
 
         List<String> selectedColumns =

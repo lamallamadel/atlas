@@ -32,7 +32,7 @@ test('liste des dossiers : filtre par type, compteurs et étapes du type', async
   await expect(types.getByRole('button', { name: 'Mandat de location Bailleurs 0', exact: true })).toBeVisible();
   await expect(types.getByRole('button', { name: 'Prospect Prospects 0', exact: true })).toBeVisible();
   await expect(etapes.getByRole('button')).toHaveText(
-    ['Tous', 'Nouveaux 2', 'En qualification 0', 'Qualifiés 0', 'Rendez-vous 2', 'Gagnés 0', 'Perdus 0'], { useInnerText: true });
+    ['Tous', 'Nouveau 2', 'En qualification 0', 'Qualifié 0', 'Rendez-vous 2', 'Gagné 0', 'Perdu 0'], { useInnerText: true });
   await expect(liste.getByRole('listitem')).toHaveCount(4);
 
   // 2. « Mandat de vente » : deux dossiers, et les étapes d'un mandat à la place des états communs.

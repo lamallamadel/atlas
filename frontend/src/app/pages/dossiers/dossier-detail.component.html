@@ -89,6 +89,10 @@
               <app-dossier-mandate [sheet]="mandateSheet" [failed]="mandateSheetFailed" [type]="type"></app-dossier-mandate>
               <!-- Prix et positionnement d'une vente, conditions de location d'une location (SF-03 EX-CRM-070 à 074). -->
               <app-dossier-mandate-terms [dossierId]="dossier.id" [caseType]="dossier.caseType" [mandate]="mandateSheet?.mandate" (changed)="loadAuditEvents()"></app-dossier-mandate-terms>
+              @if (dossier.caseType === 'CRM_MANDATE_RENT') {
+                <!-- Dossier du locataire que le bailleur retient, et ses pièces (SF-03 EX-CRM-087 à 089). -->
+                <app-dossier-retained-candidate [dossierId]="dossier.id" [statusCode]="dossier.statusCode" (changed)="loadAuditEvents()"></app-dossier-retained-candidate>
+              }
             }
             @if (type.piecesTitle) {
               <app-dossier-pieces [dossierId]="dossier.id" [type]="type"></app-dossier-pieces>

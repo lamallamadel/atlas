@@ -470,7 +470,200 @@ class DossierMandateTermsBackendE2ETest extends BaseBackendE2ETest {
         }
     }
 
+    // ------------------------------------------------------------------ honoraires
+
+    @Test
+    void CA_CRM_48_les_honoraires_d_un_mandat_papier_s_enregistrent_et_se_relisent()
+            throws Exception {
+        Dossier paper = dossier(ORG, "CRM_MANDATE_SALE", "agent-amine");
+
+        JsonNode empty = read(amine, paper).get("fees");
+        assertThat(empty.get("editable").asBoolean()).isTrue();
+        assertThat(empty.get("source").isNull()).isTrue();
+        assertThat(empty.get("commissionKind").isNull()).isTrue();
+
+        call(ORG, json(put(url(paper)), fees("PERCENT", "2.5", "SELLER")), amine)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fees.source").value("DOSSIER"));
+
+        JsonNode f = read(amine, paper).get("fees");
+        assertThat(f.get("commissionKind").asText()).isEqualTo("PERCENT");
+        assertThat(f.get("commissionValue").decimalValue()).isEqualByComparingTo("2.5");
+        assertThat(f.get("commissionPayer").asText()).isEqualTo("SELLER");
+        assertThat(f.get("source").asText()).isEqualTo("DOSSIER");
+        assertThat(f.get("editable").asBoolean()).isTrue();
+        assertThat(f.get("updatedBy").asText()).isNotBlank();
+        assertThat(f.get("updatedAt").asText()).isNotBlank();
+
+        List<ActivityEntity> lines = lines(paper.getId());
+        assertThat(lines).hasSize(1);
+        assertThat(lines.get(0).getContent()).endsWith("a mis à jour les honoraires du mandat");
+        assertThat(lines.get(0).getContent()).doesNotContain("2.5", "2,5");
+
+        // Honoraires et estimation dans la même demande : une ligne d'historique par section.
+        Map<String, Object> both = fees("FLAT", "60000", "SHARED");
+        both.putAll(estimate(LOW, HIGH));
+        call(ORG, json(put(url(paper)), both), amine).andExpect(status().isOk());
+        JsonNode t = read(amine, paper);
+        assertThat(t.at("/fees/commissionKind").asText()).isEqualTo("FLAT");
+        assertThat(t.at("/fees/commissionValue").decimalValue()).isEqualByComparingTo("60000");
+        assertThat(t.at("/fees/commissionPayer").asText()).isEqualTo("SHARED");
+        assertThat(t.at("/pricing/estimateLow").decimalValue()).isEqualByComparingTo(LOW);
+        assertThat(feeRows(paper.getId())).isEqualTo(1);
+        assertThat(lines(paper.getId())).hasSize(3);
+    }
+
+    @Test
+    void les_honoraires_d_un_mandat_signe_sur_atlas_se_lisent_sans_se_modifier() throws Exception {
+        Dossier seller = saleMandate(ORG, "agent-amine", "2700000", null, null);
+
+        JsonNode f = read(amine, seller).get("fees");
+        assertThat(f.get("source").asText()).isEqualTo("MANDATE");
+        assertThat(f.get("editable").asBoolean()).isFalse();
+        assertThat(f.get("commissionKind").asText()).isEqualTo("PERCENT");
+        assertThat(f.get("commissionValue").decimalValue()).isEqualByComparingTo("2.5");
+        assertThat(f.get("commissionPayer").asText()).isEqualTo("SELLER");
+
+        // Refusés, et l'estimation envoyée avec eux n'est pas écrite non plus.
+        Map<String, Object> both = fees("FLAT", "60000", "BUYER");
+        both.putAll(estimate(LOW, HIGH));
+        call(ORG, json(put(url(seller)), both), amine).andExpect(status().isConflict());
+        assertThat(feeRows(seller.getId())).isZero();
+        assertThat(rows(seller.getId())).isZero();
+        assertThat(lines(seller.getId())).isEmpty();
+        assertThat(read(amine, seller).at("/fees/commissionKind").asText()).isEqualTo("PERCENT");
+
+        // L'estimation seule s'enregistre toujours.
+        call(ORG, json(put(url(seller)), estimate(LOW, HIGH)), amine).andExpect(status().isOk());
+    }
+
+    @Test
+    void des_honoraires_invalides_sont_refuses_sans_rien_ecrire() throws Exception {
+        Dossier paper = dossier(ORG, "CRM_MANDATE_SALE", "agent-amine");
+        call(ORG, json(put(url(paper)), fees("PERCENT", "2.5", "SELLER")), amine)
+                .andExpect(status().isOk());
+
+        Map<String, Object> withEstimate = fees("PERCENT", "11", "SELLER");
+        withEstimate.putAll(estimate(LOW, HIGH));
+        for (Map<String, Object> body :
+                List.of(
+                        fees("PERCENT", "10.01", "SELLER"), // plus de 10 %
+                        fees("PERCENT", "0", "SELLER"),
+                        fees("FLAT", "-1", "SELLER"),
+                        fees("HOURLY", "3", "SELLER"),
+                        fees("PERCENT", "3", "NOTARY"),
+                        fees("PERCENT", "3", null), // honoraires incomplets
+                        fees("PERCENT", null, "SELLER"),
+                        fees(null, "3", "SELLER"),
+                        withEstimate)) { // l'estimation valide n'est pas écrite non plus
+            call(ORG, json(put(url(paper)), body), amine).andExpect(status().isBadRequest());
+        }
+
+        JsonNode t = read(amine, paper);
+        assertThat(t.at("/fees/commissionValue").decimalValue()).isEqualByComparingTo("2.5");
+        assertThat(t.at("/pricing/estimateLow").isNull()).isTrue();
+        assertThat(feeRows(paper.getId())).isEqualTo(1);
+        assertThat(lines(paper.getId())).hasSize(1);
+
+        // Un mandat de location n'a pas de net vendeur : ses honoraires ne se saisissent pas ici.
+        Dossier landlord = dossier(ORG, "CRM_MANDATE_RENT", "agent-amine");
+        call(ORG, json(put(url(landlord)), fees("PERCENT", "2.5", "SELLER")), amine)
+                .andExpect(status().isBadRequest());
+        assertThat(feeRows(landlord.getId())).isZero();
+        assertThat(read(amine, landlord).get("fees").isNull()).isTrue();
+    }
+
+    @Test
+    void rejouer_les_memes_honoraires_n_ecrit_rien_de_plus() throws Exception {
+        Dossier paper = dossier(ORG, "CRM_MANDATE_SALE", "agent-amine");
+        for (int i = 0; i < 3; i++) {
+            call(ORG, json(put(url(paper)), fees("PERCENT", "2.5", "SELLER")), amine)
+                    .andExpect(status().isOk());
+        }
+        // 2,5 et 2,50 sont les mêmes honoraires ; la casse ne compte pas.
+        call(ORG, json(put(url(paper)), fees("percent", "2.50", "seller")), amine)
+                .andExpect(status().isOk());
+        assertThat(feeRows(paper.getId())).isEqualTo(1);
+        assertThat(lines(paper.getId())).hasSize(1);
+
+        // Les retirer deux fois : une seule ligne d'historique de plus.
+        for (int i = 0; i < 2; i++) {
+            call(ORG, json(put(url(paper)), fees(null, null, null)), amine)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.fees.source").doesNotExist());
+        }
+        assertThat(feeRows(paper.getId())).isZero();
+        assertThat(lines(paper.getId())).hasSize(2);
+    }
+
+    @Test
+    void les_honoraires_suivent_les_droits_du_dossier() throws Exception {
+        Dossier paper = dossier(ORG, "CRM_MANDATE_SALE", "agent-amine");
+        call(ORG, json(put(url(paper)), fees("PERCENT", "2.5", "SELLER")), amine)
+                .andExpect(status().isOk());
+        Map<String, Object> other = fees("FLAT", "1000", "BUYER");
+
+        // Rôle sans accès aux dossiers : 403.
+        call(ORG, json(put(url(paper)), other), asUser(ORG, "comptable-terms", "ACCOUNTANT"))
+                .andExpect(status().isForbidden());
+        // Autre agence : 404.
+        call(OTHER, json(put(url(paper)), other), asUser(OTHER, "admin-autre", "ADMIN"))
+                .andExpect(status().isNotFound());
+        // Agent borné à ses dossiers : 404 sur celui d'un collègue.
+        restrict(true);
+        try {
+            call(ORG, json(put(url(paper)), other), salma).andExpect(status().isNotFound());
+        } finally {
+            restrict(false);
+        }
+        // Dossier qui n'est pas un mandat : 409, rien d'écrit.
+        Dossier buyer = dossier(ORG, "CRM_LEAD_BUY", "agent-amine");
+        call(ORG, json(put(url(buyer)), other), amine).andExpect(status().isConflict());
+        assertThat(feeRows(buyer.getId())).isZero();
+
+        JsonNode f = read(amine, paper).get("fees");
+        assertThat(f.get("commissionKind").asText()).isEqualTo("PERCENT");
+        assertThat(f.get("commissionValue").decimalValue()).isEqualByComparingTo("2.5");
+        assertThat(lines(paper.getId())).hasSize(1);
+        // Module coupé : sans objet, la carte est ouverte à toutes les agences.
+    }
+
+    @Test
+    void une_agence_en_lecture_seule_ne_saisit_pas_d_honoraires() throws Exception {
+        RequestPostProcessor reader = asUser(READ_ONLY, "admin-ro", "ADMIN");
+        agencies.active(READ_ONLY);
+        Dossier paper = dossier(READ_ONLY, "CRM_MANDATE_SALE", "admin-ro");
+        agencies.readOnly(READ_ONLY);
+        try {
+            call(READ_ONLY, json(put(url(paper)), fees("PERCENT", "2.5", "SELLER")), reader)
+                    .andExpect(status().isPaymentRequired())
+                    .andExpect(jsonPath("$.detail").value(startsWith("SUBSCRIPTION_READ_ONLY")));
+            assertThat(feeRows(paper.getId())).isZero();
+        } finally {
+            agencies.active(READ_ONLY);
+        }
+    }
+
     // ------------------------------------------------------------------ outils
+
+    private static Map<String, Object> fees(String kind, String value, String payer) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("commissionKind", kind);
+        body.put("commissionValue", value == null ? null : new BigDecimal(value));
+        body.put("commissionPayer", payer);
+        return body;
+    }
+
+    private long feeRows(long dossierId) {
+        fresh();
+        return ((Number)
+                        em.createNativeQuery(
+                                        "SELECT COUNT(*) FROM dossier_mandate_fee WHERE"
+                                                + " dossier_id = :id")
+                                .setParameter("id", dossierId)
+                                .getSingleResult())
+                .longValue();
+    }
 
     private static String url(Dossier d) {
         return "/api/v1/dossiers/" + d.getId() + "/mandate-terms";

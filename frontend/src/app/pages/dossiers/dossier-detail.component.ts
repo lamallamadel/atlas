@@ -46,6 +46,7 @@ import { DossierMandateClientsComponent, DossierMandateComponent, mandateSeeker 
 import { DossierPiecesComponent } from '../../components/dossier-workspace/dossier-pieces.component';
 import { DossierFinanceComponent } from '../../components/dossier-workspace/dossier-finance.component';
 import { DossierMandateTermsComponent } from '../../components/dossier-workspace/dossier-mandate-terms.component';
+import { DossierRetainedCandidateComponent } from '../../components/dossier-workspace/dossier-retained-candidate.component';
 import { TaskFormDialogComponent } from '../../components/task-form-dialog.component';
 import { TaskApiService, TaskResponse } from '../../services/task-api.service';
 import { initials } from '../../utils/people-view';
@@ -120,7 +121,7 @@ export interface DiffChange {
         DemoAgencyCardComponent,
         DossierNextActionsComponent,
         DossierTypeChoiceComponent,
-        DossierMandateComponent, DossierPiecesComponent, DossierFinanceComponent, DossierMandateTermsComponent,
+        DossierMandateComponent, DossierPiecesComponent, DossierFinanceComponent, DossierMandateTermsComponent, DossierRetainedCandidateComponent,
         DossierMandateClientsComponent,
         DossierConversionScoreComponent,
         DossierCallsComponent,

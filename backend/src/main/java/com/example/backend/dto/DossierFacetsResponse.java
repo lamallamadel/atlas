@@ -15,8 +15,13 @@ public record DossierFacetsResponse(
     /** Nombre de dossiers d'un type ; un type sans dossier n'est pas renvoyé. */
     public record TypeCount(String caseType, long count) {}
 
-    /** Les six états communs, toujours tous présents, dans l'ordre de l'entonnoir. */
-    public record StatusCount(String status, long count) {}
+    /**
+     * Les six états communs, toujours tous présents, dans l'ordre de l'entonnoir. L'écran n'en
+     * garde aucune liste (R-CRM-11) : {@code label} est le mot à afficher, {@code statusCode} le
+     * code de nomenclature de l'état, {@code stage} vaut {@code OPEN}, {@code WON} ou {@code LOST}.
+     */
+    public record StatusCount(
+            String status, String statusCode, String label, String stage, long count) {}
 
     /**
      * Étapes du type choisi, dans l'ordre de son workflow (celui que l'agence a publié, sinon le

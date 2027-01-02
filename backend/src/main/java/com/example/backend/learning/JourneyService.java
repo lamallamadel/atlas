@@ -32,10 +32,13 @@ import org.springframework.transaction.annotation.Transactional;
  * et la comparaison avec la période précédente de même durée.
  *
  * <p>Étapes : arrivés, contactés (premier message envoyé ou première action notée), qualifiés,
- * visite (statut de visite ou rendez-vous créé), offre, compromis, gagnés. Une étape atteinte
- * compte aussi les précédentes. Offre et compromis n'existent que dans les parcours qui les suivent
- * (mandats) : ces deux étapes sont calculées sur ces dossiers seulement, et masquées sous 5. Aucun
- * taux sous 5 dossiers, comme dans *Gagnés / perdus*.
+ * visite (statut de visite ou rendez-vous créé), puis les étapes propres au parcours du dossier,
+ * gagnés. Une étape atteinte compte aussi les précédentes du même parcours.
+ *
+ * <p>Étapes propres à un parcours (SF-03 EX-CRM-090) : offre et compromis pour un mandat de vente,
+ * candidature et accord du bailleur pour un mandat de location. Chacune est calculée sur les seuls
+ * dossiers dont le parcours la suit, et masquée sous 5. Aucun taux sous 5 dossiers, comme dans
+ * *Gagnés / perdus*.
  */
 @Service
 public class JourneyService {
@@ -48,8 +51,10 @@ public class JourneyService {
         CONTACTED("Contactés"),
         QUALIFIED("Qualifiés"),
         VISIT("Visite"),
-        OFFER("Offre ou candidature"),
-        COMPROMISE("Compromis ou accord du bailleur"),
+        OFFER("Offre"),
+        COMPROMISE("Compromis"),
+        APPLICATION("Candidature"),
+        LANDLORD_APPROVAL("Accord du bailleur"),
         WON("Gagnés");
 
         final String label;
@@ -57,12 +62,21 @@ public class JourneyService {
         Step(String label) {
             this.label = label;
         }
+
+        /** Étape propre à un parcours : absente des autres, et masquée sous 5 dossiers. */
+        boolean branch() {
+            return this == OFFER
+                    || this == COMPROMISE
+                    || this == APPLICATION
+                    || this == LANDLORD_APPROVAL;
+        }
     }
 
     /**
      * @param base dossiers de la cohorte dont le parcours suit cette étape
      * @param shareOfBase part de ces dossiers qui l'ont atteinte
-     * @param fromPrevious part des dossiers de l'étape précédente qui l'ont atteinte
+     * @param fromPrevious part des dossiers de l'étape précédente de leur parcours qui l'ont
+     *     atteinte
      * @param medianDays délai médian depuis l'arrivée, pour ceux qui l'ont atteinte
      * @param lostHere dossiers perdus sans aller plus loin
      * @param openHere dossiers en cours arrêtés à cette étape
@@ -126,6 +140,20 @@ public class JourneyService {
                 }
             }
             return last;
+        }
+
+        /** L'étape qui précède {@code s} dans le parcours de ce dossier. */
+        Step before(Step s) {
+            Step before = null;
+            for (Step candidate : Step.values()) {
+                if (candidate == s) {
+                    break;
+                }
+                if (tracked.contains(candidate)) {
+                    before = candidate;
+                }
+            }
+            return before;
         }
     }
 
@@ -247,10 +275,9 @@ public class JourneyService {
             if (rdv != null) {
                 reached.merge(Step.VISIT, rdv, (a, b) -> a.isBefore(b) ? a : b);
             }
-            if (reached.containsKey(Step.WON)) {
-                reached.putIfAbsent(Step.COMPROMISE, reached.get(Step.WON));
-            }
-            // Une étape atteinte vaut pour les précédentes (au plus tôt des suivantes).
+            // Une étape atteinte vaut pour les précédentes du même parcours (au plus tôt des
+            // suivantes) : un bail signé ne fait pas passer le dossier par « Compromis ».
+            Set<Step> tracked = tracked(wf);
             LocalDateTime earliestLater = null;
             Step[] all = Step.values();
             for (int i = all.length - 1; i >= 0; i--) {
@@ -260,7 +287,7 @@ public class JourneyService {
                             earliestLater == null || at.isBefore(earliestLater)
                                     ? at
                                     : earliestLater;
-                } else if (earliestLater != null) {
+                } else if (earliestLater != null && tracked.contains(all[i])) {
                     reached.put(all[i], earliestLater);
                 }
             }
@@ -268,7 +295,7 @@ public class JourneyService {
                     d.getStatus() == DossierStatus.WON
                             ? "WON"
                             : d.getStatus() == DossierStatus.LOST ? "LOST" : "OPEN";
-            out.add(new Path(d, reached, tracked(wf), outcome, firstContact));
+            out.add(new Path(d, reached, tracked, outcome, firstContact));
         }
         return out;
     }
@@ -294,12 +321,13 @@ public class JourneyService {
             if (s.stage() == DossierWorkflow.Stage.LOST) {
                 return Optional.empty();
             }
+            boolean rent = rent(wf);
             return switch (s.funnelStep()) {
                 case NEW -> Optional.empty();
                 case QUALIFICATION -> Optional.of(Step.QUALIFIED);
                 case VISIT -> Optional.of(Step.VISIT);
-                case OFFER -> Optional.of(Step.OFFER);
-                case CLOSING -> Optional.of(Step.COMPROMISE);
+                case OFFER -> Optional.of(rent ? Step.APPLICATION : Step.OFFER);
+                case CLOSING -> Optional.of(rent ? Step.LANDLORD_APPROVAL : Step.COMPROMISE);
             };
         }
         if (status == null) {
@@ -313,9 +341,24 @@ public class JourneyService {
         };
     }
 
-    /** Étapes que suit le parcours du dossier : offre et compromis seulement s'il les a. */
+    /** Le parcours est celui d'un mandat de location : candidature et accord du bailleur. */
+    private static boolean rent(Optional<DossierWorkflow> wf) {
+        return wf.map(w -> DossierWorkflowCatalog.RENT_MANDATE.equals(w.caseType())).orElse(false);
+    }
+
+    /**
+     * Étapes que suit le parcours du dossier : les étapes communes, et celles qui lui sont propres
+     * s'il les a (offre et compromis pour une vente, candidature et accord du bailleur pour une
+     * location).
+     */
     static Set<Step> tracked(Optional<DossierWorkflow> wf) {
-        Set<Step> out = new HashSet<>(List.of(Step.values()));
+        Set<Step> out = new HashSet<>();
+        for (Step s : Step.values()) {
+            if (!s.branch()) {
+                out.add(s);
+            }
+        }
+        boolean rent = rent(wf);
         boolean offer = false;
         boolean compromise = false;
         if (wf.isPresent()) {
@@ -328,11 +371,11 @@ public class JourneyService {
                 compromise |= s.funnelStep() == FunnelStep.CLOSING;
             }
         }
-        if (!offer) {
-            out.remove(Step.OFFER);
+        if (offer) {
+            out.add(rent ? Step.APPLICATION : Step.OFFER);
         }
-        if (!compromise) {
-            out.remove(Step.COMPROMISE);
+        if (compromise) {
+            out.add(rent ? Step.LANDLORD_APPROVAL : Step.COMPROMISE);
         }
         return out;
     }
@@ -341,20 +384,18 @@ public class JourneyService {
 
     List<StepView> steps(List<Path> current, List<Path> previous) {
         List<StepView> out = new ArrayList<>();
-        Step prev = null;
         for (Step s : Step.values()) {
             List<Path> base = current.stream().filter(p -> p.tracked().contains(s)).toList();
-            if (s == Step.OFFER || s == Step.COMPROMISE) {
-                if (base.size() < MIN_SAMPLE) {
-                    continue;
-                }
+            if (s.branch() && base.size() < MIN_SAMPLE) {
+                continue;
             }
             int reached = (int) base.stream().filter(p -> p.has(s)).count();
             Double fromPrevious = null;
-            if (prev != null) {
-                Step p0 = prev;
-                List<Path> both =
-                        base.stream().filter(p -> p.tracked().contains(p0) && p.has(p0)).toList();
+            if (s != Step.ARRIVED) {
+                // Chaque dossier est comparé à l'étape qui précède dans son propre parcours : la
+                // candidature suit la visite, et « Gagnés » suit le compromis d'une vente, l'accord
+                // du bailleur d'une location, la visite d'un dossier sans étape propre.
+                List<Path> both = base.stream().filter(p -> p.has(p.before(s))).toList();
                 if (both.size() >= MIN_SAMPLE) {
                     fromPrevious = rate(both.stream().filter(p -> p.has(s)).count(), both.size());
                 }
@@ -401,7 +442,6 @@ public class JourneyService {
                                             prevBase.stream().filter(p -> p.has(s)).count(),
                                             prevBase.size())
                                     : null));
-            prev = s;
         }
         return out;
     }

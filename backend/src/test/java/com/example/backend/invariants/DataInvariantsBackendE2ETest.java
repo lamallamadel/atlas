@@ -631,4 +631,128 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
                                             .containsIgnoringCase("ck_valuation_subject"));
         }
     }
+
+    @Test
+    void mandateFeesOutsideAPaperSaleMandate() {
+        String rule = "honoraires-de-mandat-coherents";
+        Dossier d = dossier(DossierStatus.QUALIFIED);
+        jdbc.update("UPDATE dossier SET case_type = 'CRM_MANDATE_SALE' WHERE id = ?", d.getId());
+        jdbc.update(
+                "INSERT INTO dossier_mandate_fee (org_id, dossier_id, commission_kind,"
+                        + " commission_value, commission_payer, created_at, updated_at) VALUES (?,"
+                        + " ?, 'PERCENT', 2.5, 'SELLER', ?, ?)",
+                ORG,
+                d.getId(),
+                now,
+                now);
+        assertThat(violated()).doesNotContain(rule);
+
+        // Le dossier n'est plus un mandat de vente : le net vendeur n'a plus de sens.
+        for (String other : List.of("CRM_MANDATE_RENT", "CRM_LEAD_BUY")) {
+            jdbc.update("UPDATE dossier SET case_type = ? WHERE id = ?", other, d.getId());
+            assertThat(violated()).contains(rule);
+        }
+        jdbc.update("UPDATE dossier SET case_type = 'CRM_MANDATE_SALE' WHERE id = ?", d.getId());
+        assertThat(violated()).doesNotContain(rule);
+
+        // La base refuse elle-même des honoraires hors bornes ou d'une autre agence.
+        for (String broken :
+                List.of(
+                        "commission_value = 10.5",
+                        "commission_value = 0",
+                        "commission_kind = 'HOURLY'",
+                        "commission_payer = 'NOTARY'")) {
+            assertThatThrownBy(
+                            () ->
+                                    jdbc.update(
+                                            "UPDATE dossier_mandate_fee SET "
+                                                    + broken
+                                                    + " WHERE dossier_id = ?",
+                                            d.getId()))
+                    .satisfies(
+                            e ->
+                                    assertThat(String.valueOf(e.getMessage()))
+                                            .containsIgnoringCase("ck_dossier_mandate_fee_"));
+        }
+        jdbc.update("DELETE FROM dossier_mandate_fee WHERE dossier_id = ?", d.getId());
+        assertThatThrownBy(
+                        () ->
+                                jdbc.update(
+                                        "INSERT INTO dossier_mandate_fee (org_id, dossier_id,"
+                                                + " commission_kind, commission_value,"
+                                                + " commission_payer, created_at, updated_at)"
+                                                + " VALUES (?, ?, 'FLAT', 1000, 'BUYER', ?, ?)",
+                                        OTHER,
+                                        d.getId(),
+                                        now,
+                                        now))
+                .satisfies(
+                        e ->
+                                assertThat(String.valueOf(e.getMessage()))
+                                        .containsIgnoringCase("fk_dossier_mandate_fee_dossier"));
+    }
+
+    @Test
+    void retainedCandidateOutsideARentMandateOrNotATenant() {
+        String rule = "candidat-retenu-coherent";
+        Dossier mandate = dossier(DossierStatus.QUALIFIED);
+        Dossier tenant = dossier(DossierStatus.QUALIFIED);
+        jdbc.update(
+                "UPDATE dossier SET case_type = 'CRM_MANDATE_RENT' WHERE id = ?", mandate.getId());
+        jdbc.update("UPDATE dossier SET case_type = 'CRM_LEAD_RENT' WHERE id = ?", tenant.getId());
+        jdbc.update(
+                "INSERT INTO dossier_retained_candidate (org_id, dossier_id, candidate_dossier_id,"
+                        + " created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+                ORG,
+                mandate.getId(),
+                tenant.getId(),
+                now,
+                now);
+        assertThat(violated()).doesNotContain(rule);
+
+        // Le mandat n'est plus un mandat de location.
+        jdbc.update(
+                "UPDATE dossier SET case_type = 'CRM_MANDATE_SALE' WHERE id = ?", mandate.getId());
+        assertThat(violated()).contains(rule);
+        jdbc.update(
+                "UPDATE dossier SET case_type = 'CRM_MANDATE_RENT' WHERE id = ?", mandate.getId());
+        assertThat(violated()).doesNotContain(rule);
+
+        // Le candidat n'est plus le dossier d'un locataire.
+        jdbc.update("UPDATE dossier SET case_type = 'CRM_LEAD_BUY' WHERE id = ?", tenant.getId());
+        assertThat(violated()).contains(rule);
+        jdbc.update("UPDATE dossier SET case_type = 'CRM_LEAD_RENT' WHERE id = ?", tenant.getId());
+        assertThat(violated()).doesNotContain(rule);
+
+        // La base refuse elle-même un mandat candidat de lui-même ou un second candidat retenu.
+        assertThatThrownBy(
+                        () ->
+                                jdbc.update(
+                                        "UPDATE dossier_retained_candidate SET"
+                                                + " candidate_dossier_id = dossier_id WHERE"
+                                                + " dossier_id = ?",
+                                        mandate.getId()))
+                .satisfies(
+                        e ->
+                                assertThat(String.valueOf(e.getMessage()))
+                                        .containsIgnoringCase(
+                                                "ck_dossier_retained_candidate_distinct"));
+        Dossier second = dossier(DossierStatus.QUALIFIED);
+        assertThatThrownBy(
+                        () ->
+                                jdbc.update(
+                                        "INSERT INTO dossier_retained_candidate (org_id,"
+                                                + " dossier_id, candidate_dossier_id, created_at,"
+                                                + " updated_at) VALUES (?, ?, ?, ?, ?)",
+                                        ORG,
+                                        mandate.getId(),
+                                        second.getId(),
+                                        now,
+                                        now))
+                .satisfies(
+                        e ->
+                                assertThat(String.valueOf(e.getMessage()))
+                                        .containsIgnoringCase(
+                                                "uk_dossier_retained_candidate_dossier"));
+    }
 }

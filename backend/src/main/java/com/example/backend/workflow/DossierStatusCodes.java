@@ -34,7 +34,39 @@ public final class DossierStatusCodes {
         TO_CODE.put(DossierStatus.LOST, CRM_CLOSED_LOST);
     }
 
+    /**
+     * Mots des six états communs, ceux que lit un écran sans type choisi (SF-03 R-CRM-11). Ces
+     * états regroupent les étapes de tous les types : « Rendez-vous » couvre d'une visite planifiée
+     * à un compromis signé. Ils ne se renomment pas par agence, à la différence des étapes.
+     */
+    private static final Map<DossierStatus, String> COMMON_LABELS =
+            new EnumMap<>(DossierStatus.class);
+
+    static {
+        COMMON_LABELS.put(DossierStatus.NEW, "Nouveau");
+        COMMON_LABELS.put(DossierStatus.QUALIFYING, "En qualification");
+        COMMON_LABELS.put(DossierStatus.QUALIFIED, "Qualifié");
+        COMMON_LABELS.put(DossierStatus.APPOINTMENT, "Rendez-vous");
+        COMMON_LABELS.put(DossierStatus.WON, "Gagné");
+        COMMON_LABELS.put(DossierStatus.LOST, "Perdu");
+    }
+
     private DossierStatusCodes() {}
+
+    /** Mot d'un état commun, tel qu'un écran l'affiche. */
+    public static String commonLabel(DossierStatus status) {
+        return status == null ? null : COMMON_LABELS.get(status);
+    }
+
+    /** Un état commun est en cours, gagné ou perdu. */
+    public static DossierWorkflow.Stage commonStage(DossierStatus status) {
+        if (status == DossierStatus.WON) {
+            return DossierWorkflow.Stage.WON;
+        }
+        return status == DossierStatus.LOST
+                ? DossierWorkflow.Stage.LOST
+                : DossierWorkflow.Stage.OPEN;
+    }
 
     /** Code de nomenclature correspondant à un statut de l'enum ({@code null} si {@code null}). */
     public static String toCode(DossierStatus status) {

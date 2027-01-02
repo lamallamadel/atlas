@@ -1,8 +1,8 @@
-import { Component, OnInit, OnChanges, SimpleChanges, input, output, inject } from '@angular/core';
+import { Component, ElementRef, OnInit, OnChanges, SimpleChanges, input, output, inject } from '@angular/core';
 import { isApprovalRequest } from '../services/status-approval-api.service';
 import { dossierOriginLabel } from '../utils/lead-source';
 import { dossierType } from '../utils/dossier-types';
-import { stageLabel } from '../utils/dossier-stages';
+import { commonStateLabel, stageLabel } from '../utils/dossier-stages';
 import { CommonModule } from '@angular/common';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { firstValueFrom } from 'rxjs';
@@ -20,10 +20,12 @@ import {
   KanbanColumnComponent,
   DsSkeletonComponent,
   DsToastService,
+  dsKanbanCardElementId,
   type DsBadgeStatus,
   type DsKanbanCard,
   type DsKanbanColumn,
   type DsKanbanDropEvent,
+  type DsKanbanMoveTarget,
 } from '../design-system';
 
 /** Une étape du type choisi, telle que le serveur la donne (`GET /api/v1/dossiers/facets`). */
@@ -41,28 +43,31 @@ export interface KanbanCloseRequest {
   statusCode: string;
 }
 
+/**
+ * Un état commun à tous les types, tel que le serveur le donne (`GET /api/v1/dossiers/facets`,
+ * SF-03 R-CRM-11) : son libellé, l'étape que vise un passage vers lui, et son issue.
+ */
+export interface KanbanCommonState {
+  status: string;
+  statusCode: string;
+  label: string;
+  stage: string;
+}
+
 interface KanbanColumn {
-  /** Code de l'étape du type, ou l'un des six états communs. */
+  /** Code de l'étape du type, ou état commun. */
   id: string;
   label: string;
   stage: string | null;
+  /** Colonne commune : l'étape que vise un passage vers elle, dite par le serveur. */
+  targetCode?: string;
   dossiers: DossierResponse[];
 }
 
-/** Étape visée par chaque colonne commune : la même correspondance que le serveur. */
-const COMMON_CODES: Record<DossierStatus, string> = {
-  [DossierStatus.NEW]: 'CRM_NEW',
-  [DossierStatus.QUALIFYING]: 'CRM_QUALIFYING',
-  [DossierStatus.QUALIFIED]: 'CRM_QUALIFIED',
-  [DossierStatus.APPOINTMENT]: 'CRM_VISIT_PLANNED',
-  [DossierStatus.WON]: 'CRM_CLOSED_WON',
-  [DossierStatus.LOST]: 'CRM_CLOSED_LOST',
-};
-
 /**
- * Tableau des dossiers (SF-03 EX-CRM-052). Sans type choisi : les six colonnes communes. Avec un
- * type : une colonne par étape de son workflow, dans l'ordre du serveur. Dans les deux cas, déposer
- * une carte suit les règles de la fiche : le serveur dit les passages permis, « Gagné » et une perte
+ * Tableau des dossiers (SF-03 EX-CRM-052). Sans type choisi : une colonne par état commun. Avec un
+ * type : une colonne par étape de son workflow. Dans les deux cas les colonnes, leur ordre et leurs
+ * libellés sont ceux du serveur, et déposer une carte suit les règles de la fiche : le serveur dit les passages permis, « Gagné » et une perte
  * avec raison se terminent sur le dossier, un passage soumis à accord attend un manager.
  */
 @Component({
@@ -75,11 +80,14 @@ const COMMON_CODES: Record<DossierStatus, string> = {
 export class KanbanBoardComponent implements OnInit, OnChanges {
   private dossierApiService = inject(DossierApiService);
   private toastService = inject(DsToastService);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly dossiers = input<DossierResponse[]>([]);
   readonly loading = input(false);
-  /** Étapes du type choisi ; vide ou absent : les six colonnes communes. */
+  /** Étapes du type choisi ; vide ou absent : les colonnes communes. */
   readonly stages = input<KanbanStage[] | null>(null);
+  /** États communs à tous les types, dans l'ordre du serveur : les colonnes sans type choisi. */
+  readonly commonStates = input<KanbanCommonState[]>([]);
   /** Nombre réel de dossiers par colonne ; absent : ce qui est affiché. */
   readonly totals = input<Record<string, number> | null>(null);
   /**
@@ -99,7 +107,7 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
   filteredColumns: KanbanColumn[] = [];
   dsKanbanColumns: DsKanbanColumn[] = [];
 
-  /** Les colonnes sont les étapes d'un type, et non les six états communs. */
+  /** Les colonnes sont les étapes d'un type, et non les états communs. */
   get byType(): boolean { return !!this.stages()?.length; }
 
   ngOnInit(): void {
@@ -108,7 +116,7 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['stages'] && !changes['stages'].firstChange) {
+    if ((changes['stages'] && !changes['stages'].firstChange) || (changes['commonStates'] && !changes['commonStates'].firstChange)) {
       this.initializeColumns();
       this.distributeDosiersToColumns();
       return;
@@ -124,20 +132,16 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
   private initializeColumns(): void {
     this.columns = this.byType
       ? this.stages()!.map(s => ({ id: s.statusCode, label: s.label, stage: s.stage, dossiers: [] }))
-      : Object.values(DossierStatus).map(s => ({
-          id: s,
-          label: '',
-          stage: s === DossierStatus.WON || s === DossierStatus.LOST ? s : 'OPEN',
-          dossiers: [],
-        }));
+      : this.commonStates().map(s => ({ id: s.status, label: s.label, stage: s.stage, targetCode: s.statusCode, dossiers: [] }));
   }
 
   /**
-   * Libellé d'une colonne : celui du serveur pour une étape du type, sinon le mot du filtre de la
-   * liste et de la carte de statut (SF-03 EX-CRM-048), relu à chaque affichage.
+   * Libellé d'une colonne : celui du serveur pour une étape du type ; pour un état commun, le mot
+   * du filtre de la liste et de la carte de statut (SF-03 EX-CRM-048), relu à chaque affichage.
    */
   private labelOf(column: KanbanColumn): string {
-    return column.label || stageLabel(column.id);
+    if (this.byType) return column.label || stageLabel(column.id);
+    return commonStateLabel({ status: column.id, label: column.label });
   }
 
   /** Colonne d'un dossier : son étape exacte dans un tableau par type, son état commun sinon. */
@@ -180,7 +184,15 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
       color: this.columnDsColor(fc),
       cards: fc.dossiers.map((d) => this.dossierToKanbanCard(d)),
     }));
+    // Colonnes où une carte peut aller sans être glissée. Une étape sortie du workflow garde sa
+    // colonne pour ses dossiers, mais rien ne s'y dépose : elle n'est pas proposée.
+    this.moveTargets = this.filteredColumns
+      .filter((fc) => !!fc.stage)
+      .map((fc) => ({ id: fc.id, label: this.labelOf(fc) }));
   }
+
+  /** Colonnes proposées par « Déplacer » sur chaque carte (SF-03 EX-CRM-084). */
+  moveTargets: DsKanbanMoveTarget[] = [];
 
   private columnDsColor(column: KanbanColumn): NonNullable<DsKanbanColumn['color']> {
     if (this.byType) {
@@ -194,7 +206,8 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
       case DossierStatus.QUALIFIED:
       case DossierStatus.WON: return 'success';
       case DossierStatus.LOST: return 'error';
-      default: return 'neutral';
+      // État commun que cet écran ne connaît pas encore : la couleur suit son issue.
+      default: return column.stage === 'WON' ? 'success' : column.stage === 'LOST' ? 'error' : 'neutral';
     }
   }
 
@@ -257,7 +270,24 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
 
   get kanbanConnectedLists(): string[] { return this.dsKanbanColumns.map((c) => 'dsk-' + c.id); }
 
+  /**
+   * Une carte déposée dans une colonne, glissée ou envoyée par son menu « Déplacer » : les deux
+   * suivent les mêmes règles. Au menu, le focus revient sur la carte, où qu'elle se trouve ensuite.
+   */
   async onKanbanCardDropped(ev: DsKanbanDropEvent): Promise<void> {
+    try {
+      await this.dropCard(ev);
+    } finally {
+      if (ev.fromMenu) this.focusCard(ev.card.id);
+    }
+  }
+
+  private focusCard(id: string | number): void {
+    // Après le rendu : la carte a pu changer de colonne, et son élément avec elle.
+    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>(`[id="${dsKanbanCardElementId(id)}"]`)?.focus());
+  }
+
+  private async dropCard(ev: DsKanbanDropEvent): Promise<void> {
     if (ev.fromColumn === ev.toColumn) return;
     const from = this.columns.find((c) => c.id === ev.fromColumn);
     const to = this.columns.find((c) => c.id === ev.toColumn);
@@ -318,14 +348,17 @@ export class KanbanBoardComponent implements OnInit, OnChanges {
   /** Le passage que la colonne représente, parmi ceux que le serveur permet pour ce dossier. */
   private moveTo(to: KanbanColumn, moves: DossierTransitionOption[]): DossierTransitionOption | undefined {
     if (this.byType) return moves.find((t) => t.statusCode === to.id);
-    if (to.id === DossierStatus.WON || to.id === DossierStatus.LOST) return moves.find((t) => t.stage === to.id);
-    return moves.find((t) => t.statusCode === COMMON_CODES[to.id as DossierStatus]);
+    // Colonne commune : une issue (gagné, perdu) se reconnaît à sa nature, quel que soit le code
+    // du type ; une étape en cours, au code que le serveur donne pour cet état.
+    if (to.stage === 'WON' || to.stage === 'LOST') return moves.find((t) => t.stage === to.stage);
+    return moves.find((t) => t.statusCode === to.targetCode);
   }
 
   private refusal(d: DossierResponse, from: KanbanColumn, to: KanbanColumn, moves: DossierTransitionOption[]): string {
     const possible = moves.length ? `Étapes possibles : ${moves.map((t) => t.label).join(', ')}.` : 'Ce dossier est clos.';
     // Colonnes communes : les étapes propres à un mandat ne s'y montrent pas toutes.
-    const hint = !this.byType && moves.some((t) => t.stage === 'OPEN' && !Object.values(COMMON_CODES).includes(t.statusCode))
+    const common = this.columns.map((c) => c.targetCode);
+    const hint = !this.byType && moves.some((t) => t.stage === 'OPEN' && !common.includes(t.statusCode))
       ? ` Choisissez le type « ${dossierType(d.caseType).label} » pour voir ses étapes.`
       : '';
     return `Passage non permis : de « ${this.labelOf(from)} » vers « ${this.labelOf(to)} ». ${possible}${hint}`;

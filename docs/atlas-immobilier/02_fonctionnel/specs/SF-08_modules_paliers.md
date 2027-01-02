@@ -174,7 +174,8 @@ L'ancien découpage en plans (`plan.free`, `plan.pro_starter`, `plan.pro_growth`
 - **Stockage :** table `feature_flag` (`org_id`, `feature_key`, `enabled`), sans nouvelle migration.
   - Sans ligne, un module est **actif**, sauf ceux que liste `atlas.features.off-by-default` (variable `ATLAS_FEATURES_OFF_BY_DEFAULT`).
   - **Coupés par défaut au lancement (décision du 2026-12-14) :** `module.coop_habitat` et `addon.public_api`. Depuis le 2026-12-31, les quatre clés `module.agent.*` de SF-33 le sont aussi ; un serveur qui définit la variable doit les y ajouter, car elle remplace la liste. Le super-admin les active agence par agence. Marque blanche et IA restent actives.
-  - Les tests d'intégration tournent avec la liste vide (tous les modules actifs) ; `EntitlementDefaultsTest` garde l'état par défaut de la production.
+  - **Module gardé (depuis le 2027-01-01, SF-03 R-CRM-26) :** `module.dossier_finance` reste fermé sans ligne `feature_flag`, même absent de cette liste, tant que sa clé n'est pas écrite dans `atlas.features.guarded-open` (variable `ATLAS_FEATURES_GUARDED_OPEN`, vide par défaut). Oublier la clé dans `ATLAS_FEATURES_OFF_BY_DEFAULT` n'ouvre donc plus ces données à toutes les agences.
+  - Les tests d'intégration tournent avec la liste vide (tous les modules actifs, et le module gardé ouvert par `guarded-open` dans les profils de test) ; `EntitlementDefaultsTest` garde l'état par défaut de la production.
   - Le socle `core.*` est toujours actif et ne peut pas être désactivé.
 - **Contrôle :** `EntitlementService.require(feature)`, appelé par `@RequiresFeature` sur un contrôleur ou une méthode.
   - Un module désactivé répond 403 `FEATURE_DISABLED` avec sa clé.
