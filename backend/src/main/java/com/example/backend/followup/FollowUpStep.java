@@ -64,6 +64,29 @@ public class FollowUpStep extends BaseEntity {
     @Column(name = "postponed", nullable = false)
     private int postponed;
 
+    void schedule(LocalDateTime due) {
+        dueAt = due;
+    }
+
+    void queued(Long outbound) {
+        outboundMessageId = outbound;
+    }
+
+    void finish(String state) {
+        status = state;
+    }
+
+    void delay(LocalDateTime next) {
+        if (postponed >= 2) {
+            status = "SKIPPED";
+            return;
+        }
+        postponed++;
+        status = "POSTPONED";
+        dueAt = next;
+        outboundMessageId = null;
+    }
+
     public Long getId() {
         return id;
     }

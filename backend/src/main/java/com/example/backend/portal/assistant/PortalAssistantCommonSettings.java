@@ -44,6 +44,8 @@ public class PortalAssistantCommonSettings {
             boolean serverEnabled,
             int dailyCap,
             Integer monthlyBudget,
+            long reservedCentimes,
+            boolean budgetReached,
             int openedToday,
             boolean saved,
             String changedBy,
@@ -84,6 +86,13 @@ public class PortalAssistantCommonSettings {
     private final PortalAssistantSettings server;
     private final PortalAssistantDayRepository days;
     private final PortalAssistantDays clock;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.jdbc.core.JdbcTemplate spend;
+
+    @Value("${atlas.portal-assistant.max-call-centimes:0}")
+    private int maxCall;
+
     private final String platformOrgId;
 
     public PortalAssistantCommonSettings(
@@ -116,12 +125,21 @@ public class PortalAssistantCommonSettings {
     public Current current() {
         Optional<PortalAssistantCommonSettingsEntity> row = row();
         Integer opened = days.conversations(platformOrgId, clock.today());
+        long reserved =
+                spend.queryForObject(
+                        "select coalesce(sum(reserved_centimes),0) from portal_ai_spend where period_start=?",
+                        Long.class,
+                        clock.today().withDayOfMonth(1));
+        Integer budget =
+                row.map(PortalAssistantCommonSettingsEntity::getMonthlyBudget).orElse(null);
         return new Current(
                 row.map(PortalAssistantCommonSettingsEntity::isEnabled).orElse(true),
                 server.enabled(),
                 row.map(PortalAssistantCommonSettingsEntity::getDailyCap)
                         .orElseGet(server::dailyCap),
                 row.map(PortalAssistantCommonSettingsEntity::getMonthlyBudget).orElse(null),
+                reserved,
+                budget != null && reserved + Math.max(maxCall, 1) > 100L * budget,
                 opened == null ? 0 : opened,
                 row.isPresent(),
                 row.map(PortalAssistantCommonSettingsEntity::getChangedByName).orElse(null),

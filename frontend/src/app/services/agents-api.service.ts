@@ -11,7 +11,7 @@ export type AgentState = 'ON' | 'ON_NO_AI' | 'OFF' | 'WAITING' | 'BLOCKED';
 export type AgentBlocker =
   | 'MODULE_OFF' | 'SUSPENDED' | 'READ_ONLY' | 'PLAN'
   | 'WHATSAPP_NOT_LINKED' | 'TEMPLATE_NOT_APPROVED'
-  | 'AI_ANNEX' | 'AI_QUOTA' | 'AI_TRIAL';
+  | 'AI_ANNEX' | 'AI_QUOTA' | 'AI_TRIAL' | 'AI_TEST';
 
 /** `value` vaut `null` tant que le serveur ne compte pas encore ce chiffre. */
 export interface AgentFigure { code: string; value: number | null; }
@@ -40,7 +40,7 @@ export interface AgentCard {
  * Assistant du portail : `dailyCap`, conversations par jour au plus sur le domaine de l'agence ;
  * `arabic`, l'arabe y est proposé en plus du français (SF-33, EX-AGT-047).
  */
-export interface AgentOwnSettings { dailyCap?: number; arabic?: boolean; }
+export interface AgentOwnSettings { delays?: number[]; channels?: string[]; managerApproval?: boolean; dailyCap?: number; arabic?: boolean; }
 
 /** Bornes du plafond du jour de l'assistant du portail (SF-33, EX-AGT-040). */
 export const DAILY_CAP_MIN = 10;
@@ -123,6 +123,14 @@ export class AgentsApiService {
   }
 
   /** Règle un agent IA ; seuls les réglages nommés changent. */
+  testRun(key: AgentKey) {
+    return this.http.post<{question:string; expected:string; passed:boolean}[]>('/api/v1/agents/' + agentPath(key) + '/test-runs', null);
+  }
+
+  useAi(key: AgentKey, ai: boolean) {
+    return this.http.put<AgentCard>('/api/v1/agents/' + agentPath(key), { ai });
+  }
+
   configure(key: AgentKey, settings: AgentOwnSettings): Observable<AgentCard> {
     return this.http.put<AgentCard>(`/api/v1/agents/${agentPath(key)}`, { settings });
   }

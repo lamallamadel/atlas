@@ -234,6 +234,33 @@ public class PortalAssistantService {
      * <p>Plafond du jour atteint (EX-AGT-040) : la fenêtre n'est plus proposée, le formulaire de
      * contact des fiches reste.
      */
+    @org.springframework.beans.factory.annotation.Value(
+            "${atlas.portal-assistant.generative:false}")
+    private boolean generative;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private com.example.backend.agents.AgentTrials trials;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.example.backend.ai.AiSettings aiSettings;
+
+    String scope(String host) {
+        return agencyOfDomain(host).map(AgencyBrand::orgId).orElse(platformOrgId);
+    }
+
+    @org.springframework.beans.factory.annotation.Value(
+            "${atlas.portal-assistant.max-call-centimes:0}")
+    private int maxCall;
+
+    private boolean aiFor(String org, boolean platform) {
+        if (!generative || !aiSettings.available(org) || (platform && !trials.platformPassed(org)))
+            return false;
+        if (!platform) return agents.aiAllowed(org, AgentKey.PORTAL);
+        var state = common.current();
+        return maxCall > 0 && state.monthlyBudget() != null && !state.budgetReached();
+    }
+
     @Transactional(readOnly = true)
     public AssistantConfig config(String host) {
         if (!settings.enabled()) {
@@ -243,7 +270,13 @@ public class PortalAssistantService {
         if (agency.isEmpty()) {
             return !common.enabled() || days.reached(platformOrgId, common.dailyCap())
                     ? AssistantConfig.off()
-                    : new AssistantConfig(true, MODE_ATLAS, false, null, null, FRENCH_AND_ARABIC);
+                    : new AssistantConfig(
+                            true,
+                            MODE_ATLAS,
+                            aiFor(platformOrgId, true),
+                            null,
+                            null,
+                            FRENCH_AND_ARABIC);
         }
         AgencyBrand b = agency.get();
         return agents.running(b.orgId(), AgentKey.PORTAL)
@@ -251,7 +284,7 @@ public class PortalAssistantService {
                 ? new AssistantConfig(
                         true,
                         MODE_AGENCY,
-                        false,
+                        aiFor(b.orgId(), false),
                         b.key(),
                         b.name(),
                         agents.portalArabic(b.orgId()) ? FRENCH_AND_ARABIC : FRENCH_ONLY)

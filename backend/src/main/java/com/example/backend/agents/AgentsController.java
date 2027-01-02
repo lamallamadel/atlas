@@ -29,6 +29,18 @@ public class AgentsController {
         this.previews = previews;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private AgentTrials trials;
+
+    @PostMapping("/{key}/test-runs")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    public java.util.List<AgentTrials.Result> run(@PathVariable String key) {
+        if (com.example.backend.util.CurrentUser.hasAnyRole("SUPER_ADMIN"))
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "SUPPORT_READ_ONLY");
+        return trials.run(
+                agents.trialAgent(com.example.backend.util.TenantContext.getOrgId(), key));
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
     public AgentsService.View view() {

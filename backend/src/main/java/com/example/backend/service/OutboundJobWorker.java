@@ -48,6 +48,14 @@ public class OutboundJobWorker {
     private final ActivityService activityService;
     private final MetricsService metricsService;
     private final Tracer tracer;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private jakarta.persistence.EntityManager em;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private com.example.backend.followup.FollowUpPlans followPlans;
+
     private final Map<String, Retry> retryByChannel;
     private final Map<String, CircuitBreaker> circuitBreakerByChannel;
 
@@ -205,6 +213,16 @@ public class OutboundJobWorker {
     @Transactional
     @Observed(name = "outbound.message.process", contextualName = "outbound-message-process")
     public void processMessage(OutboundMessageEntity message) {
+        if (message.getIdempotencyKey() != null
+                && message.getIdempotencyKey().startsWith("plan:")) {
+            em.refresh(message, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+            if (message.getStatus() != OutboundMessageStatus.QUEUED) return;
+            if (!followPlans.duringHours(message.getOrgId())) return;
+            if (!followPlans.sendable(message)) {
+                message.setStatus(OutboundMessageStatus.CANCELLED);
+                return;
+            }
+        }
         String channelName = message.getChannel().name().toLowerCase();
         Retry retry = retryByChannel.get(channelName);
         CircuitBreaker circuitBreaker = circuitBreakerByChannel.get(channelName);
@@ -393,7 +411,10 @@ public class OutboundJobWorker {
         attempt.setErrorCode(errorCode);
         attempt.setErrorMessage(errorMessage);
 
-        boolean canRetry = retryable && message.getAttemptCount() < message.getMaxAttempts();
+        boolean canRetry =
+                retryable
+                        && !"131049".equals(errorCode)
+                        && message.getAttemptCount() < message.getMaxAttempts();
 
         if (canRetry) {
             message.setStatus(OutboundMessageStatus.QUEUED);

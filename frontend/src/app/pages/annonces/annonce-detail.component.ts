@@ -19,6 +19,7 @@ import { AnnonceVisionPanelComponent } from '../../components/annonce-vision-pan
 import { AnnonceBuyerMatchesComponent } from '../../components/annonce-buyer-matches.component';
 import { AnnoncePublicationPanelComponent } from '../../components/annonce-publication-panel.component';
 import { AnnonceReportsPanelComponent } from '../../components/annonce-reports-panel.component';
+import { ListingCopyComponent } from '../../components/listing-copy.component';
 import { AnnonceListingAlertsPanelComponent } from '../../components/annonce-listing-alerts-panel.component';
 import { ListingAlertApiService, SYNDICATION_FEATURE } from '../../services/listing-alert-api.service';
 import { AnnonceValuationPanelComponent } from '../../components/annonce-valuation-panel.component';
@@ -64,7 +65,7 @@ import {
     AnnonceBuyerMatchesComponent,
     AnnoncePublicationPanelComponent,
     AnnonceReportsPanelComponent,
-    AnnonceListingAlertsPanelComponent,
+    ListingCopyComponent, AnnonceListingAlertsPanelComponent,
     AnnonceValuationPanelComponent,
     ListingMapComponent,
   ],
@@ -146,7 +147,7 @@ export class AnnonceDetailComponent implements OnInit, OnDestroy {
         if (this.annonce?.id !== annonceId) return;
         const entry: DsTab = { value: 'alertes', label: 'Alertes', badge: view.alerts.length || undefined };
         const known = this.tabs.some(t => t.value === 'alertes');
-        this.tabs = known ? this.tabs.map(t => (t.value === 'alertes' ? entry : t)) : [...this.tabs, entry];
+        this.tabs = known ? this.tabs.map(t => (t.value === 'alertes' ? entry : t)) : [...this.tabs, entry, { value: 'textes', label: 'Textes' }];
         if (!known && this.route.snapshot.queryParamMap?.get('onglet') === 'alertes') this.tab = 'alertes';
       },
       error: () => undefined,
@@ -244,7 +245,7 @@ export class AnnonceDetailComponent implements OnInit, OnDestroy {
       next: (response) => {
         this.annonce = response;
         this.loading = false;
-        if (!same) this.tabs = this.tabs.filter(t => t.value !== 'alertes' && t.value !== 'estimation');
+        if (!same) this.tabs = this.tabs.filter(t => t.value !== 'alertes' && t.value !== 'textes' && t.value !== 'estimation');
         this.openTab(response, same);
         this.photo = null;
         this.annonceApiService.getPublication(annonceId).subscribe({

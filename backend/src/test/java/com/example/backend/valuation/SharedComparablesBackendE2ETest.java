@@ -334,6 +334,7 @@ class SharedComparablesBackendE2ETest extends BaseBackendE2ETest {
         agencies.paying(A, Plan.AGENCE);
         agencies.aiOn(A);
         fresh();
+        agencies.trialPassed(A, "VALUATION");
         mockMvc.perform(
                         put("/api/v1/agents/valuation")
                                 .header(TENANT_HEADER, A)

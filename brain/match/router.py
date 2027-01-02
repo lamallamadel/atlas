@@ -169,6 +169,14 @@ async def argumentaire_estimation(req: ValuationPitchRequest, _: str = Depends(v
     return await write_valuation_pitch(req)
 
 
+from match.agent_text import AgentRequest, generate  # noqa: E402
+
+
+@router.post("/api/match/agent-text")
+async def agent_text(req: AgentRequest, _: str = Depends(verify_api_key)):
+    return await generate(req)
+
+
 # ---------- Réponse du client à une proposition ----------
 
 from match.reply import ReponseRequest, ReponseResponse, analyse_reply  # noqa: E402

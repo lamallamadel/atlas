@@ -38,6 +38,7 @@ class AssistantQuotaBackendE2ETest extends BaseBackendE2ETest {
     @BeforeEach
     void aiOn() {
         agencies.aiOn(A);
+        agencies.trialPassed(A, "PORTAL");
     }
 
     @Test

@@ -56,7 +56,7 @@ public class PortalAlertService {
     static final int MAX_ACTIVE_PER_PHONE = 5;
     static final int MIN_HOURS_BETWEEN_MESSAGES = 20;
     static final int MAX_LISTED = 3;
-    static final Set<String> STOP_WORDS =
+    public static final Set<String> STOP_WORDS =
             Set.of("STOP", "ARRET", "ARRÊT", "STOPPER", "DESABONNER", "DÉSABONNER", "توقف");
 
     public record Criteria(

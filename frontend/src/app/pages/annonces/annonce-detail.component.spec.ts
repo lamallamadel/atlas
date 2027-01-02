@@ -188,7 +188,7 @@ describe('AnnonceDetailComponent', () => {
     component.loadAnnonce();
 
     expect(listingAlerts.list).toHaveBeenCalledWith({ annonceId: 1, status: 'OPEN' });
-    expect(component.tabs.map(t => t.value)).toEqual(['acheteurs', 'bien', 'photos', 'publication', 'alertes']);
+    expect(component.tabs.map(t => t.value)).toEqual(['acheteurs', 'bien', 'photos', 'publication', 'alertes', 'textes']);
     expect(component.tabs.find(t => t.value === 'alertes')).toEqual({ value: 'alertes', label: 'Alertes', badge: 2 });
     expect(component.tab).toBe('acheteurs');
 
@@ -230,7 +230,7 @@ describe('AnnonceDetailComponent', () => {
     component.loadAnnonce();
 
     expect(valuations.page).toHaveBeenCalledWith(1);
-    expect(component.tabs.map(t => t.value)).toEqual(['acheteurs', 'bien', 'photos', 'publication', 'estimation', 'alertes']);
+    expect(component.tabs.map(t => t.value)).toEqual(['acheteurs', 'bien', 'photos', 'publication', 'estimation', 'alertes', 'textes']);
     expect(component.tabs.find(t => t.value === 'estimation')).toEqual({ value: 'estimation', label: 'Estimation' });
     expect(component.tab).toBe('estimation');
 

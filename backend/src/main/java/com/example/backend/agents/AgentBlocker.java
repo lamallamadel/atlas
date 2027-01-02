@@ -20,6 +20,7 @@ public enum AgentBlocker {
     TEMPLATE_NOT_APPROVED(Kind.WAITS),
     AI_ANNEX(Kind.AI_ONLY),
     AI_QUOTA(Kind.AI_ONLY),
+    AI_TEST(Kind.AI_ONLY),
     /** Agence en essai : l'estimation du bien s'allume, sans IA générative (EX-AGT-128). */
     AI_TRIAL(Kind.AI_ONLY);
 

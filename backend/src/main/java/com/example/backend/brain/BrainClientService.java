@@ -246,21 +246,26 @@ public class BrainClientService {
      */
     @SuppressWarnings("unchecked")
     public Optional<String> writeValuationPitch(Map<String, Object> body) {
+        return agentText(AiFunction.ESTIMATE, body, "/api/match/argumentaire-estimation");
+    }
+
+    public Optional<String> agentText(AiFunction function, Map<String, Object> body) {
+        return agentText(function, body, "/api/match/agent-text");
+    }
+
+    @SuppressWarnings("unchecked")
+    private Optional<String> agentText(AiFunction function, Map<String, Object> body, String path) {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.set(API_KEY_HEADER, properties.getMatch().getApiKey());
             headers.setContentType(MediaType.APPLICATION_JSON);
             if (!llmHeaders.apply(
-                    headers,
-                    TenantContext.getOrgId(),
-                    AiFunction.ESTIMATE,
-                    List.copyOf(body.keySet()))) {
+                    headers, TenantContext.getOrgId(), function, List.copyOf(body.keySet()))) {
                 return Optional.empty();
             }
             ResponseEntity<Map> response =
                     restTemplate.postForEntity(
-                            properties.getMatch().getBaseUrl()
-                                    + "/api/match/argumentaire-estimation",
+                            properties.getMatch().getBaseUrl() + path,
                             new HttpEntity<>(body, headers),
                             Map.class);
             Map<String, Object> answer = (Map<String, Object>) response.getBody();
@@ -269,7 +274,7 @@ public class BrainClientService {
                     ? Optional.of(s.trim())
                     : Optional.empty();
         } catch (Exception e) {
-            log.warn("Valuation pitch unavailable: {}", e.getMessage());
+            log.warn("Agent {} indisponible : {}", function, e.getClass().getSimpleName());
             return Optional.empty();
         }
     }

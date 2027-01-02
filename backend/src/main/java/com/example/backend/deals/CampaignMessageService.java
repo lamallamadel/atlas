@@ -38,6 +38,31 @@ public class CampaignMessageService {
 
     static final int MAX_CONTACTS = 500;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.jdbc.core.JdbcTemplate followDb;
+
+    private record Recent(Set<Long> dossiers, Set<Long> leads, Set<Long> contacts) {
+        boolean includes(Dossier d) {
+            return dossiers.contains(d.getId())
+                    || leads.contains(d.getLeadId())
+                    || contacts.contains(d.getContactId());
+        }
+    }
+
+    private Recent followed(String org) {
+        var recent = new Recent(new HashSet<>(), new HashSet<>(), new HashSet<>());
+        followDb.query(
+                "select distinct d.id,d.lead_id,d.contact_id from follow_up_step s join follow_up_plan p on p.id=s.plan_id and p.org_id=s.org_id join outbound_message m on m.id=s.outbound_message_id and m.org_id=s.org_id join dossier d on d.id=p.dossier_id and d.org_id=p.org_id where p.org_id=? and m.status in ('SENT','DELIVERED') and m.sent_at>=?",
+                rs -> {
+                    recent.dossiers().add(rs.getLong(1));
+                    if (rs.getObject(2) != null) recent.leads().add(rs.getLong(2));
+                    if (rs.getObject(3) != null) recent.contacts().add(rs.getLong(3));
+                },
+                org,
+                java.time.LocalDateTime.now().minusDays(7));
+        return recent;
+    }
+
     public record Reason(String text, int count) {}
 
     /**
@@ -137,11 +162,14 @@ public class CampaignMessageService {
         Map<String, Integer> excluded = new LinkedHashMap<>();
         Set<String> phones = new HashSet<>();
         String example = null;
+        var recent = followed(org);
         for (ContactEntity contact : found) {
             Dossier dossier = consents.dossierOf(org, contact.getId());
             String reason;
             if (dossier == null) {
                 reason = "Aucun dossier dont il est le client principal.";
+            } else if (recent.includes(dossier)) {
+                reason = "Étape de suivi déjà envoyée dans les 7 derniers jours.";
             } else if (dossier.getLeadPhone() != null && !phones.add(phone(dossier))) {
                 // Un couple partage souvent un téléphone : un seul message par numéro.
                 reason = "Même numéro qu'un autre contact de la campagne.";

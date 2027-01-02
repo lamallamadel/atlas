@@ -186,7 +186,7 @@ export class PortalAssistantComponent implements OnInit {
 
   /** Comment l'assistant répond (EX-AGT-045). Le serveur dit « avec IA » ; jamais l'écran seul. */
   readonly subtitle = computed(() =>
-    this.config()?.ai ? this.i18n.t('avec IA') : this.i18n.t('automatique, sans IA'));
+    this.config()?.ai && !this.fallback() ? this.i18n.t('avec IA') : this.i18n.t('automatique, sans IA'));
 
   /** Qui reçoit la demande : l'agence de l'annonce, ou son propriétaire. */
   readonly publisher = computed(() => {
@@ -450,6 +450,51 @@ export class PortalAssistantComponent implements OnInit {
   }
 
   /** Texte libre : une réponse à la question en cours, sinon une question ou une demande. */
+  readonly proof = signal<{id:string; image:string} | null>(null);
+  readonly remaining = signal(30);
+  readonly fallback = signal(false);
+  readonly arabicUi = computed(() => this.i18n.isArabic());
+  private conversation: string | null = null;
+  proofAnswer = '';
+
+  guided(): void {
+    this.fallback.set(true);
+    this.proof.set(null);
+    this.proofAnswer = '';
+    this.conversation = null;
+    this.sending.set(false);
+  }
+
+  private interpret(q: string): void {
+    this.sending.set(true);
+    if (!this.conversation && !this.proof()) {
+      this.question = q;
+      this.assistant.humanCheck().subscribe({
+        next: proof => { this.proof.set(proof); this.sending.set(false); },
+        error: () => this.guided(),
+      });
+      return;
+    }
+    this.assistant.message(q, this.i18n.isArabic() ? 'ar' : 'fr', this.conversation, this.proof()?.id, this.proofAnswer).subscribe({
+      next: reply => {
+        this.proof.set(null);
+        this.proofAnswer = '';
+        this.sending.set(false);
+        this.conversation = reply.conversation;
+        this.remaining.set(reply.remaining);
+        this.hear(q);
+        this.step.set('menu');
+        if (this.inScope() && ['prix','surface','quartier','equipements'].includes(reply.topic)) {
+          this.answer(reply.topic as FactTopic, true);
+        } else {
+          this.say(this.i18n.t('Je réponds seulement avec ce qui est écrit sur les annonces. Ouvrez une annonce pour transmettre votre question à son annonceur.'));
+        }
+        if (!reply.remaining) this.guided();
+      },
+      error: () => { this.question = q; this.guided(); },
+    });
+  }
+
   send(): void {
     const q = this.question.trim().slice(0, 600);
     // Demande en cours d'envoi : la conversation est déjà partie, le texte attend dans la saisie.
@@ -475,6 +520,7 @@ export class PortalAssistantComponent implements OnInit {
       if (this.canReport() && wantsReport(q)) return this.startReport(q);
       if (wantsVisit(q)) return this.visit(q);
       if (wantsContact(q)) return this.startContact(q);
+      if (this.config()?.ai && !this.fallback() && !this.trialSig()) return this.interpret(q);
       const topics = topicsOf(q);
       if (topics.length) {
         this.hear(q);
@@ -491,6 +537,7 @@ export class PortalAssistantComponent implements OnInit {
       this.hear(q);
       return this.askTx();
     }
+    if (this.config()?.ai && !this.fallback() && !this.trialSig()) return this.interpret(q);
     this.hear(q);
     // Question sans réponse sur la fiche : elle part avec la demande, pour l'annonceur.
     this.noteText(q);

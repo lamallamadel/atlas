@@ -97,6 +97,14 @@ export class PortalAssistantService {
   private opening$?: Observable<AssistantOpening>;
 
   /** Une seule question par visite ; sans réponse, l'assistant reste fermé. */
+  humanCheck() {
+    return this.http.post<{id:string; image:string}>('/api/v1/portal/assistant/human-check', null);
+  }
+
+  message(question:string, language:string, conversation:string | null, challenge?:string, answer?:string) {
+    return this.http.post<{topic:string; remaining:number; conversation:string}>('/api/v1/portal/assistant/messages', {question, language, conversation, challenge, answer});
+  }
+
   config(): Observable<PortalAssistantConfig> {
     this.config$ ??= this.http.get<PortalAssistantConfig>('/api/v1/portal/assistant/config').pipe(
       catchError(() => of(OFF)),

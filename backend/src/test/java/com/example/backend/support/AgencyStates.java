@@ -108,6 +108,13 @@ public class AgencyStates {
         entitlements.setEnabled(orgId, feature.key(), false);
     }
 
+    public void trialPassed(String orgId, String agent) {
+        jdbc.update(
+                "insert into agent_trial(org_id,agent_key,passed,tested_at) values(?,?,true,CURRENT_TIMESTAMP)",
+                orgId,
+                agent);
+    }
+
     /** IA générative allumée, annexe acceptée ; fichiers et photos compris, tous les champs lus. */
     public void aiOn(String orgId) {
         ai(orgId, Map.of("files", true));

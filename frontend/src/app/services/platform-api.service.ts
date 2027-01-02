@@ -43,6 +43,8 @@ export interface PortalAssistantSettings {
   dailyCap: number;
   /** En dirhams ; `null` tant qu'il n'est pas réglé. */
   monthlyBudget: number | null;
+  reservedCentimes?: number;
+  budgetReached?: boolean;
   openedToday: number;
   saved: boolean;
   changedBy: string | null;
@@ -304,6 +306,10 @@ export class PlatformApiService {
 
   reactivate(orgId: string, reason: string): Observable<PlatformOrganization> {
     return this.http.post<PlatformOrganization>(`/api/v1/admin/organizations/${encodeURIComponent(orgId)}/reactivate`, { reason });
+  }
+
+  testPortalAssistant(): Observable<{question:string; expected:string; passed:boolean}[]> {
+    return this.http.post<{question:string; expected:string; passed:boolean}[]>('/api/v1/admin/portal-assistant/test-runs', {}, silent());
   }
 
   portalAssistant(): Observable<PortalAssistantSettings> {
