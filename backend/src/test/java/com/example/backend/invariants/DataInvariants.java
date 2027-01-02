@@ -72,6 +72,13 @@ public final class DataInvariants {
                                     + " c.org_id <> d.org_id OR (c.task_id IS NOT NULL AND (t.id"
                                     + " IS NULL OR t.org_id <> c.org_id))"),
                     new Rule(
+                            "role-avec-personne",
+                            "un rôle, même clos, pointe une fiche contact dès que le dossier a son"
+                                    + " affaire",
+                            "SELECT p.id FROM partie_prenante p JOIN dossier d ON d.id ="
+                                    + " p.dossier_id WHERE p.contact_id IS NULL AND"
+                                    + " d.opportunity_id IS NOT NULL"),
+                    new Rule(
                             "rendez-vous-meme-agence",
                             "un rendez-vous appartient à l'agence de son dossier",
                             "SELECT a.id FROM appointment a JOIN dossier d ON d.id = a.dossier_id"

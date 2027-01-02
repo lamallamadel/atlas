@@ -130,10 +130,7 @@ public class ReverseMatchingService {
                         .findByOrgIdAndSearchCriteriaIsNotNullAndStatusNotIn(
                                 annonce.getOrgId(), CLOSED)
                         .stream()
-                        .filter(
-                                d ->
-                                        DossierMatchingService.seeks(
-                                                d.getCaseType(), annonce.getType()))
+                        .filter(d -> DossierMatchingService.seeks(d, annonce.getType()))
                         .toList();
         List<Map<String, Object>> acheteurs = new ArrayList<>();
         for (Dossier d : buyers) {
@@ -234,10 +231,7 @@ public class ReverseMatchingService {
         for (AnnonceDossierMatch m : existing) {
             // Une correspondance proposée au client ou visitée garde son historique (proposition,
             // réponse, visite, relance) même si les critères ne collent plus.
-            if (!kept.contains(m.getDossierId())
-                    && !AnnonceDossierMatch.STATUS_DISMISSED.equals(m.getStatus())
-                    && m.getPitchedAt() == null
-                    && m.getVisitAppointmentId() == null) {
+            if (!kept.contains(m.getDossierId()) && !m.hasHistory()) {
                 matchRepository.delete(m);
             }
         }

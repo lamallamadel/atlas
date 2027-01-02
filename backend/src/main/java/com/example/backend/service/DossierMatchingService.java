@@ -68,22 +68,27 @@ public class DossierMatchingService {
 
     static final Set<String> TRANSACTION_TYPES =
             Set.of("SALE", "RENT", "RENTAL", "LEASE", "EXCHANGE");
+    private static final Set<String> RENTALS = Set.of("RENT", "RENTAL", "LEASE", "SEASONAL");
     static final Set<String> CONDITIONS = Set.of("neuf", "bon_etat", "a_rafraichir", "a_renover");
 
     /**
      * Le type du dossier dit ce que la personne cherche (SF-03 EX-CRM-055) : un dossier d'achat ne
      * se rapproche pas d'une location, ni un dossier de location d'un bien à vendre. Un prospect,
-     * dont le projet n'est pas précisé, reste ouvert aux deux : ses critères tranchent.
+     * dont le projet n'est pas précisé, reste ouvert aux deux. Un type de transaction écrit dans
+     * les critères prime toujours : le brain le vérifie lui-même.
      */
-    public static boolean seeks(String caseType, AnnonceType type) {
-        if (caseType == null || type == null) {
+    public static boolean seeks(Dossier dossier, AnnonceType type) {
+        if (type == null || !transactionTypes(dossier).isEmpty()) {
             return true;
         }
-        boolean rent =
-                type == AnnonceType.RENT
-                        || type == AnnonceType.RENTAL
-                        || type == AnnonceType.LEASE
-                        || type == AnnonceType.SEASONAL;
+        return suits(dossier.getCaseType(), type);
+    }
+
+    private static boolean suits(String caseType, AnnonceType type) {
+        if (caseType == null) {
+            return true;
+        }
+        boolean rent = RENTALS.contains(type.name());
         return switch (caseType) {
             case "CRM_LEAD_BUY" -> !rent;
             case "CRM_LEAD_RENT" -> rent;
@@ -91,8 +96,49 @@ public class DossierMatchingService {
         };
     }
 
+    private static List<String> transactionTypes(Dossier dossier) {
+        Map<String, Object> stored = dossier.getSearchCriteria();
+        return stored == null ? List.of() : asStringList(stored.get("transactionTypes"));
+    }
+
     private static List<Annonce> sought(Dossier dossier, List<Annonce> candidates) {
-        return candidates.stream().filter(a -> seeks(dossier.getCaseType(), a.getType())).toList();
+        return candidates.stream().filter(a -> seeks(dossier, a.getType())).toList();
+    }
+
+    /**
+     * Type du dossier précisé (SF-03 EX-CRM-057) : le type de transaction des critères suit ce
+     * choix, et les biens de l'autre projet ne sont plus rapprochés de ce client. Un bien écarté,
+     * proposé ou visité garde son histoire.
+     */
+    @Transactional
+    public void caseTypeChanged(Dossier dossier) {
+        List<String> before = transactionTypes(dossier);
+        if (!before.isEmpty()) {
+            boolean rent = "CRM_LEAD_RENT".equals(dossier.getCaseType());
+            List<String> kept = before.stream().filter(t -> RENTALS.contains(t) == rent).toList();
+            Map<String, Object> criteria = new LinkedHashMap<>(dossier.getSearchCriteria());
+            criteria.put(
+                    "transactionTypes", kept.isEmpty() ? List.of(rent ? "RENT" : "SALE") : kept);
+            dossier.setSearchCriteria(criteria);
+            dossier.setSearchCriteriaUpdatedAt(LocalDateTime.now());
+            dossierRepository.save(dossier);
+        }
+        List<AnnonceDossierMatch> untouched =
+                matchRepository
+                        .findByOrgIdAndDossierIdOrderByScoreDescIdAsc(
+                                dossier.getOrgId(), dossier.getId())
+                        .stream()
+                        .filter(m -> !m.hasHistory())
+                        .toList();
+        Map<Long, AnnonceType> types = new HashMap<>();
+        annonceRepository
+                .findAllById(untouched.stream().map(AnnonceDossierMatch::getAnnonceId).toList())
+                .forEach(a -> types.put(a.getId(), a.getType()));
+        matchRepository.deleteAll(
+                untouched.stream()
+                        .filter(m -> types.get(m.getAnnonceId()) != null)
+                        .filter(m -> !suits(dossier.getCaseType(), types.get(m.getAnnonceId())))
+                        .toList());
     }
 
     private final DossierRepository dossierRepository;

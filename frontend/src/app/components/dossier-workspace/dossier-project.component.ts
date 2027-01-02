@@ -46,6 +46,8 @@ import { projectSummary } from './dossier-criteria-form.component';
 })
 export class DossierProjectComponent {
   readonly dossierId = input.required<number>();
+  /** Type du dossier : le préciser change les critères et les biens, donc le projet est relu. */
+  readonly caseType = input<string | null>(null);
   /** Critères lus ou enregistrés (null : aucun) : la colonne des biens s'en sert. */
   readonly criteriaChange = output<DossierSearchCriteria | null>();
 
@@ -60,6 +62,7 @@ export class DossierProjectComponent {
   constructor() {
     effect(() => {
       const id = this.dossierId();
+      this.caseType();
       this.loading.set(true);
       this.api.getCriteria(id).subscribe({
         next: c => { this.loading.set(false); this.failed.set(false); this.set(c); },

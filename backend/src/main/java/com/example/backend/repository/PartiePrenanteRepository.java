@@ -3,6 +3,7 @@ package com.example.backend.repository;
 import com.example.backend.entity.PartiePrenanteEntity;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -16,6 +17,30 @@ public interface PartiePrenanteRepository extends JpaRepository<PartiePrenanteEn
             value = "SELECT COUNT(*) FROM partie_prenante WHERE contact_id = :contactId",
             nativeQuery = true)
     long countByContact(@Param("contactId") Long contactId);
+
+    /** Dossiers où ce contact tient ou a tenu un rôle. */
+    @Query(
+            value =
+                    "SELECT COUNT(DISTINCT dossier_id) FROM partie_prenante WHERE contact_id ="
+                            + " :contactId",
+            nativeQuery = true)
+    long countDossiersByContact(@Param("contactId") Long contactId);
+
+    /**
+     * Les rôles clos avant la qualification étaient ceux de la personne du dossier, alors sans
+     * fiche. L'entité ne lit pas les rôles clos : SQL natif, agence explicite.
+     */
+    @Modifying
+    @Query(
+            value =
+                    "UPDATE partie_prenante SET contact_id = :contactId WHERE org_id = :orgId AND"
+                            + " dossier_id = :dossierId AND contact_id IS NULL AND ended_at IS NOT"
+                            + " NULL",
+            nativeQuery = true)
+    int linkPastRoles(
+            @Param("orgId") String orgId,
+            @Param("dossierId") Long dossierId,
+            @Param("contactId") Long contactId);
 
     /**
      * Rôles d'un contact, en cours et passés : dossier, rôle, début, fin. SQL natif, donc agence et

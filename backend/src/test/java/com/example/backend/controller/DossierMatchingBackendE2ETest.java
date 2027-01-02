@@ -191,6 +191,22 @@ class DossierMatchingBackendE2ETest extends BaseBackendE2ETest {
         mockMvc.perform(withTenantHeaders(get(base() + "/matches"), ORG1))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCandidates").value(2));
+
+        // Achat par défaut, mais le client dit chercher une location : ses critères priment.
+        tenant = dossierRepository.findById(dossierId).orElseThrow();
+        tenant.setCaseType("CRM_LEAD_BUY");
+        tenant.setSearchCriteria(
+                Map.of("cities", List.of("Tanger"), "transactionTypes", List.of("RENT")));
+        dossierRepository.save(tenant);
+        mockMvc.perform(withTenantHeaders(get(base() + "/matches"), ORG1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.matches[0].annonceId").value(rentId));
+        org.assertj.core.api.Assertions.assertThat(
+                        sent.getValue().getBiens().stream().map(b -> b.get("id")))
+                .contains(rentId);
+        org.assertj.core.api.Assertions.assertThat(
+                        sent.getValue().getCriteres().get("transaction_types"))
+                .isEqualTo(List.of("RENT"));
     }
 
     private void brainReturns(int score) {

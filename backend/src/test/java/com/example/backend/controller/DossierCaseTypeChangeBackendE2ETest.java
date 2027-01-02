@@ -11,8 +11,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.example.backend.annotation.BackendE2ETest;
 import com.example.backend.annotation.BaseBackendE2ETest;
 import com.example.backend.entity.ActivityEntity;
+import com.example.backend.entity.Annonce;
+import com.example.backend.entity.AnnonceDossierMatch;
 import com.example.backend.entity.Dossier;
 import com.example.backend.entity.enums.ActivityType;
+import com.example.backend.entity.enums.AnnonceStatus;
+import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.support.AgencyStates;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
@@ -42,6 +46,7 @@ class DossierCaseTypeChangeBackendE2ETest extends BaseBackendE2ETest {
 
     @Autowired private EntityManager em;
     @Autowired private AgencyStates agencies;
+    @Autowired private com.example.backend.repository.PartiePrenanteRepository parties;
 
     private RequestPostProcessor admin;
     private RequestPostProcessor amine;
@@ -150,6 +155,123 @@ class DossierCaseTypeChangeBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void le_role_clos_avant_la_qualification_suit_la_personne_une_fois_le_dossier_qualifie()
+            throws Exception {
+        long id = create(ORG, admin, "CRM_LEAD", "0612000016");
+        // Le client lui-même, inscrit avant la qualification : il n'a pas encore de fiche contact.
+        party(id, "BUYER", "Karim", "Bennani", "0612000016");
+        assertThat(contactsOfRoles(id)).containsOnlyNulls();
+        specify(admin, id, "CRM_LEAD_RENT").andExpect(status().isOk());
+
+        move(id, "CRM_QUALIFYING");
+        move(id, "CRM_QUALIFIED");
+
+        assertThat(roles(id, false)).containsExactly("BUYER");
+        assertThat(contactsOfRoles(id)).hasSize(2).doesNotContainNull();
+        // La fiche de la personne montre donc ses deux rôles, l'ancien et le nouveau.
+        Long contact = ((Number) contactsOfRoles(id).get(0)).longValue();
+        assertThat(parties.rolesOf(ORG, contact, null).stream().map(r -> String.valueOf(r[1])))
+                .containsExactlyInAnyOrder("BUYER", "TENANT");
+    }
+
+    @Test
+    void un_email_faux_s_efface_encore_apres_le_passage_en_location() throws Exception {
+        long id = create(ORG, admin, "CRM_LEAD", "0612000017");
+        move(id, "CRM_QUALIFYING");
+        move(id, "CRM_QUALIFIED");
+        party(id, "BUYER", "Salim", "Bennani", "0612000018");
+        Object[] row =
+                (Object[])
+                        em.createNativeQuery(
+                                        "SELECT id, contact_id FROM partie_prenante WHERE"
+                                                + " dossier_id = :id")
+                                .setParameter("id", id)
+                                .getSingleResult();
+        long partyId = ((Number) row[0]).longValue();
+        Long contact = ((Number) row[1]).longValue();
+        Map<String, Object> wrong =
+                Map.of(
+                        "firstName", "Salim",
+                        "lastName", "Bennani",
+                        "phone", "0612000018",
+                        "email", "faux@example.ma");
+        edit(partyId, "BUYER", wrong);
+        assertThat(email(contact)).isEqualTo("faux@example.ma");
+        specify(admin, id, "CRM_LEAD_RENT").andExpect(status().isOk());
+
+        edit(
+                partyId,
+                "TENANT",
+                Map.of("firstName", "Salim", "lastName", "Bennani", "phone", "0612000018"));
+
+        assertThat(email(contact)).isNull();
+
+        // Une fiche qui a servi dans un autre dossier ne perd toujours rien.
+        edit(partyId, "TENANT", wrong);
+        long other = create(ORG, admin, "CRM_LEAD_RENT", "0612000019");
+        call(
+                        ORG,
+                        json(
+                                post("/api/v1/parties-prenantes"),
+                                Map.of(
+                                        "dossierId", other,
+                                        "role", "TENANT",
+                                        "contactId", contact)),
+                        admin)
+                .andExpect(status().isCreated());
+        edit(
+                partyId,
+                "TENANT",
+                Map.of("firstName", "Salim", "lastName", "Bennani", "phone", "0612000018"));
+        assertThat(email(contact)).isEqualTo("faux@example.ma");
+    }
+
+    @Test
+    void les_rapprochements_de_l_autre_projet_partent_sauf_ceux_qui_ont_une_histoire()
+            throws Exception {
+        long id = create(ORG, admin, "CRM_LEAD", "0612000020");
+        Long sale = match(id, AnnonceType.SALE, AnnonceDossierMatch.STATUS_NEW, false);
+        Long seen = match(id, AnnonceType.SALE, AnnonceDossierMatch.STATUS_SEEN, false);
+        Long pitched = match(id, AnnonceType.SALE, AnnonceDossierMatch.STATUS_SEEN, true);
+        Long dismissed = match(id, AnnonceType.SALE, AnnonceDossierMatch.STATUS_DISMISSED, false);
+        Long rent = match(id, AnnonceType.RENT, AnnonceDossierMatch.STATUS_NEW, false);
+
+        specify(admin, id, "CRM_LEAD_RENT").andExpect(status().isOk());
+
+        fresh();
+        List<Long> left =
+                em.createQuery(
+                                "SELECT m.id FROM AnnonceDossierMatch m WHERE m.dossierId = :id",
+                                Long.class)
+                        .setParameter("id", id)
+                        .getResultList();
+        assertThat(left)
+                .containsExactlyInAnyOrder(pitched, dismissed, rent)
+                .doesNotContain(sale, seen);
+    }
+
+    @Test
+    void le_type_de_transaction_des_criteres_suit_le_type_choisi() throws Exception {
+        long sale = create(ORG, admin, "CRM_LEAD", "0612000021");
+        criteria(sale, List.of("SALE"));
+        long both = create(ORG, admin, "CRM_LEAD", "0612000022");
+        criteria(both, List.of("SALE", "RENT"));
+        long silent = create(ORG, admin, "CRM_LEAD", "0612000023");
+        criteria(silent, List.of());
+        for (long id : List.of(sale, both, silent)) {
+            specify(admin, id, "CRM_LEAD_RENT").andExpect(status().isOk());
+        }
+
+        assertThat(dossier(sale).getSearchCriteria())
+                .containsEntry("transactionTypes", List.of("RENT"))
+                .containsEntry("cities", List.of("Tanger"));
+        assertThat(dossier(both).getSearchCriteria())
+                .containsEntry("transactionTypes", List.of("RENT"));
+        assertThat(dossier(silent).getSearchCriteria())
+                .containsEntry("transactionTypes", List.of());
+    }
+
+    @Test
     void une_demande_rejouee_n_ecrit_pas_deux_lignes_dans_l_historique() throws Exception {
         long id = create(ORG, admin, "CRM_LEAD", "0612000003");
         specify(admin, id, "CRM_LEAD_RENT").andExpect(status().isOk());
@@ -249,6 +371,57 @@ class DossierCaseTypeChangeBackendE2ETest extends BaseBackendE2ETest {
             agencies.active(READ_ONLY);
         }
         assertThat(dossier(id).getCaseType()).isEqualTo("CRM_LEAD");
+    }
+
+    private void edit(long partyId, String role, Map<String, Object> person) throws Exception {
+        Map<String, Object> body = new java.util.HashMap<>(person);
+        body.put("role", role);
+        call(ORG, json(put("/api/v1/parties-prenantes/" + partyId), body), admin)
+                .andExpect(status().isOk());
+    }
+
+    private String email(Long contactId) {
+        fresh();
+        return em.find(com.example.backend.people.ContactEntity.class, contactId).getEmail();
+    }
+
+    private List<?> contactsOfRoles(long id) {
+        fresh();
+        return em.createNativeQuery(
+                        "SELECT contact_id FROM partie_prenante WHERE dossier_id = :id ORDER BY id")
+                .setParameter("id", id)
+                .getResultList();
+    }
+
+    private void criteria(long id, List<String> transactionTypes) {
+        Dossier d = dossier(id);
+        d.setSearchCriteria(
+                Map.of("transactionTypes", transactionTypes, "cities", List.of("Tanger")));
+        fresh();
+    }
+
+    private Long match(long dossierId, AnnonceType type, String status, boolean pitched) {
+        Annonce a = new Annonce();
+        a.setOrgId(ORG);
+        a.setTitle("Appartement Iberia");
+        a.setCity("Tanger");
+        a.setType(type);
+        a.setStatus(AnnonceStatus.PUBLISHED);
+        a.setPrice(new java.math.BigDecimal("6500"));
+        em.persist(a);
+        AnnonceDossierMatch m = new AnnonceDossierMatch();
+        m.setOrgId(ORG);
+        m.setAnnonceId(a.getId());
+        m.setDossierId(dossierId);
+        m.setScore(90);
+        m.setReasons(List.of());
+        m.setAlerts(List.of());
+        m.setStatus(status);
+        if (pitched) {
+            m.setPitchedAt(java.time.LocalDateTime.now());
+        }
+        em.persist(m);
+        return m.getId();
     }
 
     private static String url(long id) {

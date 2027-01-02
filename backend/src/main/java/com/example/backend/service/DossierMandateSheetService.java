@@ -154,7 +154,7 @@ public class DossierMandateSheetService {
                 signed == null
                         || MandateMarketplaceService.LIVE_MANDATE.contains(signed.getStatus());
         return new Sheet(
-                good(c.property(), c.own(), exact),
+                good(c.property(), signed == null ? shown(c) : null, c.own(), exact),
                 mandate(signed, c.opportunity(), c.property()),
                 listings,
                 visits(found.keySet()),
@@ -230,8 +230,42 @@ public class DossierMandateSheetService {
                 dossier, caseType, signed, opportunity, property, own, List.copyOf(found.values()));
     }
 
-    /** Le bien, ou à défaut ce que l'annonce du dossier en dit. */
-    private static Good good(PropertyEntity p, Annonce a, boolean exact) {
+    /**
+     * L'annonce qui dit le bien aujourd'hui : même choix que la liste des dossiers et que la carte
+     * « Prix et conditions ».
+     */
+    private static Annonce shown(Context c) {
+        if (c.own() != null) {
+            return c.own();
+        }
+        return c.listings().stream()
+                .filter(a -> a.getStatus() != AnnonceStatus.ARCHIVED)
+                .min(
+                        java.util.Comparator.comparingInt(
+                                a -> DossierSummaryService.rank(a.getStatus())))
+                .orElse(null);
+    }
+
+    /**
+     * Le bien, ou à défaut ce que l'annonce du dossier en dit. {@code shown} : pour un bien confié
+     * hors d'Atlas, l'annonce de l'agence, qui suit le prix et le titre ; le bien n'en est que la
+     * copie du premier jour.
+     */
+    private static Good good(PropertyEntity p, Annonce shown, Annonce a, boolean exact) {
+        if (p != null && shown != null) {
+            return new Good(
+                    p.getId(),
+                    shown.getTitle(),
+                    shown.getCategory(),
+                    shown.getSurface(),
+                    shown.getRooms(),
+                    shown.getCity(),
+                    shown.getDistrict(),
+                    exact ? p.getAddress() : null,
+                    exact ? p.getLandTitleNumber() : null,
+                    shown.getPrice(),
+                    shown.getCurrency());
+        }
         if (p != null) {
             return new Good(
                     p.getId(),
