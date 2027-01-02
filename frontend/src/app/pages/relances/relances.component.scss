@@ -40,3 +40,20 @@
   &:hover { border-color: var(--ds-marine); }
   &:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
 }
+
+.relances__tag {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0 0 var(--ds-space-1);
+  font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ds-copper);
+}
+.relances__note {
+  margin: 0 0 var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-4);
+  border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-md); background: var(--ds-surface-offset);
+  font-size: 14px; line-height: 1.5; color: var(--ds-text);
+}
+.relances__open {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px;
+  border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md);
+  font-size: 14px; font-weight: 600; color: var(--ds-marine); text-decoration: none;
+  &:hover { border-color: var(--ds-marine); }
+  &:focus-visible { outline: 2px solid var(--ds-marine); outline-offset: 2px; }
+}

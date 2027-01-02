@@ -133,7 +133,10 @@ describe('AgentsIaComponent', () => {
     const link = [...cards()[1].querySelectorAll('a')].find((a) => a.textContent!.trim() === 'Voir les alertes')!;
     expect(link.getAttribute('href')).toBe('/pro/annonces?onglet=alertes');
     expect(link.getAttribute('aria-label')).toBe('Voir les alertes : Diffusion des annonces');
-    // Le suivi des leads n'a pas de page qui liste ce qui attend : pas de lien inventé.
+    // Le suivi des leads mène à « Relances et visites », où ses plans attendent (lot 5.1).
+    const plans = [...cards()[0].querySelectorAll('a')].find((a) => a.textContent!.trim() === 'Voir les plans')!;
+    expect(plans.getAttribute('href')).toBe('/pro/relances');
+    expect(plans.getAttribute('aria-label')).toBe('Voir les plans : Suivi des leads');
     expect([...cards()[0].querySelectorAll('a')].map((a) => a.textContent!.trim())).not.toContain('Voir les alertes');
   });
 

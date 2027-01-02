@@ -100,6 +100,12 @@ atlas:
   # secondes, pour qu'un parcours voie ses alertes sans attendre 3 h 30. Il n'a pas d'autre entrée.
   listing-alerts:
     night-cron: "*/5 * * * * *"
+  # Parcours 60 : le passage des clients silencieux (SF-33, EX-AGT-060) a lieu toutes les cinq
+  # secondes au lieu de 6 h 10, pour qu'un parcours voie le plan de suivi proposé. Il n'a pas
+  # d'autre entrée.
+  ai:
+    queue:
+      silent-cron: "*/5 * * * * *"
   # Parcours 42 : faux serveur LiveKit local (e2e/parcours/faux-livekit.ts, port 8094).
   video:
     url: ${LIVEKIT_URL:ws://localhost:8094}

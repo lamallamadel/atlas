@@ -117,6 +117,45 @@
         </ds-card>
       }
     }
+    @if (plans(); as fp) {
+      @if (fp.enabled || fp.plans.length) {
+        <ds-card elevation="xs" class="relances__section" data-testid="section-PLANS">
+          <p class="relances__tag"><ds-icon name="send" [size]="16" aria-hidden="true"></ds-icon>Proposés par le suivi des leads</p>
+          <h2 class="relances__title">Plans de suivi à valider
+            <ds-badge [status]="fp.plans.length ? 'warning' : 'neutral'" size="sm" [showDot]="false">{{ fp.plans.length }}</ds-badge></h2>
+          @if (!fp.enabled) {
+            <p class="relances__note" role="note"><strong>Suivi des leads est éteint pour votre agence.</strong> La file de l’IA propose de nouveau un brouillon de relance par client, comme avant. Ces plans restent lisibles ; rien ne partira.</p>
+          }
+          @if (fp.plans.length) {
+            <ul class="relances__list">
+              @for (p of fp.plans; track p.id) {
+                <li class="relances__item" [attr.data-testid]="'plan-' + p.id">
+                  <div class="relances__row">
+                    <div class="relances__who">
+                      <a class="relances__lead" [routerLink]="['/pro/dossiers', p.dossierId]" [queryParams]="{ onglet: 'ia' }">{{ p.clientName || 'Dossier n° ' + p.dossierId }}</a>
+                      @if (!mine() && p.agentName) { <span class="relances__muted">Suivi par {{ p.agentName }}</span> }
+                    </div>
+                    <span class="relances__wait relances__wait--late">{{ silentFor(p.silentSince) }}</span>
+                  </div>
+                  <p class="relances__muted">{{ stepsSummary(p.steps) }}</p>
+                  <div class="relances__actions">
+                    <a class="relances__open" [routerLink]="['/pro/dossiers', p.dossierId]" [queryParams]="{ onglet: 'ia' }"
+                       [attr.aria-label]="'Voir le plan de suivi de ' + (p.clientName || 'ce dossier')">Voir le plan</a>
+                    @if (fp.enabled) {
+                      <ds-button appWriteAction variant="ghost" size="sm" [loading]="busyPlan() === p.id"
+                                 [ariaLabel]="'Écarter le plan de suivi de ' + (p.clientName || 'ce dossier')" (dsClick)="dismissPlan(p)">Écarter</ds-button>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <ds-empty-state icon="check" title="Aucun plan de suivi à valider"
+                            description="Atlas propose un plan quand un client n’a pas répondu à votre dernier message."></ds-empty-state>
+          }
+        </ds-card>
+      }
+    }
     @if (day()?.silent?.length) {
       <ng-container [ngTemplateOutlet]="clients" [ngTemplateOutletContext]="{ list: day()!.silent, title: 'Sans nouvelles depuis 3 jours', icon: 'clock', id: 'section-SILENT', since: 'Sans nouvelles' }"></ng-container>
     }

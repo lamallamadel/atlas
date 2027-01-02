@@ -13,8 +13,8 @@ import java.util.Set;
  * Bibliothèque de modèles WhatsApp fournie par Atlas : messages automatiques, et messages que
  * l'agent envoie depuis le dossier. L'agence les relit, les adapte et les envoie à Meta.
  *
- * <p>Un modèle {@link #AUTOMATIC} part tout seul avec des valeurs calculées par son envoi : l'agence
- * retouche le texte, mais ses parties variables restent les mêmes, dans le même ordre.
+ * <p>Un modèle {@link #AUTOMATIC} part tout seul avec des valeurs calculées par son envoi :
+ * l'agence retouche le texte, mais ses parties variables restent les mêmes, dans le même ordre.
  */
 public final class WhatsAppTemplateCatalog {
 
@@ -22,6 +22,16 @@ public final class WhatsAppTemplateCatalog {
     public static final String PROPERTY = "property_suggestion";
     public static final String VISIT_FEEDBACK = "visit_feedback";
     public static final String REMINDER = "appointment_reminder";
+
+    /**
+     * Messages du plan de suivi (SF-33, R-AGT-11), un modèle par étape. Ils n'emploient que des
+     * parties toujours connues du dossier : une étape n'attend jamais une donnée.
+     */
+    public static final String PLAN_FIRST = "lead_follow_up_1";
+
+    public static final String PLAN_SECOND = "lead_follow_up_2";
+    public static final String PLAN_OTHER_LISTINGS = "lead_other_listings";
+    public static final String PLAN_LAST = "lead_follow_up_last";
 
     public static final Set<String> AUTOMATIC =
             Set.of(
@@ -165,6 +175,72 @@ public final class WhatsAppTemplateCatalog {
                             TemplateCategory.UTILITY,
                             "مرحبا {{CLIENT_FIRST_NAME}}، أعود إليكم بخصوص طلبكم حول « {{PROJECT}} ». هل "
                                     + "لديكم أسئلة أو أي تغيير؟ {{AGENT_NAME}} من {{AGENCY_NAME}} رهن إشارتكم."),
+                    new Entry(
+                            PLAN_FIRST,
+                            "Suivi des leads : premier message",
+                            "fr",
+                            TemplateCategory.UTILITY,
+                            "Bonjour {{CLIENT_FIRST_NAME}}, je reviens vers vous au sujet de votre "
+                                    + "demande pour « {{PROJECT}} ». Souhaitez-vous que je vous propose un "
+                                    + "créneau de visite ? {{AGENT_NAME}}, de {{AGENCY_NAME}}, reste à votre "
+                                    + "disposition."),
+                    new Entry(
+                            PLAN_FIRST,
+                            "Suivi des leads : premier message",
+                            "ar",
+                            TemplateCategory.UTILITY,
+                            "مرحبا {{CLIENT_FIRST_NAME}}، أعود إليكم بخصوص طلبكم حول « {{PROJECT}} ». هل "
+                                    + "ترغبون في أن أقترح عليكم موعدا للزيارة؟ {{AGENT_NAME}} من {{AGENCY_NAME}} "
+                                    + "رهن إشارتكم."),
+                    new Entry(
+                            PLAN_SECOND,
+                            "Suivi des leads : deuxième message",
+                            "fr",
+                            TemplateCategory.UTILITY,
+                            "Bonjour {{CLIENT_FIRST_NAME}}, avez-vous eu le temps de regarder « "
+                                    + "{{PROJECT}} » ? {{AGENT_NAME}}, de {{AGENCY_NAME}}, répond à vos "
+                                    + "questions quand vous voulez."),
+                    new Entry(
+                            PLAN_SECOND,
+                            "Suivi des leads : deuxième message",
+                            "ar",
+                            TemplateCategory.UTILITY,
+                            "مرحبا {{CLIENT_FIRST_NAME}}، هل أتيحت لكم الفرصة للاطلاع على « {{PROJECT}} »؟ "
+                                    + "{{AGENT_NAME}} من {{AGENCY_NAME}} يجيب عن أسئلتكم متى شئتم."),
+                    new Entry(
+                            PLAN_OTHER_LISTINGS,
+                            "Suivi des leads : autres biens",
+                            "fr",
+                            TemplateCategory.MARKETING,
+                            "Bonjour {{CLIENT_FIRST_NAME}}, d'autres biens peuvent correspondre à votre "
+                                    + "recherche autour de « {{PROJECT}} ». Voulez-vous que {{AGENT_NAME}}, de "
+                                    + "{{AGENCY_NAME}}, vous les envoie ? Si vous ne souhaitez plus recevoir de "
+                                    + "propositions, dites-le-nous simplement."),
+                    new Entry(
+                            PLAN_OTHER_LISTINGS,
+                            "Suivi des leads : autres biens",
+                            "ar",
+                            TemplateCategory.MARKETING,
+                            "مرحبا {{CLIENT_FIRST_NAME}}، لدينا عقارات أخرى قد تناسب بحثكم حول « "
+                                    + "{{PROJECT}} ». هل ترغبون في أن يرسلها إليكم {{AGENT_NAME}} من "
+                                    + "{{AGENCY_NAME}}؟ إذا كنتم لا ترغبون في تلقي اقتراحاتنا، يكفي أن تخبرونا "
+                                    + "بذلك."),
+                    new Entry(
+                            PLAN_LAST,
+                            "Suivi des leads : dernier message",
+                            "fr",
+                            TemplateCategory.UTILITY,
+                            "Bonjour {{CLIENT_FIRST_NAME}}, sans nouvelle de votre part, {{AGENT_NAME}}, "
+                                    + "de {{AGENCY_NAME}}, ne vous écrira plus au sujet de « {{PROJECT}} ». Vous "
+                                    + "pouvez répondre à ce message à tout moment."),
+                    new Entry(
+                            PLAN_LAST,
+                            "Suivi des leads : dernier message",
+                            "ar",
+                            TemplateCategory.UTILITY,
+                            "مرحبا {{CLIENT_FIRST_NAME}}، في غياب رد منكم، لن يراسلكم {{AGENT_NAME}} من "
+                                    + "{{AGENCY_NAME}} مجددا بخصوص « {{PROJECT}} ». يمكنكم الرد على هذه الرسالة "
+                                    + "في أي وقت."),
                     new Entry(
                             "documents_request",
                             "Demande de documents",

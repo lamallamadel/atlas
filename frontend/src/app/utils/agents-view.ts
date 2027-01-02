@@ -50,6 +50,7 @@ export const AGENT_TEXTS: Record<AgentKey, AgentText> = {
     off: 'Les étapes prévues des plans de suivi en cours ne partiront pas.',
     figures: { PLANS_PROPOSED: 'Plans proposés', PLANS_VALIDATED: 'Plans validés', PLANS_STOPPED_BY_REPLY: 'Arrêtés par une réponse' },
     todo: 'plans de suivi à valider',
+    todoLink: { label: 'Voir les plans', route: '/pro/relances' },
   },
   VALUATION: {
     icon: 'gauge',

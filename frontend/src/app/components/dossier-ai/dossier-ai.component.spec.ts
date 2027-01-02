@@ -2,10 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { AiOverview, AiProposal, AiProposalsApiService } from '../../services/ai-proposals-api.service';
 import { AuthService } from '../../services/auth.service';
 import { DossierMatchingApiService } from '../../services/dossier-matching-api.service';
+import { FollowUpOverview, FollowUpPlansApiService } from '../../services/follow-up-plans-api.service';
+import { plan } from '../../testing/follow-up-plan.fixtures';
+import { FollowUpPlanDismissService } from '../follow-up-plan/follow-up-plan-dismiss.service';
 import { DossierAiComponent } from './dossier-ai.component';
 
 const criteria: AiProposal = {
@@ -17,8 +20,13 @@ const reminder: AiProposal = { ...criteria, id: 4, kind: 'FOLLOW_UP', reason: 'S
 
 describe('DossierAiComponent', () => {
   const api = { list: vi.fn(), decide: vi.fn() };
+  const plans = { of: vi.fn() };
+  const dismissal = { dismiss: vi.fn() };
 
-  function create(o: AiOverview, admin = false) {
+  /** `followUp` absent : module « Suivi des leads » fermé pour l'agence, la lecture est refusée. */
+  function create(o: AiOverview, admin = false, followUp?: FollowUpOverview) {
+    plans.of.mockReset().mockReturnValue(followUp ? of(followUp) : throwError(() => ({ status: 403 })));
+    dismissal.dismiss.mockReset().mockReturnValue(of('dismissed'));
     api.list.mockReset().mockReturnValue(of(o));
     api.decide.mockReset().mockImplementation((_d: number, id: number, accept: boolean) =>
       of({ ...o.proposals.find((p) => p.id === id)!, status: accept ? 'ACCEPTED' : 'DISMISSED' }));
@@ -29,6 +37,8 @@ describe('DossierAiComponent', () => {
         { provide: AiProposalsApiService, useValue: api },
         { provide: DossierMatchingApiService, useValue: { getCriteria: () => of(null), choose: vi.fn() } },
         { provide: AuthService, useValue: { hasRole: () => admin } },
+        { provide: FollowUpPlansApiService, useValue: plans },
+        { provide: FollowUpPlanDismissService, useValue: dismissal },
       ],
     });
     const fixture = TestBed.createComponent(DossierAiComponent);
@@ -68,5 +78,38 @@ describe('DossierAiComponent', () => {
     expect(create(o).text()).toContain('Votre administrateur peut l’allumer');
     TestBed.resetTestingModule();
     expect(create(o, true).text()).toContain('Régler l’IA de l’agence');
+  });
+  describe('plan de suivi (SF-33, UC-AGT4)', () => {
+    const none = { enabled: true, proposals: [], actions: [] };
+
+    it('module fermé : pas de carte, et l’onglet garde son texte d’avant', () => {
+      const { fixture, text } = create(none);
+      expect(plans.of).toHaveBeenCalledWith(12);
+      expect(fixture.nativeElement.querySelector('app-follow-up-plan-card')).toBeNull();
+      expect(text()).toContain('une relance après 3 jours sans nouvelles');
+    });
+
+    it('montre le plan du dossier en tête de l’onglet', () => {
+      const { fixture, text } = create(none, false, { enabled: true, plan: plan() });
+      expect(fixture.nativeElement.querySelector('app-follow-up-plan-card')).not.toBeNull();
+      expect(text()).toContain('Plan de suivi');
+      expect(text()).toContain('Bonjour Salma, texte 1');
+      expect(text()).toContain('un plan de suivi après 3 jours sans nouvelles');
+    });
+
+    it('dossier sans plan : pas de carte', () => {
+      const { fixture } = create(none, false, { enabled: true, plan: null });
+      expect(fixture.nativeElement.querySelector('app-follow-up-plan-card')).toBeNull();
+    });
+
+    it('plan écarté : l’onglet relit le plan du dossier', () => {
+      const { fixture } = create(none, false, { enabled: true, plan: plan() });
+      plans.of.mockReturnValue(of({ enabled: true, plan: plan({ status: 'DISMISSED', stopReason: 'MEMBER', stoppedByName: 'Nadia' }) }));
+      const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Écarter')!;
+      button.click();
+      fixture.detectChanges();
+      expect(plans.of).toHaveBeenCalledTimes(2);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Plan écarté par Nadia');
+    });
   });
 });

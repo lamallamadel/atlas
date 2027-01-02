@@ -755,4 +755,96 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
                                         .containsIgnoringCase(
                                                 "uk_dossier_retained_candidate_dossier"));
     }
+
+    private long plan(Dossier d, String status, String openKey) {
+        jdbc.update(
+                "INSERT INTO follow_up_plan (org_id, dossier_id, status, language, silent_since,"
+                        + " open_key, created_at, updated_at) VALUES (?, ?, ?, 'fr', ?, ?, ?, ?)",
+                ORG,
+                d.getId(),
+                status,
+                now,
+                openKey,
+                now,
+                now);
+        return jdbc.queryForObject(
+                "SELECT MAX(id) FROM follow_up_plan WHERE dossier_id = ?", Long.class, d.getId());
+    }
+
+    @Test
+    void twoOpenFollowUpPlansOrAnOpenPlanWithoutItsKey() {
+        String rule = "plan-de-suivi-ouvert-unique";
+        Dossier d = dossier(DossierStatus.QUALIFIED);
+        String key = ORG + ":" + d.getId();
+        long first = plan(d, "PROPOSED", key);
+        plan(d, "DISMISSED", null);
+        assertThat(violated()).doesNotContain(rule);
+
+        // Un second plan ouvert, entré sous une autre clé.
+        long second = plan(d, "ACTIVE", key + ":bis");
+        assertThat(violated()).contains(rule);
+        jdbc.update("DELETE FROM follow_up_plan WHERE id = ?", second);
+        assertThat(violated()).doesNotContain(rule);
+
+        // Un plan ouvert qui a perdu sa clé : un autre pourrait s'ouvrir à côté.
+        jdbc.update("UPDATE follow_up_plan SET open_key = NULL WHERE id = ?", first);
+        assertThat(violated()).contains(rule);
+        jdbc.update("UPDATE follow_up_plan SET open_key = ? WHERE id = ?", key, first);
+        assertThat(violated()).doesNotContain(rule);
+
+        // Un plan fermé qui garde la clé : le dossier n'aurait plus jamais de plan.
+        jdbc.update("UPDATE follow_up_plan SET status = 'STOPPED' WHERE id = ?", first);
+        assertThat(violated()).contains(rule);
+        jdbc.update("UPDATE follow_up_plan SET open_key = NULL WHERE id = ?", first);
+        assertThat(violated()).doesNotContain(rule);
+
+        // La base refuse elle-même deux plans sous la même clé.
+        plan(d, "PROPOSED", key);
+        assertThatThrownBy(() -> plan(d, "PAUSED", key))
+                .satisfies(
+                        e ->
+                                assertThat(String.valueOf(e.getMessage()))
+                                        .containsIgnoringCase("uk_follow_up_plan_open"));
+    }
+
+    @Test
+    void stepOfAPlanNobodyValidatedAlreadySentOrDated() {
+        String rule = "plan-de-suivi-non-valide-sans-envoi";
+        Dossier d = dossier(DossierStatus.QUALIFIED);
+        long plan = plan(d, "PROPOSED", ORG + ":" + d.getId());
+        jdbc.update(
+                "INSERT INTO follow_up_step (org_id, plan_id, position, delay_days, channel,"
+                        + " category, template_name, text, status, created_at, updated_at) VALUES"
+                        + " (?, ?, 1, 1, 'WHATSAPP', 'FOLLOW_UP', 'lead_follow_up_1', 'Bonjour',"
+                        + " 'PLANNED', ?, ?)",
+                ORG,
+                plan,
+                now,
+                now);
+        assertThat(violated()).doesNotContain(rule);
+
+        // Une étape partie alors que personne n'a validé le plan.
+        jdbc.update("UPDATE follow_up_step SET status = 'SENT' WHERE plan_id = ?", plan);
+        assertThat(violated()).contains(rule);
+        jdbc.update("UPDATE follow_up_step SET status = 'PLANNED' WHERE plan_id = ?", plan);
+        assertThat(violated()).doesNotContain(rule);
+
+        // Un message sortant rattaché à l'étape.
+        jdbc.update("UPDATE follow_up_step SET outbound_message_id = 1 WHERE plan_id = ?", plan);
+        assertThat(violated()).contains(rule);
+        jdbc.update("UPDATE follow_up_step SET outbound_message_id = NULL WHERE plan_id = ?", plan);
+        assertThat(violated()).doesNotContain(rule);
+
+        // Une échéance posée avant la validation ; elle devient légitime une fois le plan actif.
+        jdbc.update("UPDATE follow_up_step SET due_at = ? WHERE plan_id = ?", now, plan);
+        assertThat(violated()).contains(rule);
+        jdbc.update("UPDATE follow_up_plan SET status = 'ACTIVE' WHERE id = ?", plan);
+        assertThat(violated()).doesNotContain(rule);
+
+        // Un plan écarté n'a rien envoyé non plus.
+        jdbc.update(
+                "UPDATE follow_up_plan SET status = 'DISMISSED', open_key = NULL WHERE id = ?",
+                plan);
+        assertThat(violated()).contains(rule);
+    }
 }
