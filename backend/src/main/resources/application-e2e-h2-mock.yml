@@ -90,6 +90,8 @@ atlas:
   # webhooks, coupés par défaut en production).
   features:
     off-by-default: ""
+    # Module gardé, ouvert pour les tests seulement (SF-03 R-CRM-26).
+    guarded-open: module.dossier_finance
   # Parcours 52 : la fenêtre de l'assistant du portail, coupée par défaut tant que la conversation
   # n'est pas déclarée à la CNDP (SF-33, T-AGT-02), est ouverte aux visiteurs des parcours.
   portal-assistant:

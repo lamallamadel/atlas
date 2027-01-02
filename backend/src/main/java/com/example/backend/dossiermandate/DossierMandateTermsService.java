@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,6 +66,15 @@ public class DossierMandateTermsService {
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999999999.99");
 
+    public static final String FEES_MANDATE = "MANDATE";
+    public static final String FEES_DOSSIER = "DOSSIER";
+    static final String FEE_PERCENT = "PERCENT";
+    static final Set<String> FEE_KINDS = Set.of(FEE_PERCENT, "FLAT");
+    static final Set<String> FEE_PAYERS = Set.of("SELLER", "BUYER", "SHARED");
+
+    /** Même plafond que la bourse aux mandats : 10 % au plus. */
+    static final BigDecimal MAX_FEE_PERCENT = BigDecimal.TEN;
+
     /**
      * Prix et positionnement d'un mandat de vente. {@code priceOnHighPercent} : le prix rapporté à
      * l'estimation haute ; {@code gapPercent} : de combien le prix sort de la fourchette, absent
@@ -97,7 +107,25 @@ public class DossierMandateTermsService {
             Integer minLeaseMonths,
             String availableFrom) {}
 
-    /** {@code pricing} pour une vente, {@code conditions} pour une location ; jamais les deux. */
+    /**
+     * Honoraires d'un mandat de vente (EX-CRM-086). {@code source} : {@code MANDATE} quand ce sont
+     * ceux du mandat signé sur Atlas, {@code DOSSIER} quand l'agence les a saisis pour un mandat
+     * conclu hors d'Atlas, absente tant qu'ils ne sont pas connus. {@code editable} : ils se
+     * saisissent ici, parce qu'aucun mandat signé sur Atlas ne les porte.
+     */
+    public record Fees(
+            String commissionKind,
+            BigDecimal commissionValue,
+            String commissionPayer,
+            String source,
+            boolean editable,
+            LocalDateTime updatedAt,
+            String updatedBy) {}
+
+    /**
+     * {@code pricing} et {@code fees} pour une vente, {@code conditions} pour une location ; jamais
+     * les deux.
+     */
     public record Terms(
             Long dossierId,
             String kind,
@@ -106,11 +134,13 @@ public class DossierMandateTermsService {
             String currency,
             Long listingId,
             Pricing pricing,
-            Conditions conditions) {}
+            Conditions conditions,
+            Fees fees) {}
 
     /**
      * Corps de {@code PUT /api/v1/dossiers/{id}/mandate-terms} : un champ absent est vidé. Vente :
-     * {@code estimateLow} et {@code estimateHigh}. Location : les cinq autres.
+     * {@code estimateLow}, {@code estimateHigh} et, pour un mandat conclu hors d'Atlas, les trois
+     * champs des honoraires. Location : les cinq conditions.
      */
     public record Request(
             BigDecimal estimateLow,
@@ -119,10 +149,14 @@ public class DossierMandateTermsService {
             Boolean chargesIncluded,
             Integer depositMonths,
             Integer minLeaseMonths,
-            String availableFrom) {}
+            String availableFrom,
+            String commissionKind,
+            BigDecimal commissionValue,
+            String commissionPayer) {}
 
     private final DossierMandateSheetService sheets;
     private final DossierMandateEstimateRepository estimates;
+    private final DossierMandateFeeRepository fees;
     private final MandateProposalRepository proposals;
     private final PriceGapCalculator priceGaps;
     private final AnnonceService annonces;
@@ -131,12 +165,14 @@ public class DossierMandateTermsService {
     public DossierMandateTermsService(
             DossierMandateSheetService sheets,
             DossierMandateEstimateRepository estimates,
+            DossierMandateFeeRepository fees,
             MandateProposalRepository proposals,
             PriceGapCalculator priceGaps,
             AnnonceService annonces,
             ActivityService activities) {
         this.sheets = sheets;
         this.estimates = estimates;
+        this.fees = fees;
         this.proposals = proposals;
         this.priceGaps = priceGaps;
         this.annonces = annonces;
@@ -155,12 +191,13 @@ public class DossierMandateTermsService {
             throw new IllegalArgumentException("Aucune donnée à enregistrer.");
         }
         Context c = sheets.context(dossierId);
-        boolean changed =
-                KIND_RENT.equals(kind(c)) ? saveConditions(c, request) : saveEstimate(c, request);
+        boolean rent = KIND_RENT.equals(kind(c));
+        // Tout est vérifié avant la première écriture : une demande refusée n'écrit rien.
+        boolean changed = rent ? saveConditions(c, request) : saveEstimate(c, request);
+        boolean feesChanged = !rent && saveFees(c, request);
+        String actor = CurrentUser.displayName().orElse("Système");
+        // L'historique dit qui a changé quoi ; les montants se lisent sur la carte.
         if (changed) {
-            String actor = CurrentUser.displayName().orElse("Système");
-            boolean rent = KIND_RENT.equals(kind(c));
-            // L'historique dit qui a changé quoi ; les montants se lisent sur la carte.
             activities.logActivity(
                     dossierId,
                     ActivityType.MANDATE_TERMS_UPDATED,
@@ -168,6 +205,13 @@ public class DossierMandateTermsService {
                             + " a mis à jour "
                             + (rent ? "les conditions de location" : "l’estimation de l’agence"),
                     Map.of("section", rent ? "RENT_CONDITIONS" : "ESTIMATE"));
+        }
+        if (feesChanged) {
+            activities.logActivity(
+                    dossierId,
+                    ActivityType.MANDATE_TERMS_UPDATED,
+                    actor + " a mis à jour les honoraires du mandat",
+                    Map.of("section", "FEES"));
         }
         return terms(sheets.context(dossierId));
     }
@@ -192,9 +236,11 @@ public class DossierMandateTermsService {
         }
         Pricing pricing = null;
         Conditions conditions = null;
+        Fees fees = null;
         if (KIND_RENT.equals(kind)) {
             conditions = conditions(listing);
         } else {
+            fees = fees(c);
             DossierMandateEstimateEntity own =
                     estimates.findByDossierId(c.dossier().getId()).orElse(null);
             Double gap = listing == null ? null : priceGaps.session().gap(listing);
@@ -218,7 +264,39 @@ public class DossierMandateTermsService {
                 currency == null ? "MAD" : currency,
                 listing == null ? null : listing.getId(),
                 pricing,
-                conditions);
+                conditions,
+                fees);
+    }
+
+    /** Honoraires du mandat signé sur Atlas, sinon ceux que l'agence a saisis dans le dossier. */
+    private Fees fees(Context c) {
+        MandateEntity signed = c.signed();
+        if (signed != null) {
+            boolean known =
+                    signed.getCommissionKind() != null
+                            && signed.getCommissionValue() != null
+                            && signed.getCommissionPayer() != null;
+            return new Fees(
+                    signed.getCommissionKind(),
+                    signed.getCommissionValue(),
+                    signed.getCommissionPayer(),
+                    known ? FEES_MANDATE : null,
+                    false,
+                    null,
+                    null);
+        }
+        DossierMandateFeeEntity own = fees.findByDossierId(c.dossier().getId()).orElse(null);
+        if (own == null) {
+            return new Fees(null, null, null, null, true, null, null);
+        }
+        return new Fees(
+                own.getCommissionKind(),
+                own.getCommissionValue(),
+                own.getCommissionPayer(),
+                FEES_DOSSIER,
+                true,
+                own.getUpdatedAt(),
+                own.getUpdatedByName());
     }
 
     /**
@@ -343,8 +421,96 @@ public class DossierMandateTermsService {
 
     // ------------------------------------------------------------------ écriture
 
+    /**
+     * Honoraires d'un mandat de vente conclu hors d'Atlas. Les trois champs vides : ils sont
+     * retirés. Un mandat signé sur Atlas porte les siens, ils ne se saisissent pas ici.
+     */
+    private boolean saveFees(Context c, Request r) {
+        Fee fee = fee(r);
+        if (c.signed() != null) {
+            if (fee == null) {
+                return false;
+            }
+            throw feesOnAtlas();
+        }
+        Long dossierId = c.dossier().getId();
+        DossierMandateFeeEntity entity = fees.findByDossierId(dossierId).orElse(null);
+        if (fee == null) {
+            if (entity == null) {
+                return false;
+            }
+            fees.delete(entity);
+            fees.flush();
+            return true;
+        }
+        if (entity != null
+                && entity.getCommissionKind().equals(fee.kind())
+                && entity.getCommissionValue().compareTo(fee.value()) == 0
+                && entity.getCommissionPayer().equals(fee.payer())) {
+            return false;
+        }
+        if (entity == null) {
+            entity = new DossierMandateFeeEntity(c.dossier().getOrgId(), dossierId);
+        }
+        entity.setCommissionKind(fee.kind());
+        entity.setCommissionValue(fee.value());
+        entity.setCommissionPayer(fee.payer());
+        entity.setUpdatedByName(CurrentUser.displayName().orElse("Système"));
+        fees.saveAndFlush(entity);
+        return true;
+    }
+
+    private record Fee(String kind, BigDecimal value, String payer) {}
+
+    private static ResponseStatusException feesOnAtlas() {
+        return new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Les honoraires de ce mandat sont ceux du mandat signé sur Atlas : ils ne se"
+                        + " modifient pas ici.");
+    }
+
+    /** Honoraires demandés, vérifiés ; rien si les trois champs sont vides. */
+    private static Fee fee(Request r) {
+        if (blank(r.commissionKind())
+                && r.commissionValue() == null
+                && blank(r.commissionPayer())) {
+            return null;
+        }
+        if (blank(r.commissionKind())
+                || r.commissionValue() == null
+                || blank(r.commissionPayer())) {
+            throw new IllegalArgumentException(
+                    "Les honoraires se donnent en entier : un pourcentage ou un forfait, son"
+                            + " montant, et qui les paie.");
+        }
+        String kind = r.commissionKind().trim().toUpperCase();
+        String payer = r.commissionPayer().trim().toUpperCase();
+        if (!FEE_KINDS.contains(kind)) {
+            throw new IllegalArgumentException(
+                    "Les honoraires sont un pourcentage du prix ou un forfait.");
+        }
+        if (!FEE_PAYERS.contains(payer)) {
+            throw new IllegalArgumentException(
+                    "Les honoraires sont à la charge du vendeur, de l’acquéreur, ou partagés.");
+        }
+        BigDecimal value = amount("Le montant des honoraires", r.commissionValue());
+        if (FEE_PERCENT.equals(kind) && value.compareTo(MAX_FEE_PERCENT) > 0) {
+            throw new IllegalArgumentException("Les honoraires ne dépassent pas 10 % du prix.");
+        }
+        return new Fee(kind, value, payer);
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
+    }
+
     /** Fourchette vide : l'estimation du dossier est retirée. */
     private boolean saveEstimate(Context c, Request r) {
+        // Les honoraires sont vérifiés avant d'écrire l'estimation : une demande refusée n'écrit
+        // rien.
+        if (fee(r) != null && c.signed() != null) {
+            throw feesOnAtlas();
+        }
         if (r.monthlyCharges() != null
                 || r.chargesIncluded() != null
                 || r.depositMonths() != null
@@ -405,6 +571,13 @@ public class DossierMandateTermsService {
         if (r.estimateLow() != null || r.estimateHigh() != null) {
             throw new IllegalArgumentException(
                     "Un mandat de location porte des conditions de location, pas une estimation.");
+        }
+        if (!blank(r.commissionKind())
+                || r.commissionValue() != null
+                || !blank(r.commissionPayer())) {
+            throw new IllegalArgumentException(
+                    "Les honoraires se saisissent sur un mandat de vente : le net vendeur ne"
+                            + " concerne pas une location.");
         }
         Annonce listing = referenceListing(c);
         if (listing == null || !AnnonceConditions.appliesTo(listing.getType())) {

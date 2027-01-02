@@ -28,7 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
  * Modules d'une agence ({@code Entitlements.check} de la spec). Sans ligne dans {@code
  * feature_flag}, un module est actif, sauf s'il figure dans {@code atlas.features.off-by-default}
  * (décision du 14/12/2026 : Coop habitat et API publique masqués au lancement) ; le super-admin
- * l'active ou le désactive au cas par cas. Le socle {@code core.*} est toujours actif.
+ * l'active ou le désactive au cas par cas. Le socle {@code core.*} est toujours actif. Un module
+ * gardé ({@link Feature#guarded()}) fait exception : sans ligne, il est fermé, même absent de la
+ * liste, tant que sa clé n'est pas dans {@code atlas.features.guarded-open}.
  *
  * <p>Un module doit aussi être inclus dans le niveau de l'agence ({@link PlanFeatures}, grille du
  * 2026-12-29) : allumé mais hors de son niveau, il reste coupé, avec un message qui dit à partir de
@@ -60,6 +62,10 @@ public class EntitlementService {
 
     private final FeatureFlagRepository repository;
     private final Set<String> offByDefault;
+
+    /** Modules gardés ouverts sans ligne : vide en production, rempli pour les tests. */
+    private final Set<String> guardedOpen;
+
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
     /**
@@ -71,23 +77,40 @@ public class EntitlementService {
         this(repository, offByDefault, null);
     }
 
+    public EntitlementService(
+            FeatureFlagRepository repository, String offByDefault, AgencyPlan agencyPlan) {
+        this(repository, offByDefault, "", agencyPlan);
+    }
+
     @Autowired
     public EntitlementService(
             FeatureFlagRepository repository,
             @Value("${atlas.features.off-by-default:}") String offByDefault,
+            @Value("${atlas.features.guarded-open:}") String guardedOpen,
             AgencyPlan agencyPlan) {
         this.repository = repository;
         this.agencyPlan = agencyPlan;
-        this.offByDefault =
-                Arrays.stream(offByDefault.split(","))
-                        .map(String::trim)
-                        .filter(k -> !k.isEmpty())
-                        .collect(Collectors.toUnmodifiableSet());
+        this.offByDefault = keys(offByDefault);
+        this.guardedOpen = keys(guardedOpen);
     }
 
     /** État d'un module pour une agence qui n'a pas de ligne {@code feature_flag} à son nom. */
     public boolean enabledByDefault(Feature feature) {
-        return feature.core() || !offByDefault.contains(feature.key());
+        if (feature.core()) {
+            return true;
+        }
+        if (offByDefault.contains(feature.key())) {
+            return false;
+        }
+        // Module gardé : fermé tant que personne n'a écrit sa clé pour l'ouvrir.
+        return !feature.guarded() || guardedOpen.contains(feature.key());
+    }
+
+    private static Set<String> keys(String list) {
+        return Arrays.stream((list == null ? "" : list).split(","))
+                .map(String::trim)
+                .filter(k -> !k.isEmpty())
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     @Transactional(readOnly = true)

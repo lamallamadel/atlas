@@ -1,3 +1,19 @@
+# Changelog — dossiers-par-type-suites-lots-1-9-2027-01-01
+
+- Liste des dossiers, sans type choisi : les puces d'état viennent du serveur et disent le mot de l'étape. « Nouveau », « Qualifié », « Gagné », « Perdu » remplacent « Nouveaux », « Qualifiés », « Gagnés », « Perdus ».
+- Tableau des dossiers, sans type choisi : les six colonnes viennent du serveur. Sans réponse, le tableau le dit et propose « Réessayer ».
+- Tableau des dossiers : chaque carte porte un bouton « Déplacer ». Au clavier, il ouvre la liste des autres colonnes ; les flèches la parcourent, Entrée choisit, Échap referme. Le passage suit les règles du glisser-déposer, et le focus reste sur la carte.
+- Fenêtre « Exporter » : elle s'ouvre sur le type et l'étape que la liste montre. Deux listes, « Type de dossier » et « Étape », permettent d'en changer avant de télécharger.
+- Fiche d'un mandat de vente conclu sur papier ou verbalement : la fenêtre « Estimation et honoraires » propose « Honoraires du mandat » (pourcentage du prix ou montant fixe, à la charge de qui). La carte « Prix et positionnement » écrit alors les honoraires et le net vendeur. Sans eux, elle dit : « Honoraires non renseignés : sans eux, le net vendeur ne se calcule pas. »
+- Un mandat signé sur Atlas garde les honoraires du mandat : ils ne se saisissent pas dans le dossier.
+- Fiche d'un mandat de location : nouvelle carte « Candidat retenu ». L'agent relie le mandat au dossier du locataire que le bailleur retient ; la carte montre ses pièces reçues et celles qui manquent, avec un lien vers son dossier.
+- La carte dit ce qu'il en est de l'étape « Dossier complet » : prête quand toutes les pièces sont reçues, à regarder quand le mandat y est passé avec des pièces manquantes ou sans candidat. Elle ne bloque aucun passage.
+- Un agent qui n'a pas le droit de lire le dossier du candidat lit seulement qu'un candidat est retenu. L'historique du mandat ne nomme pas le candidat.
+- Rapport « Parcours » : la location a ses propres étapes, « Candidature » et « Accord du bailleur », à côté de « Offre » et « Compromis ».
+- Accueil, rapports et visite guidée : « Rendez-vous » est écrit en toutes lettres.
+- Financement et solvabilité : le module reste fermé tant qu'il n'est pas ouvert exprès, même si la liste des modules coupés par défaut l'oublie sur un serveur.
+- Base : V280 (`dossier_mandate_fee`) et V281 (`dossier_retained_candidate`), à passer à la main en production avant le déploiement. Aucune donnée existante n'est modifiée.
+- API : `GET /api/v1/learning/journey` rend neuf étapes au lieu de sept ; un client qui lisait les étapes par leur rang doit les lire par leur clé.
 # Changelog — agents-ia-sf33-lot-4-3-3-ouverture-par-defaut-2027-01-01
 
 - L'estimation du bien est ouverte à toutes les agences : `module.agent.valuation` sort de la liste des modules coupés par défaut. La fusion est faite le 2027-01-01 à la demande d'Adel, sans attendre la semaine des agences pilotes prévue par D-AGT-24.

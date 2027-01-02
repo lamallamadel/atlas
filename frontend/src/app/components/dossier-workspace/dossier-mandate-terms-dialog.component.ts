@@ -15,7 +15,7 @@ export interface DossierMandateTermsDialogData {
   terms: DossierMandateTermsView;
 }
 
-type Field = 'estimateLow' | 'estimateHigh' | 'monthlyCharges' | 'depositMonths' | 'minLeaseMonths';
+type Field = 'estimateLow' | 'estimateHigh' | 'monthlyCharges' | 'depositMonths' | 'minLeaseMonths' | 'commissionValue' | 'commissionPayer';
 
 /** Un champ de nombre laissé vide vaut « non renseigné » ; le navigateur rend un nombre ou rien. */
 function number(value: number | string | null | undefined): number | null {
@@ -27,6 +27,10 @@ function number(value: number | string | null | undefined): number | null {
 /**
  * Saisie de l'estimation de l'agence (mandat de vente) ou des conditions de location (mandat de
  * location), SF-03 EX-CRM-070 et 073. Les conditions s'écrivent sur l'annonce du bien.
+ *
+ * Mandat de vente conclu sur papier ou verbalement : ses honoraires se saisissent ici aussi
+ * (EX-CRM-086), pour que la carte calcule le net vendeur. Ceux d'un mandat signé sur Atlas se
+ * lisent sur le mandat : les champs ne sont alors pas proposés.
  */
 @Component({
   selector: 'app-dossier-mandate-terms-dialog',
@@ -42,6 +46,18 @@ function number(value: number | string | null | undefined): number | null {
           <ds-input label="Estimation basse (MAD)" type="number" name="estimateLow" [(ngModel)]="estimateLow" [error]="errors().estimateLow ?? null"></ds-input>
           <ds-input label="Estimation haute (MAD)" type="number" name="estimateHigh" [(ngModel)]="estimateHigh" [error]="errors().estimateHigh ?? null"></ds-input>
           <p class="dt-muted">L’estimation saisie ici reste dans le dossier : le propriétaire ne la voit pas. Videz les deux champs pour la retirer.</p>
+          @if (feesEditable) {
+            <fieldset class="dt-group">
+              <legend>Honoraires du mandat</legend>
+              <ds-select label="Honoraires" name="commissionKind" [options]="kinds" [(ngModel)]="commissionKind"></ds-select>
+              @if (commissionKind) {
+                <ds-input [label]="commissionKind === 'PERCENT' ? 'Taux (% du prix)' : 'Montant (MAD)'" type="number" name="commissionValue"
+                  [(ngModel)]="commissionValue" [error]="errors().commissionValue ?? null"></ds-input>
+                <ds-select label="À la charge de" name="commissionPayer" [options]="payers" [(ngModel)]="commissionPayer" [error]="errors().commissionPayer ?? null"></ds-select>
+              }
+              <p class="dt-muted">Pour un mandat signé sur papier ou conclu verbalement : reprenez les honoraires convenus avec le propriétaire. Ils servent au calcul du net vendeur et restent dans le dossier.</p>
+            </fieldset>
+          }
         } @else {
           <ds-input label="Charges mensuelles (MAD)" type="number" name="monthlyCharges" [(ngModel)]="monthlyCharges" [error]="errors().monthlyCharges ?? null"></ds-input>
           <ds-select label="Charges comprises" name="chargesIncluded" [options]="tri" [(ngModel)]="chargesIncluded"></ds-select>
@@ -62,6 +78,8 @@ function number(value: number | string | null | undefined): number | null {
     .dt-form { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
     .dt-muted { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ds-text-muted); }
     .dt-error { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ds-error); }
+    .dt-group { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; margin: 0; padding: var(--ds-space-4) 0 0; border: 0; border-top: 1px solid var(--ds-divider); }
+    .dt-group legend { padding: 0; font-size: 14px; font-weight: 700; color: var(--ds-marine); }
   `],
 })
 export class DossierMandateTermsDialogComponent {
@@ -70,7 +88,20 @@ export class DossierMandateTermsDialogComponent {
   private readonly api = inject(DossierMandateTermsApiService);
 
   readonly sale = this.data.terms.kind === 'SALE';
-  readonly title = this.sale ? 'Estimation de l’agence' : TERMS_WORDING.RENT.title;
+  /** Vente sans mandat signé sur Atlas : les honoraires se saisissent dans le dossier. */
+  readonly feesEditable = this.sale && !!this.data.terms.fees?.editable;
+  readonly title = !this.sale ? TERMS_WORDING.RENT.title : this.feesEditable ? 'Estimation et honoraires' : 'Estimation de l’agence';
+  readonly kinds: DsSelectOption[] = [
+    { value: '', label: 'Non renseignés' },
+    { value: 'PERCENT', label: 'Pourcentage du prix' },
+    { value: 'FLAT', label: 'Montant fixe' },
+  ];
+  readonly payers: DsSelectOption[] = [
+    { value: '', label: 'À préciser' },
+    { value: 'SELLER', label: 'Propriétaire' },
+    { value: 'BUYER', label: 'Acquéreur' },
+    { value: 'SHARED', label: 'Partagés entre les deux' },
+  ];
   readonly tri: DsSelectOption[] = [
     { value: '', label: 'Non précisé' },
     { value: 'yes', label: 'Oui' },
@@ -85,6 +116,9 @@ export class DossierMandateTermsDialogComponent {
   depositMonths: number | string | null = this.data.terms.conditions?.depositMonths ?? null;
   minLeaseMonths: number | string | null = this.data.terms.conditions?.minLeaseMonths ?? null;
   availableFrom: string = this.data.terms.conditions?.availableFrom ?? '';
+  commissionKind: string = this.data.terms.fees?.commissionKind ?? '';
+  commissionValue: number | string | null = this.data.terms.fees?.commissionValue ?? null;
+  commissionPayer: string = this.data.terms.fees?.commissionPayer ?? '';
 
   readonly saving = signal(false);
   readonly error = signal('');
@@ -93,7 +127,7 @@ export class DossierMandateTermsDialogComponent {
   save(): void {
     if (this.saving()) return;
     const request = this.request();
-    const errors = this.sale ? this.estimateErrors(request) : this.conditionErrors(request);
+    const errors = this.sale ? { ...this.estimateErrors(request), ...this.feeErrors(request) } : this.conditionErrors(request);
     this.errors.set(errors);
     if (Object.keys(errors).length) return;
     this.saving.set(true);
@@ -108,7 +142,19 @@ export class DossierMandateTermsDialogComponent {
   }
 
   private request(): DossierMandateTermsRequest {
-    if (this.sale) return { estimateLow: number(this.estimateLow), estimateHigh: number(this.estimateHigh) };
+    if (this.sale) {
+      const estimate = { estimateLow: number(this.estimateLow), estimateHigh: number(this.estimateHigh) };
+      // Honoraires d'un mandat signé sur Atlas : ils ne partent pas, le serveur les refuserait.
+      if (!this.feesEditable) return estimate;
+      // « Non renseignés » retire les trois champs ensemble.
+      if (!this.commissionKind) return { ...estimate, commissionKind: null, commissionValue: null, commissionPayer: null };
+      return {
+        ...estimate,
+        commissionKind: this.commissionKind as 'PERCENT' | 'FLAT',
+        commissionValue: number(this.commissionValue),
+        commissionPayer: (this.commissionPayer || null) as 'SELLER' | 'BUYER' | 'SHARED' | null,
+      };
+    }
     return {
       monthlyCharges: number(this.monthlyCharges),
       chargesIncluded: this.chargesIncluded === '' ? null : this.chargesIncluded === 'yes',
@@ -128,6 +174,18 @@ export class DossierMandateTermsDialogComponent {
     if (high === null) errors.estimateHigh = 'Indiquez aussi l’estimation haute.';
     else if (high <= 0) errors.estimateHigh = 'L’estimation haute doit être un montant positif.';
     else if (low !== null && low > high) errors.estimateHigh = 'L’estimation haute ne peut pas être sous l’estimation basse.';
+    return errors;
+  }
+
+  /** Les mêmes bornes que le serveur : un montant positif, un taux de 10 % au plus, qui les paie. */
+  private feeErrors(r: DossierMandateTermsRequest): Partial<Record<Field, string>> {
+    const errors: Partial<Record<Field, string>> = {};
+    if (!this.feesEditable || !r.commissionKind) return errors;
+    const value = r.commissionValue ?? null;
+    if (value === null) errors.commissionValue = r.commissionKind === 'PERCENT' ? 'Indiquez le taux des honoraires.' : 'Indiquez le montant des honoraires.';
+    else if (value <= 0) errors.commissionValue = 'Les honoraires doivent être positifs.';
+    else if (r.commissionKind === 'PERCENT' && value > 10) errors.commissionValue = 'Le taux ne peut pas dépasser 10 %.';
+    if (!r.commissionPayer) errors.commissionPayer = 'Indiquez qui paie les honoraires.';
     return errors;
   }
 

@@ -6,6 +6,7 @@
         <ds-kanban-column
           [column]="col"
           [connectedTo]="kanbanConnectedLists"
+          [moveTargets]="moveTargets"
           [loading]="false"
           [loadingMore]="loadingMore() === col.id"
           (loadMore)="loadMore.emit(col.id)"

@@ -117,8 +117,8 @@ import { formatRate } from '../../services/win-loss-api.service';
                 </li>
               }
             </ol>
-            @if (hasMandateSteps()) {
-              <p class="jr-note">Offre ou candidature, compromis ou accord du bailleur : suivis dans les dossiers de mandat seulement ({{ mandateBase() }} sur la période). Les dossiers d'achat ou de location passent de la visite à la signature.</p>
+            @if (branchNote(); as note) {
+              <p class="jr-note">{{ note }}</p>
             }
           </ds-card>
 
@@ -270,8 +270,27 @@ export class JourneyComponent implements OnInit {
     return out;
   });
 
-  readonly hasMandateSteps = computed(() => (this.data()?.steps ?? []).some(s => s.key === 'OFFER' || s.key === 'COMPROMISE'));
-  readonly mandateBase = computed(() => this.data()?.steps.find(s => s.key === 'OFFER' || s.key === 'COMPROMISE')?.base ?? 0);
+  /**
+   * Étapes propres à un parcours (SF-03 EX-CRM-090) : une phrase par parcours présent sur la
+   * période, avec le nombre de dossiers sur lequel ses étapes sont calculées.
+   */
+  readonly branchNote = computed(() => {
+    const steps = this.data()?.steps ?? [];
+    const base = (...keys: string[]) => steps.find(s => keys.includes(s.key))?.base;
+    const sale = base('OFFER', 'COMPROMISE');
+    const rent = base('APPLICATION', 'LANDLORD_APPROVAL');
+    const notes: string[] = [];
+    if (sale !== undefined) {
+      notes.push(`Offre et compromis : suivis dans les mandats de vente seulement (${sale} sur la période).`);
+    }
+    if (rent !== undefined) {
+      notes.push(`Candidature et accord du bailleur : suivis dans les mandats de location seulement (${rent} sur la période).`);
+    }
+    if (notes.length) {
+      notes.push('Les dossiers d’achat ou de location passent de la visite à la signature.');
+    }
+    return notes.join(' ');
+  });
 
   readonly sinceLabel = computed(() => {
     const since = this.data()?.since;

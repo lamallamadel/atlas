@@ -111,12 +111,12 @@ export class GuidedTourService {
       buttons: [this.makeBtnSkip(t), this.makeBtnNext(t, 'Commencer')],
     });
     t.addStep({ id: 'kpis', title: '📊 Indicateurs clés',
-      text: `<p>Ces cartes affichent vos <strong>KPIs en temps réel</strong> : dossiers actifs, relances, RDV et volume signé.</p>`,
+      text: `<p>Ces cartes affichent vos <strong>KPIs en temps réel</strong> : dossiers actifs, relances, rendez-vous et volume signé.</p>`,
       attachTo: { element: '[data-tour="kpis"], .kpi-row', on: 'bottom' as const },
       buttons: [this.makeBtnBack(t), this.makeBtnNext(t)],
     });
     t.addStep({ id: 'kanban', title: '🏗️ Pipeline Kanban',
-      text: `<p>Visualisez et faites glisser vos dossiers entre colonnes : <em>Nouveau → Qualification → Qualifié → RDV → Gagné</em>.</p>`,
+      text: `<p>Visualisez et faites glisser vos dossiers entre colonnes : <em>Nouveau → Qualification → Qualifié → Rendez-vous → Gagné</em>.</p>`,
       attachTo: { element: '[data-tour="kanban"], app-kanban-board', on: 'top' as const },
       buttons: [this.makeBtnBack(t), this.makeBtnNext(t)],
     });

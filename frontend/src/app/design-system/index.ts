@@ -54,7 +54,7 @@ export { FilterBarComponent }        from './patterns/filter-bar/filter-bar.comp
 export { EntityDetailLayoutComponent } from './patterns/entity-detail-layout/entity-detail-layout.component';
 export { MessagingThreadComponent }  from './patterns/messaging-thread/messaging-thread.component';
 export { TimelineComponent }         from './patterns/timeline/timeline.component';
-export { KanbanColumnComponent }     from './patterns/kanban-column/kanban-column.component';
+export { KanbanColumnComponent, dsKanbanCardElementId } from './patterns/kanban-column/kanban-column.component';
 export { WeekGridComponent }         from './patterns/week-grid/week-grid.component';
 export { StageStepperComponent }     from './patterns/stage-stepper/stage-stepper.component';
 export { DsChoiceCardsComponent }    from './patterns/choice-cards/choice-cards.component';
@@ -66,7 +66,7 @@ export { CallStageComponent }        from './patterns/call-stage/call-stage.comp
 
 export type { DsCallControlTone } from './patterns/call-control/call-control.component';
 export type { DsFilterOption } from './patterns/filter-bar/filter-bar.component';
-export type { DsKanbanCard, DsKanbanColumn, DsKanbanDropEvent } from './patterns/kanban-column/kanban-column.component';
+export type { DsKanbanCard, DsKanbanColumn, DsKanbanDropEvent, DsKanbanMoveTarget } from './patterns/kanban-column/kanban-column.component';
 export type { WeekGridEvent, WeekGridEventType, WeekGridClickEvent } from './patterns/week-grid/week-grid.component';
 export type { DsTimelineEvent } from './patterns/timeline/timeline.component';
 export type { DsStage } from './patterns/stage-stepper/stage-stepper.component';

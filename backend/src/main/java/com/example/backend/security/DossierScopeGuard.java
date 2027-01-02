@@ -105,6 +105,8 @@ public class DossierScopeGuard implements PostLoadEventListener, PreInsertEventL
                     com.example.backend.pieces.DossierPieceSeenEntity.class,
                     com.example.backend.dossierfinance.DossierFinanceEntity.class,
                     com.example.backend.dossiermandate.DossierMandateEstimateEntity.class,
+                    com.example.backend.dossiermandate.DossierMandateFeeEntity.class,
+                    com.example.backend.dossiermandate.DossierRetainedCandidateEntity.class,
                     WorkflowTransition.class);
 
     /** Personnes, clients, comptes et ce qui peut n'avoir aucun dossier (ADR 0015). */

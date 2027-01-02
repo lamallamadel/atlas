@@ -166,7 +166,7 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
     const rows = Array.from(fixture.nativeElement.querySelectorAll('.dossier-row')).map(e => text(e as Element));
     expect(rows[0]).toContain('En qualification');
-    expect(rows[1]).toContain('RDV');
+    expect(rows[1]).toContain('Rendez-vous');
     expect(rows.join(' ')).not.toContain('QUALIFYING');
     expect(component.getDossierBadgeStatus('QUALIFYING')).toBe('qualification');
     expect(component.getDossierBadgeStatus('QUALIFIED')).toBe('qualification');

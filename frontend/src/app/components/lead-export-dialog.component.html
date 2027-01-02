@@ -12,9 +12,17 @@
       
       <div class="ds-form-stack">
         <ds-select
-          label="Filtrer par statut"
-          [options]="statusOptions"
-          [(ngModel)]="statusFilter"
+          label="Type de dossier"
+          [options]="typeOptions"
+          [ngModel]="typeFilter"
+          (ngModelChange)="onTypeChange($event)"
+          prefixIcon="folder">
+        </ds-select>
+
+        <ds-select
+          label="Étape"
+          [options]="stageOptions"
+          [(ngModel)]="stageFilter"
           prefixIcon="filter">
         </ds-select>
 

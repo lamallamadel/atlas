@@ -34,6 +34,12 @@ const clean = (label: string) => label.replace(/\s*\(Legacy\)\s*$/i, '').trim();
 /** Libellé d'une étape : celui de l'agence, sinon celui que le serveur crée par défaut, sinon le code. */
 export const stageLabel = (code: string): string => agency()[code] ?? DEFAULTS[code] ?? code;
 
+/**
+ * Libellé d'un état commun à tous les types (SF-03 R-CRM-11) : le mot du référentiel de l'agence
+ * s'il existe, sinon celui que le serveur donne avec l'état. Aucune liste n'est tenue ici.
+ */
+export const commonStateLabel = (state: { status: string; label: string }): string => agency()[state.status] ?? state.label;
+
 /** Reçoit le référentiel `CASE_STATUS` de l'agence. Une ligne sans libellé ne remplace rien. */
 export function setAgencyStageLabels(items: readonly { code: string; label?: string | null }[]): void {
   const labels: Record<string, string> = {};

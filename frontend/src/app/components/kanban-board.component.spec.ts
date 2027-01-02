@@ -10,6 +10,16 @@ import {
   DossierStatus} from '../services/dossier-api.service';
 import { DsToastService } from '../design-system';
 
+/** Les états communs tels que le serveur les donne (`GET /api/v1/dossiers/facets`). */
+const COMMON_STATES = [
+  { status: 'NEW', statusCode: 'CRM_NEW', label: 'Nouveau', stage: 'OPEN' },
+  { status: 'QUALIFYING', statusCode: 'CRM_QUALIFYING', label: 'En qualification', stage: 'OPEN' },
+  { status: 'QUALIFIED', statusCode: 'CRM_QUALIFIED', label: 'Qualifié', stage: 'OPEN' },
+  { status: 'APPOINTMENT', statusCode: 'CRM_VISIT_PLANNED', label: 'Rendez-vous', stage: 'OPEN' },
+  { status: 'WON', statusCode: 'CRM_CLOSED_WON', label: 'Gagné', stage: 'WON' },
+  { status: 'LOST', statusCode: 'CRM_CLOSED_LOST', label: 'Perdu', stage: 'LOST' },
+];
+
 describe('KanbanBoardComponent', () => {
   let component: KanbanBoardComponent;
   let fixture: ComponentFixture<KanbanBoardComponent>;
@@ -34,6 +44,7 @@ describe('KanbanBoardComponent', () => {
 
     fixture = TestBed.createComponent(KanbanBoardComponent);
     component = fixture.componentInstance;
+    fixture.componentRef.setInput('commonStates', COMMON_STATES);
   });
 
   it('should create', () => {
@@ -249,6 +260,46 @@ describe('KanbanBoardComponent', () => {
     expect(component.dsKanbanColumns.map(c => c.label)).toEqual(['Nouveau', 'En qualification', 'Qualifié', 'Rendez-vous', 'Gagné', 'Perdu']);
   });
 
+  describe('R-CRM-11 : les états communs se lisent sur le serveur', () => {
+    it('tant que le serveur ne les a pas donnés, le tableau n’invente aucune colonne', () => {
+      fixture.componentRef.setInput('commonStates', []);
+      component.ngOnInit();
+      expect(component.dsKanbanColumns).toEqual([]);
+    });
+
+    it('les colonnes, leur ordre et leurs libellés sont ceux du serveur, et arrivent après coup', () => {
+      fixture.componentRef.setInput('commonStates', []);
+      fixture.componentRef.setInput('dossiers', [{ id: 4, status: 'WAITING', statusCode: 'CRM_WAITING', orgId: 'test', leadName: 'Nadia' } as any]);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('commonStates', [
+        { status: 'WON', statusCode: 'CRM_CLOSED_WON', label: 'Signé', stage: 'WON' },
+        { status: 'WAITING', statusCode: 'CRM_WAITING', label: 'En attente', stage: 'OPEN' },
+      ]);
+      fixture.detectChanges();
+      expect(component.dsKanbanColumns.map(c => [c.id, c.label, c.color])).toEqual([
+        ['WON', 'Signé', 'success'],
+        // État que l'écran ne connaît pas : il a quand même sa colonne, au libellé du serveur.
+        ['WAITING', 'En attente', 'neutral'],
+      ]);
+      expect(component.dsKanbanColumns[1].cards.map(c => c.id)).toEqual([4]);
+    });
+
+    it('un passage vise l’étape que le serveur donne pour l’état, et non un code tenu par l’écran', async () => {
+      fixture.componentRef.setInput('commonStates', [
+        COMMON_STATES[0],
+        { status: 'APPOINTMENT', statusCode: 'CRM_MEETING_BOOKED', label: 'Rendez-vous', stage: 'OPEN' },
+      ]);
+      fixture.componentRef.setInput('dossiers', [{ id: 7, status: DossierStatus.NEW, statusCode: 'CRM_NEW', caseType: 'CRM_LEAD_BUY', orgId: 'test', leadName: 'Samira' } as any]);
+      fixture.detectChanges();
+      mockDossierService.transitions.mockReturnValue(of({ transitions: [
+        { statusCode: 'CRM_VISIT_PLANNED', label: 'Visite planifiée', stage: 'OPEN', requires: [], reasons: [] },
+        { statusCode: 'CRM_MEETING_BOOKED', label: 'Rendez-vous pris', stage: 'OPEN', requires: [], reasons: [] },
+      ] }));
+      await component.onKanbanCardDropped({ card: { id: 7, title: 'Samira' } as any, fromColumn: 'NEW', toColumn: 'APPOINTMENT', newIndex: 0 });
+      expect(mockDossierService.changeStatus).toHaveBeenCalledWith(7, { statusCode: 'CRM_MEETING_BOOKED' });
+    });
+  });
+
   it('should apply quick filter', () => {
     fixture.componentRef.setInput('dossiers', [
       {
@@ -320,7 +371,7 @@ describe('KanbanBoardComponent', () => {
       expect(card.markIcon).toBe('building');
     });
 
-    it('retirer le type rend les six colonnes communes', () => {
+    it('retirer le type rend les colonnes communes données par le serveur', () => {
       byType();
       fixture.componentRef.setInput('stages', []);
       fixture.detectChanges();
@@ -418,6 +469,58 @@ describe('KanbanBoardComponent', () => {
       await drop('CRM_ON_HOLD');
       expect(mockDossierService.changeStatus).not.toHaveBeenCalled();
       expect(cardsOf('CRM_ON_HOLD')).toEqual([8]);
+    });
+
+    describe('EX-CRM-084 : déplacer une carte sans la souris', () => {
+      const el = () => fixture.nativeElement as HTMLElement;
+      const cardEl = (id: number) => el().querySelector<HTMLElement>(`[id="dsk-card-${id}"]`)!;
+      const openMenu = (id = 7) => { cardEl(id).querySelector<HTMLButtonElement>('.dsk-card__move')!.click(); fixture.detectChanges(); };
+      const items = () => Array.from(el().querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+      const settled = async () => { await fixture.whenStable(); await new Promise(r => setTimeout(r)); fixture.detectChanges(); };
+
+      beforeEach(() => document.body.appendChild(fixture.nativeElement));
+      afterEach(() => fixture.nativeElement.remove());
+
+      it('« Déplacer » propose les autres étapes du type, sauf celle sortie du workflow', () => {
+        byType();
+        expect(cardEl(7).querySelector('.dsk-card__move')!.getAttribute('aria-label')).toBe('Déplacer Samira');
+        openMenu();
+        expect(items().map(i => i.textContent!.trim())).toEqual(['Mandat signé', 'Négo en cours', 'Gagné', 'Perdu']);
+      });
+
+      it('choisir une étape suit les règles d’un dépôt : le passage part, la carte change de colonne et garde le focus', async () => {
+        byType();
+        moves(option('CRM_MANDATE_SIGNED', 'Mandat signé'));
+        mockDossierService.changeStatus.mockReturnValue(of({ id: 7, statusCode: 'CRM_MANDATE_SIGNED', orgId: 'test' }));
+        // Comme dans l'application : l'écran se redessine dès que le passage est enregistré.
+        fixture.autoDetectChanges(true);
+        openMenu();
+        items()[0].click();
+        await settled();
+        expect(mockDossierService.changeStatus).toHaveBeenCalledWith(7, { statusCode: 'CRM_MANDATE_SIGNED' });
+        expect(cardsOf('CRM_MANDATE_SIGNED')).toEqual([7]);
+        expect(document.activeElement).toBe(cardEl(7));
+      });
+
+      it('CA-CRM-46 : un passage non permis est refusé comme au dépôt, et le focus revient sur la carte restée en place', async () => {
+        byType();
+        moves(option('CRM_MANDATE_SIGNED', 'Mandat signé'));
+        openMenu();
+        items()[1].click();
+        await settled();
+        expect(mockDossierService.changeStatus).not.toHaveBeenCalled();
+        expect(mockToastService.warning).toHaveBeenCalledWith(
+          'Passage non permis : de « Mandat à signer » vers « Négo en cours ». Étapes possibles : Mandat signé.');
+        expect(cardsOf('CRM_MANDATE_PENDING')).toEqual([7]);
+        expect(document.activeElement).toBe(cardEl(7));
+      });
+
+      it('sans type, le menu propose les états communs donnés par le serveur', () => {
+        fixture.componentRef.setInput('dossiers', [{ id: 7, status: DossierStatus.NEW, statusCode: 'CRM_NEW', caseType: 'CRM_LEAD_BUY', orgId: 'test', leadName: 'Samira' } as any]);
+        fixture.detectChanges();
+        openMenu();
+        expect(items().map(i => i.textContent!.trim())).toEqual(['En qualification', 'Qualifié', 'Rendez-vous', 'Gagné', 'Perdu']);
+      });
     });
 
     describe('colonnes communes', () => {

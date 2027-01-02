@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, EventEmitter, Input, Output, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, Output, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   CdkDragDrop,
@@ -63,13 +63,31 @@ export interface DsKanbanDropEvent {
   fromColumn: DsKanbanStatus;
   toColumn: DsKanbanStatus;
   newIndex: number;
+  /**
+   * La carte a été déplacée par son menu « Déplacer », et non glissée : elle n'a pas bougé à
+   * l'écran. Le parent la place, puis lui rend le focus avec `dsKanbanCardElementId`.
+   */
+  fromMenu?: boolean;
 }
+
+/** Une colonne où le menu « Déplacer » d'une carte peut l'envoyer. */
+export interface DsKanbanMoveTarget {
+  id: DsKanbanStatus;
+  label: string;
+}
+
+/** Identifiant de l'élément d'une carte, pour lui rendre le focus après un déplacement au menu. */
+export const dsKanbanCardElementId = (cardId: string | number): string => 'dsk-card-' + cardId;
 
 /**
  * ds-kanban-column — Colonne Kanban Atlasia DS.
  *
  * Chaque colonne est une `CdkDropList` connectée aux autres via `[cdkDropListConnectedTo]`.
  * Le composant parent (ds-kanban-board ou page) gère les connexions entre colonnes.
+ *
+ * Sans la souris : avec `[moveTargets]`, chaque carte porte un bouton « Déplacer » qui liste les
+ * autres colonnes (flèches, Origine, Fin, Échap). Choisir une colonne émet `cardDropped`, comme
+ * un dépôt : le parent n'a qu'un seul chemin pour décider si le déplacement est permis.
  *
  * Usage :
  * ```html
@@ -141,6 +159,7 @@ export interface DsKanbanDropEvent {
             class="dsk-card"
             cdkDrag
             [cdkDragData]="card"
+            [attr.id]="cardElementId(card.id)"
             [attr.tabindex]="0"
             [attr.role]="'article'"
             [attr.aria-label]="card.title"
@@ -200,8 +219,40 @@ export interface DsKanbanDropEvent {
                       size="sm">
                     </ds-avatar>
                   }
+                  @if (targets.length) {
+                    <!-- Le clic et Entrée restent au bouton : ils n'ouvrent pas la carte. -->
+                    <button
+                      type="button"
+                      class="dsk-card__move"
+                      aria-haspopup="menu"
+                      [attr.aria-expanded]="menuCard === card.id"
+                      [attr.aria-label]="'Déplacer ' + card.title"
+                      title="Déplacer"
+                      (click)="toggleMenu(card, $event)"
+                      (keydown.enter)="$event.stopPropagation()">
+                      <ds-icon name="arrow-right" [size]="16" aria-hidden="true"></ds-icon>
+                    </button>
+                  }
                 </div>
               </div>
+
+              @if (menuCard === card.id) {
+                <div
+                  class="dsk-card__menu"
+                  role="menu"
+                  tabindex="-1"
+                  [attr.aria-label]="'Déplacer ' + card.title + ' vers'"
+                  (click)="$event.stopPropagation()"
+                  (keydown)="onMenuKeydown($event, card)"
+                  (focusout)="onMenuFocusOut($event)">
+                  <span class="dsk-card__menu-title" aria-hidden="true">Déplacer vers</span>
+                  @for (target of targets; track target.id) {
+                    <button type="button" role="menuitem" class="dsk-card__menu-item" tabindex="-1" (click)="moveCard(card, target)">
+                      {{ target.label }}
+                    </button>
+                  }
+                </div>
+              }
             </div>
 
             <!-- Placeholder drag -->
@@ -218,12 +269,22 @@ export interface DsKanbanDropEvent {
 })
 export class KanbanColumnComponent implements AfterViewInit {
   private readonly scrollDispatcher = inject(ScrollDispatcher);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly changes = inject(ChangeDetectorRef);
   @ViewChild(CdkDropList) private dropList?: CdkDropList<DsKanbanCard[]>;
 
   @Input() column!: DsKanbanColumn;
   @Input() connectedTo: string[] = [];
   @Input() loading = false;
   @Input() loadingMore = false;
+  /**
+   * Colonnes du tableau, dans leur ordre : le menu « Déplacer » d'une carte propose les autres.
+   * Vide : aucune carte ne porte le bouton (colonne seule, tableau en lecture).
+   */
+  @Input() moveTargets: DsKanbanMoveTarget[] = [];
+  /** Carte dont le menu « Déplacer » est ouvert. */
+  menuCard: string | number | null = null;
+  readonly cardElementId = dsKanbanCardElementId;
   readonly skeletonItems = [1, 2, 3];
   /** Pas du défilement automatique, en pixels par image : 8 fait passer une colonne en moins d'une seconde (2 par défaut dans le CDK). */
   readonly autoScrollStep = 8;
@@ -243,6 +304,57 @@ export class KanbanColumnComponent implements AfterViewInit {
     const parents = this.scrollDispatcher.getAncestorScrollContainers(list.element)
       .map(scrollable => scrollable.getElementRef().nativeElement as HTMLElement);
     if (parents.length) list._dropListRef.withScrollableParents(parents);
+  }
+
+  /** Colonnes où une carte de celle-ci peut être envoyée. */
+  get targets(): DsKanbanMoveTarget[] { return this.moveTargets.filter(t => t.id !== this.column.id); }
+
+  toggleMenu(card: DsKanbanCard, event: Event): void {
+    event.stopPropagation();
+    if (this.menuCard === card.id) { this.closeMenu(card); return; }
+    this.menuCard = card.id;
+    // Le menu vient d'être créé : le focus passe à sa première colonne.
+    this.changes.detectChanges();
+    this.menuItems()[0]?.focus();
+  }
+
+  /** Flèches, Origine et Fin parcourent les colonnes ; Échap referme et rend le focus au bouton. */
+  onMenuKeydown(event: KeyboardEvent, card: DsKanbanCard): void {
+    // Entrée et Espace activent la colonne choisie, sans ouvrir la carte.
+    event.stopPropagation();
+    const items = this.menuItems();
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const go = (index: number) => { event.preventDefault(); items[(index + items.length) % items.length]?.focus(); };
+    switch (event.key) {
+      case 'ArrowDown': go(at + 1); break;
+      case 'ArrowUp': go(at - 1); break;
+      case 'Home': go(0); break;
+      case 'End': go(items.length - 1); break;
+      case 'Escape': event.preventDefault(); this.closeMenu(card); break;
+    }
+  }
+
+  /** Le focus quitte le menu (Tab, clic ailleurs) : il se referme. */
+  onMenuFocusOut(event: FocusEvent): void {
+    const menu = event.currentTarget as HTMLElement;
+    const next = event.relatedTarget as Node | null;
+    if (next && (menu.contains(next) || (next as HTMLElement).classList?.contains('dsk-card__move'))) return;
+    this.menuCard = null;
+  }
+
+  moveCard(card: DsKanbanCard, target: DsKanbanMoveTarget): void {
+    this.menuCard = null;
+    this.cardDropped.emit({ card, fromColumn: this.column.id, toColumn: target.id, newIndex: 0, fromMenu: true });
+  }
+
+  private closeMenu(card: DsKanbanCard): void {
+    this.menuCard = null;
+    this.changes.detectChanges();
+    this.host.nativeElement.querySelector<HTMLElement>(`[id="${this.cardElementId(card.id)}"] .dsk-card__move`)?.focus();
+  }
+
+  private menuItems(): HTMLElement[] {
+    return Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('.dsk-card__menu [role="menuitem"]'));
   }
 
   /** Éléments de la colonne pas encore chargés. */

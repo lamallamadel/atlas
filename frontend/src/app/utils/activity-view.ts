@@ -34,6 +34,7 @@ const TITLE: Record<string, string> = {
   PIECE_SEEN_ON_SITE: 'Pièce vue sur place', PIECE_SEEN_REMOVED: 'Mention « vue sur place » retirée',
   FINANCE_UPDATED: 'Financement ou solvabilité mis à jour', FINANCE_ERASED: 'Financement ou solvabilité effacé',
   MANDATE_TERMS_UPDATED: 'Prix et conditions du mandat mis à jour',
+  CANDIDATE_RETAINED: 'Candidat retenu', CANDIDATE_RELEASED: 'Candidat retenu retiré',
 };
 const CHANNEL: Record<string, string> = { WHATSAPP: 'WhatsApp', EMAIL: 'e-mail', SMS: 'SMS', PHONE: 'téléphone', CHAT: 'espace client', IN_APP: 'Atlas' };
 const PURPOSE: Record<string, string> = { MARKETING: 'prospection', TRANSACTIONNEL: 'suivi du dossier', PROFILING: 'profilage' };

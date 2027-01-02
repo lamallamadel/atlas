@@ -90,6 +90,8 @@ atlas:
   # webhooks, coupés par défaut en production).
   features:
     off-by-default: ""
+    # Module gardé, ouvert pour les tests seulement (SF-03 R-CRM-26).
+    guarded-open: module.dossier_finance
   billing:
     seller:
       name: Atlas Immobilier (test)

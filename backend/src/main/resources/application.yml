@@ -188,6 +188,10 @@ atlas:
   # le fait. La variable remplace toute la liste : un serveur qui la définit garde ses clés.
   features:
     off-by-default: ${ATLAS_FEATURES_OFF_BY_DEFAULT:module.coop_habitat,module.meeting,module.agent.portal,module.agent.follow_up,module.dossier_finance}
+    # Modules gardés (SF-03 R-CRM-26 : module.dossier_finance) : fermés sans ligne feature_flag,
+    # même si la liste ci-dessus les oublie. Écrire une clé ici l'ouvre à toutes les agences :
+    # à ne faire qu'après l'avis du juriste (Q4). Vide en production.
+    guarded-open: ${ATLAS_FEATURES_GUARDED_OPEN:}
   # Serveur de visio d'Atlas Meeting (LiveKit, ADR 0016, infra/livekit). Sans ces trois valeurs,
   # la salle n'est pas proposée ; réunions et absences marchent. Secret de 32 caractères au moins.
   video:

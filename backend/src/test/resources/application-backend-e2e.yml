@@ -84,3 +84,5 @@ atlas.security.mock-auth-enabled: true
 atlas:
   features:
     off-by-default: ""
+    # Module gardé, ouvert pour les tests seulement (SF-03 R-CRM-26).
+    guarded-open: module.dossier_finance
