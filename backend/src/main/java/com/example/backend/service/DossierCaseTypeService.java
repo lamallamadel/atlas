@@ -45,6 +45,7 @@ public class DossierCaseTypeService {
     private final DossierMapper dossierMapper;
     private final DossierWorkflowResolver workflows;
     private final DealConversionService deals;
+    private final DossierMatchingService matching;
     private final ActivityService activityService;
     @Nullable private final AuditEventService auditEventService;
     @Nullable private final SearchService searchService;
@@ -54,6 +55,7 @@ public class DossierCaseTypeService {
             DossierMapper dossierMapper,
             DossierWorkflowResolver workflows,
             DealConversionService deals,
+            DossierMatchingService matching,
             ActivityService activityService,
             @Autowired(required = false) @Nullable AuditEventService auditEventService,
             @Autowired(required = false) @Nullable SearchService searchService) {
@@ -61,6 +63,7 @@ public class DossierCaseTypeService {
         this.dossierMapper = dossierMapper;
         this.workflows = workflows;
         this.deals = deals;
+        this.matching = matching;
         this.activityService = activityService;
         this.auditEventService = auditEventService;
         this.searchService = searchService;
@@ -121,6 +124,7 @@ public class DossierCaseTypeService {
         Dossier saved = dossierRepository.save(dossier);
         // L'affaire déjà ouverte a été créée comme un achat par défaut : elle suit le type.
         deals.caseTypeChanged(saved);
+        matching.caseTypeChanged(saved);
 
         String actor = CurrentUser.displayName().orElse("Système");
         String description =

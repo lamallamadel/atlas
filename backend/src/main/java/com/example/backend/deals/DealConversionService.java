@@ -295,6 +295,7 @@ public class DealConversionService {
                 parties.save(party);
             }
         }
+        parties.linkPastRoles(dossier.getOrgId(), dossier.getId(), contact.getId());
     }
 
     /**
@@ -406,9 +407,10 @@ public class DealConversionService {
         if (c == null || c.isConfidential()) {
             return;
         }
-        // Une fiche qui sert ailleurs ne perd rien parce qu'un champ manque ici.
+        // Une fiche qui sert ailleurs ne perd rien parce qu'un champ manque ici. Un ancien rôle
+        // dans ce même dossier n'est pas un autre usage.
         boolean only =
-                parties.countByContact(c.getId()) <= 1
+                parties.countDossiersByContact(c.getId()) <= 1
                         && !c.getId().equals(personOf(party.getDossier()));
         set(only, name, c::setDisplayName);
         set(only, PartyIdentity.cut(party.getFirstName()), c::setFirstName);

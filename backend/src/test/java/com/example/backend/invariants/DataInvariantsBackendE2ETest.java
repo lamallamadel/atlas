@@ -75,6 +75,32 @@ class DataInvariantsBackendE2ETest extends BaseBackendE2ETest {
     }
 
     @Test
+    void pastRoleWithoutPersonOnQualifiedDossier() {
+        Dossier d = dossier(DossierStatus.QUALIFIED);
+        jdbc.update(
+                "INSERT INTO opportunity (org_id, kind, created_at, updated_at)"
+                        + " VALUES (?, 'PURCHASE', ?, ?)",
+                ORG,
+                now,
+                now);
+        Long opportunity =
+                jdbc.queryForObject(
+                        "SELECT MAX(id) FROM opportunity WHERE org_id = ?", Long.class, ORG);
+        jdbc.update(
+                "INSERT INTO partie_prenante (org_id, dossier_id, role, started_at, ended_at,"
+                        + " created_at, updated_at) VALUES (?, ?, 'BUYER', ?, ?, ?, ?)",
+                ORG,
+                d.getId(),
+                now,
+                now,
+                now,
+                now);
+        assertThat(violated()).doesNotContain("role-avec-personne");
+        jdbc.update("UPDATE dossier SET opportunity_id = ? WHERE id = ?", opportunity, d.getId());
+        assertThat(violated()).contains("role-avec-personne");
+    }
+
+    @Test
     void historyOfAnotherAgency() {
         Dossier d = dossier(DossierStatus.QUALIFIED);
         // La base refuse elle-même ce lien depuis V237.

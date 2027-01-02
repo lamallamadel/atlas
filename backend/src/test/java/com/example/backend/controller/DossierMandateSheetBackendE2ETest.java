@@ -163,6 +163,14 @@ class DossierMandateSheetBackendE2ETest extends BaseBackendE2ETest {
         assertThat(s.get("listings").size()).isEqualTo(1);
         assertThat(s.get("matchAnnonceId").asLong()).isEqualTo(flat.getId());
         assertThat(s.get("offers").asLong()).isZero();
+
+        // « Bien confié » montre le prix affiché aujourd'hui, comme la carte « Diffusion ».
+        Annonce lowered = annonces.findById(flat.getId()).orElseThrow();
+        lowered.setPrice(new BigDecimal("1050000"));
+        annonces.saveAndFlush(lowered);
+        s = sheet(amine, id);
+        assertThat(s.at("/property/price").decimalValue()).isEqualByComparingTo("1050000");
+        assertThat(s.at("/listings/0/price").decimalValue()).isEqualByComparingTo("1050000");
     }
 
     @Test

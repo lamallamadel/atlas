@@ -53,6 +53,16 @@ describe('DossierProjectComponent', () => {
     expect(text(el)).toContain('Appartement');
     expect(seen).toEqual([null, CRITERIA]);
   });
+
+  it('dossier précisé en Location : le projet est relu et la colonne des biens prévenue', () => {
+    const { fixture, seen } = create(CRITERIA);
+    const api = TestBed.inject(DossierMatchingApiService);
+    const rent = { ...CRITERIA, transactionTypes: ['RENT'] } as DossierSearchCriteria;
+    api.getCriteria = () => of(rent);
+    fixture.componentRef.setInput('caseType', 'CRM_LEAD_RENT');
+    fixture.detectChanges();
+    expect(seen).toEqual([CRITERIA, rent]);
+  });
 });
 
 describe('DossierNotesComponent', () => {
@@ -163,6 +173,14 @@ describe('DossierPropertiesComponent', () => {
     button(el, 'Voir les 4 biens')!.click();
     fixture.detectChanges();
     expect(el.querySelectorAll('.pr-item').length).toBe(4);
+  });
+
+  it('critères relus, même identiques : les biens sont cherchés de nouveau', () => {
+    const { fixture } = create(CRITERIA);
+    expect(api.matches).toHaveBeenCalledTimes(1);
+    fixture.componentRef.setInput('criteria', { ...CRITERIA });
+    fixture.detectChanges();
+    expect(api.matches).toHaveBeenCalledTimes(2);
   });
 
   it('sans projet : rien n’est cherché, et on dit quoi faire', () => {
