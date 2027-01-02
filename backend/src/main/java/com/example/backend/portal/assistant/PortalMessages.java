@@ -9,12 +9,14 @@ import java.io.ByteArrayOutputStream;
 import java.security.SecureRandom;
 import java.time.*;
 import java.util.*;
+import java.util.concurrent.Semaphore;
 import javax.imageio.ImageIO;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -26,6 +28,11 @@ public class PortalMessages {
     private final PortalAssistantService assistant;
     private final PortalAssistantCommonSettings common;
     private final int reserve;
+    private final TransactionTemplate tx;
+
+    /** Appels au modèle en même temps, au plus : au-delà, le visiteur suit le parcours guidé. */
+    private final Semaphore calls = new Semaphore(8);
+
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Proof> challenges = new LinkedHashMap<>();
 
@@ -42,13 +49,18 @@ public class PortalMessages {
 
     public record Reply(String conversation, String topic, int remaining) {}
 
+    /** Message accepté : sa place est prise et son budget réservé. */
+    private record Turn(String conversation, int remaining) {}
+
     public PortalMessages(
             JdbcTemplate db,
+            PlatformTransactionManager transactions,
             BrainClientService brain,
             PortalAssistantService assistant,
             PortalAssistantCommonSettings common,
             @Value("${atlas.portal-assistant.max-call-centimes:0}") int reserve) {
         this.db = db;
+        this.tx = new TransactionTemplate(transactions);
         this.brain = brain;
         this.assistant = assistant;
         this.common = common;
@@ -149,8 +161,12 @@ public class PortalMessages {
                 .collect(java.util.stream.Collectors.joining(" "));
     }
 
+    /**
+     * Trois temps : la place du message et le budget sont pris dans une transaction courte, le
+     * modèle est appelé sans aucun verrou, puis le sujet est noté. Les visiteurs ne s'attendent
+     * donc pas les uns les autres.
+     */
     @PostMapping("/messages")
-    @Transactional(noRollbackFor = ResponseStatusException.class)
     public Reply message(@RequestBody Request req, HttpServletRequest http) {
         String host = http.getServerName();
         String org = assistant.scope(host);
@@ -158,17 +174,61 @@ public class PortalMessages {
         if (req.question() == null || req.question().isBlank() || req.question().length() > 600)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "QUESTION_INVALID");
         String lang = "ar".equals(req.language()) ? "ar" : "fr";
-        String id = req.conversation();
-        if (id == null || id.isBlank()) {
-            Proof proof;
-            synchronized (challenges) {
-                proof = challenges.remove(req.challenge());
-            }
-            if (proof == null
-                    || !proof.org().equals(org)
-                    || !proof.expires().isAfter(Instant.now())
-                    || !proof.answer().equals(req.answer())) throw proofRequired();
+        String terms = terms(req.question());
+        boolean known = req.conversation() != null && !req.conversation().isBlank();
+        if (!known) {
+            checkProof(req, org);
             if (!cfg.ai() || !cfg.languages().contains(lang)) throw unavailable();
+        }
+        boolean ask = !terms.isEmpty();
+        if (ask && !calls.tryAcquire()) throw unavailable();
+        try {
+            Turn turn =
+                    tx.execute(s -> take(known ? req.conversation() : null, org, cfg, lang, ask));
+            String topic = "REFUS";
+            if (ask) {
+                try {
+                    topic = classify(org, lang, terms);
+                } catch (RuntimeException ex) {
+                    // Sans réponse, le message est rendu ; le budget, lui, reste réservé.
+                    db.update(
+                            "update portal_conversation set message_count=message_count-1 where id=? and org_id=? and message_count>0",
+                            turn.conversation(),
+                            org);
+                    throw ex;
+                }
+            }
+            db.update(
+                    "update portal_conversation set lines=concat(lines,?) where id=? and org_id=?",
+                    " " + topic,
+                    turn.conversation(),
+                    org);
+            return new Reply(turn.conversation(), topic, turn.remaining());
+        } finally {
+            if (ask) calls.release();
+        }
+    }
+
+    private void checkProof(Request req, String org) {
+        Proof proof;
+        synchronized (challenges) {
+            proof = challenges.remove(req.challenge());
+        }
+        if (proof == null
+                || !proof.org().equals(org)
+                || !proof.expires().isAfter(Instant.now())
+                || !proof.answer().equals(req.answer())) throw proofRequired();
+    }
+
+    /** Ouvre la conversation au besoin, prend la place du message et réserve son budget. */
+    private Turn take(
+            String conversation,
+            String org,
+            PortalAssistantService.AssistantConfig cfg,
+            String lang,
+            boolean ask) {
+        String id = conversation;
+        if (id == null) {
             id = UUID.randomUUID().toString();
             db.update(
                     "insert into portal_conversation(id,org_id,mode,language,lines,message_count,expires_at) values(?,?,?,?,?,0,?)",
@@ -192,56 +252,57 @@ public class PortalMessages {
             throw new ResponseStatusException(
                     HttpStatus.TOO_MANY_REQUESTS, "ASSISTANT_MESSAGE_LIMIT");
         if (!cfg.ai()) throw unavailable();
-        String terms = terms(req.question());
-        String topic = "REFUS";
-        if (!terms.isEmpty()) {
-            if ("ATLAS".equals(cfg.mode())) {
-                // Le verrou sérialise aussi la toute première réservation du mois.
-                var budgets =
-                        db.queryForList(
-                                "select monthly_budget from portal_assistant_settings where enabled=true for update",
-                                Integer.class);
-                Integer budget = budgets.isEmpty() ? null : budgets.get(0);
-                if (reserve <= 0 || budget == null) throw unavailable();
-                LocalDate month = LocalDate.now(PortalAssistantDays.MOROCCO).withDayOfMonth(1);
-                db.update(
-                        "insert into portal_ai_spend(period_start,reserved_centimes) select ?,0 where not exists(select 1 from portal_ai_spend where period_start=?)",
-                        month,
-                        month);
-                if (db.update(
-                                "update portal_ai_spend set reserved_centimes=reserved_centimes+? where period_start=? and reserved_centimes+?<=?",
-                                reserve,
-                                month,
-                                reserve,
-                                100L * budget)
-                        != 1) throw unavailable();
-            }
-            String previous = TenantContext.getOrgId();
-            try {
-                TenantContext.setOrgId(org);
-                String result =
-                        brain.agentText(
-                                        AiFunction.PORTAL,
-                                        Map.of(
-                                                "task",
-                                                "intent",
-                                                "language",
-                                                lang,
-                                                "facts",
-                                                Map.of("question", terms)))
-                                .orElseThrow(PortalMessages::unavailable);
-                if (Set.of("prix", "surface", "quartier", "equipements").contains(result))
-                    topic = result;
-            } finally {
-                if (previous == null) TenantContext.clear();
-                else TenantContext.setOrgId(previous);
-            }
-        }
+        if (ask && "ATLAS".equals(cfg.mode())) reserveBudget();
         db.update(
-                "update portal_conversation set lines=concat(lines,?),message_count=message_count+1 where id=? and org_id=?",
-                " " + topic,
+                "update portal_conversation set message_count=message_count+1 where id=? and org_id=?",
                 id,
                 org);
-        return new Reply(id, topic, 29 - counts.get(0));
+        return new Turn(id, 29 - counts.get(0));
+    }
+
+    private void reserveBudget() {
+        // Le verrou sérialise aussi la toute première réservation du mois.
+        var budgets =
+                db.queryForList(
+                        "select monthly_budget from portal_assistant_settings where enabled=true for update",
+                        Integer.class);
+        Integer budget = budgets.isEmpty() ? null : budgets.get(0);
+        if (reserve <= 0 || budget == null) throw unavailable();
+        LocalDate month = LocalDate.now(PortalAssistantDays.MOROCCO).withDayOfMonth(1);
+        db.update(
+                "insert into portal_ai_spend(period_start,reserved_centimes) select ?,0 where not exists(select 1 from portal_ai_spend where period_start=?)",
+                month,
+                month);
+        if (db.update(
+                        "update portal_ai_spend set reserved_centimes=reserved_centimes+? where period_start=? and reserved_centimes+?<=?",
+                        reserve,
+                        month,
+                        reserve,
+                        100L * budget)
+                != 1) throw unavailable();
+    }
+
+    private String classify(String org, String lang, String terms) {
+        String previous = TenantContext.getOrgId();
+        try {
+            TenantContext.setOrgId(org);
+            String result =
+                    brain.agentText(
+                                    AiFunction.PORTAL,
+                                    Map.of(
+                                            "task",
+                                            "intent",
+                                            "language",
+                                            lang,
+                                            "facts",
+                                            Map.of("question", terms)))
+                            .orElseThrow(PortalMessages::unavailable);
+            return Set.of("prix", "surface", "quartier", "equipements").contains(result)
+                    ? result
+                    : "REFUS";
+        } finally {
+            if (previous == null) TenantContext.clear();
+            else TenantContext.setOrgId(previous);
+        }
     }
 }

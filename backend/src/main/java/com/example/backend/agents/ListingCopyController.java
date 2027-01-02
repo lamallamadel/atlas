@@ -5,6 +5,7 @@ import com.example.backend.brain.BrainClientService;
 import com.example.backend.entitlement.*;
 import com.example.backend.repository.AnnonceRepository;
 import com.example.backend.util.TenantContext;
+import com.example.backend.valuation.ValuationPitch;
 import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -94,6 +95,15 @@ public class ListingCopyController {
                 || pair[1].isBlank()
                 || text.matches("(?is).*(https?:|www[.]|@|[<>]|[+]212).*"))
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "COPY_REFUSED");
+        // Un prix ou une surface inventés partiraient sur tous les canaux de l'annonce.
+        List<Double> known = new ArrayList<>();
+        for (Number n : new Number[] {a.getRooms(), a.getBedrooms(), a.getSurface(), a.getPrice()})
+            if (n != null) known.add(n.doubleValue());
+        if (ValuationPitch.inventsNumber(pair[0], known)
+                || ValuationPitch.inventsNumber(pair[1], known))
+            throw new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "COPY_NUMBERS: le texte proposé cite un chiffre absent de l’annonce.");
         return new Proposal(pair[0].strip(), pair[1].strip());
     }
 }

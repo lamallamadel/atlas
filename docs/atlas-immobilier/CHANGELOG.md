@@ -1,3 +1,9 @@
+# Changelog — agents-ia-sf33-portail-diffusion-corrections-2027-01-02
+
+- Assistant du portail avec IA : plusieurs visiteurs sont servis en même temps. Aucun verrou ne reste posé pendant l'appel au modèle ; huit appels à la fois au plus, au-delà le visiteur suit le parcours guidé.
+- Textes Avito et Mubawab : une proposition qui cite un chiffre absent de l'annonce (prix, surface, pièces, chambres) est écartée, et l'écran le dit. Les petits nombres en toutes lettres ne sont pas contrôlés.
+- `V285`, pas encore appliquée : dates avec fuseau horaire.
+
 # Changelog — agents-ia-sf33-lot-5-1-plan-de-suivi-2027-01-02
 
 - « Suivi des leads » allumé, Atlas ne prépare plus un brouillon de relance isolé pour un acheteur sans nouvelles depuis 3 jours : il propose un plan de suivi, une fois par dossier.

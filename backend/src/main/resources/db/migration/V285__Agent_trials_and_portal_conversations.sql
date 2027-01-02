@@ -6,7 +6,7 @@ CREATE TABLE portal_conversation (
     language VARCHAR(8) NOT NULL,
     lines VARCHAR(1024) NOT NULL,
     message_count INTEGER NOT NULL CHECK (message_count BETWEEN 0 AND 30),
-    expires_at TIMESTAMP NOT NULL
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 CREATE INDEX idx_portal_expiration ON portal_conversation(expires_at);
 CREATE TABLE portal_ai_spend (
@@ -14,6 +14,6 @@ CREATE TABLE portal_ai_spend (
 );
 CREATE TABLE agent_trial (
     id BIGSERIAL PRIMARY KEY, org_id VARCHAR(255) NOT NULL,
-    agent_key VARCHAR(30) NOT NULL, passed BOOLEAN NOT NULL, tested_at TIMESTAMP NOT NULL
+    agent_key VARCHAR(30) NOT NULL, passed BOOLEAN NOT NULL, tested_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 CREATE INDEX idx_agent_trial ON agent_trial(org_id,agent_key,id);

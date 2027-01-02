@@ -53,7 +53,12 @@ export class ListingCopyComponent {
     this.busy.set(true);
     this.api.portalText(id, portal, language).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: value => { this.busy.set(false); this.draft.set({ ...value, id }); },
-      error: () => { this.busy.set(false); this.error.set('Proposition indisponible. Vérifiez l’IA de diffusion, l’annexe et le quota.'); },
+      error: e => {
+        this.busy.set(false);
+        this.error.set(String(e?.error?.detail ?? '').includes('COPY_NUMBERS')
+          ? 'Proposition écartée : elle citait un chiffre absent de l’annonce. Relancez la proposition.'
+          : 'Proposition indisponible. Vérifiez l’IA de diffusion, l’annexe et le quota.');
+      },
     });
   }
   apply(): void {

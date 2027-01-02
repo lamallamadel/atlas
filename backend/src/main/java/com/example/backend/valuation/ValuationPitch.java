@@ -274,6 +274,18 @@ public final class ValuationPitch {
         return Optional.empty();
     }
 
+    /**
+     * Le texte porte un nombre absent de {@code known}, ou un montant en toutes lettres (« un
+     * million »). Égalité stricte : un prix proche du vrai reste un prix faux. « m2 » est une
+     * unité. Les petits nombres en toutes lettres (« deux chambres ») ne sont pas lus.
+     */
+    public static boolean inventsNumber(String text, Collection<Double> known) {
+        String digits = asciiDigits(text).replaceAll("(?i)(?<![a-z])m2\\b", "m²");
+        return AMOUNT_WORD.matcher(digits).find()
+                || numbersIn(digits).stream()
+                        .anyMatch(n -> known.stream().noneMatch(k -> Math.abs(n - k) < 1e-6));
+    }
+
     private static boolean namesAnAdvertiser(String text, Facts f, Collection<String> others) {
         String haystack = " " + plainWords(text) + " ";
         for (String portal : PORTALS) {

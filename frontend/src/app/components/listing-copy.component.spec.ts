@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { AnnonceApiService } from '../services/annonce-api.service';
 import { ListingCopyComponent } from './listing-copy.component';
 
@@ -23,5 +23,16 @@ describe('Textes par portail', () => {
     cmp.apply();
     expect(api.update).toHaveBeenCalledExactlyOnceWith(43, copy);
     expect(cmp.draft()).toBeNull();
+  });
+
+  it('dit pourquoi une proposition au chiffre inventé est écartée', () => {
+    const api = { portalText: vi.fn(() => throwError(() => ({ error: { detail: 'COPY_NUMBERS: chiffre absent' } }))), update: vi.fn() };
+    TestBed.configureTestingModule({providers: [{provide: AnnonceApiService, useValue: api}]});
+    const fixture = TestBed.createComponent(ListingCopyComponent);
+    fixture.componentRef.setInput('listing', {id: 42, title: 'Original'});
+    fixture.componentInstance.suggest('AVITO', 'fr');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('un chiffre absent de l’annonce');
+    expect(fixture.componentInstance.draft()).toBeNull();
   });
 });
