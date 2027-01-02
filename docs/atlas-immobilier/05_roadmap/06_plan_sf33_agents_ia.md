@@ -71,7 +71,7 @@ Les six corrections sont dans SF-33 depuis la demande de fusion 0.1.
 | 3 | SF-33 § 12 cite `navigation.service.spec.ts`. Le menu est dans `layout/navigation.ts`, testé par `layout/navigation.spec.ts` ; `services/navigation.service.ts` gère l'historique. | Remplacer le nom du test dans CA-AGT-057. |
 | 4 | SF-33 § 8 prévoit `GET /valuations/{id}/pdf`. Aucune bibliothèque PDF n'apparaît dans `backend/pom.xml` ; le front a `jspdf` et `jspdf-autotable`. | Décision T-AGT-01 avant le lot 4. |
 | 5 | EX-AGT-049 exige une preuve d'humain. Aucun contrôle de ce type n'apparaît dans le dépôt. | Décision T-AGT-02 avant le lot 7. |
-| 6 | Entre le lot 2 et le lot 6, le portail commun n'a pas encore sa table de réglages. | L'interrupteur et le plafond du mode `ATLAS` restent des propriétés du serveur jusqu'au lot 6 (T-AGT-03). |
+| 6 | Entre le lot 2 et le lot 6, le portail commun n'a pas encore sa table de réglages. | L'interrupteur et le plafond du mode `ATLAS` restent des propriétés du serveur jusqu'au lot 6 (T-AGT-03). Levé le 2027-01-02 par la demande 6.1 : la table existe ; `atlas.portal-assistant.enabled` reste le coupe-circuit du serveur (T-AGT-09). |
 
 ## 4. Démarches externes à lancer avant le lot 0
 
@@ -119,12 +119,13 @@ D-AGT-01 à 04 sont décidées et appliquées telles quelles. D-AGT-13, 21, 22, 
 |---|---|---|---|
 | T-AGT-01 | Où produire le PDF de l'avis de valeur ? | Dans le navigateur, avec `jspdf` déjà présent, à partir de la réponse déjà masquée du serveur : pas de dépendance nouvelle, et le PDF ne peut rien contenir que le serveur n'a pas rendu. La route `/pdf` sort alors du § 8, et les parties PDF de CA-AGT-043 et 044 passent en Vitest. L'autre voie, une bibliothèque côté serveur, garde le § 8 tel quel et ajoute une dépendance à faire passer à l'analyse de sécurité. | Avant le lot 4 |
 | T-AGT-02 | Quelle preuve d'humain ? | Un service de vérification déjà compatible avec le proxy de production. Ce service reçoit des données du visiteur : il entre dans la déclaration à la CNDP. | Avant le dépôt à la CNDP |
-| T-AGT-03 | Comment régler le portail commun entre le lot 2 et le lot 6 ? | Propriétés du serveur (`atlas.portal-assistant.enabled`, plus une propriété de plafond), remplacées par la table `portal_assistant_settings` au lot 6. | Lot 2 |
+| T-AGT-03 | Comment régler le portail commun entre le lot 2 et le lot 6 ? | Propriétés du serveur (`atlas.portal-assistant.enabled`, plus une propriété de plafond), remplacées par la table `portal_assistant_settings` au lot 6. Appliquée le 2027-01-02 (migration `V280`) pour l'interrupteur et le plafond du portail commun. | Lot 2, puis lot 6 |
 | T-AGT-04 | Quand ouvrir chaque clé de module ? | Les quatre clés naissent au lot 1, coupées. Chaque clé n'est ouverte à une agence qu'après la livraison de son agent IA. D'ici là, l'écran ne montre que les cartes ouvertes : c'est la vue `#agents/module1/admin`. | Lot 1 |
 | T-AGT-05 | Quel numéro de migration ? | Le premier libre à la fusion (correction n° 2). | Chaque lot |
 | T-AGT-06 | Quelle organisation porte le mode `ATLAS` ? | Celle de `atlas.portal.platform-org-id`, déjà utilisée pour les alertes de la plateforme. | Lot 2 |
 | T-AGT-07 | Comment garder l'estimation d'un bien qui n'a pas d'annonce ? | `valuation.annonce_id` facultatif, colonne `mandate_request_id`, contrainte « l'un ou l'autre ». Le lien vers la demande est un simple identifiant, vidé quand la demande disparaît : la demande appartient au particulier, pas à l'agence. | Lot 4.3, deuxième demande |
 | T-AGT-08 | Comment garantir que le repère de prix et l'estimation lisent les mêmes annonces ? | Une seule lecture des comparables, sortie de `ValuationService.candidates` et appelée par `PriceReferenceService`. | Appliquée le 2027-01-01 (lot 4.3, première demande) |
+| T-AGT-09 | Que devient `atlas.portal-assistant.enabled` quand la table de réglages arrive ? | Il reste le coupe-circuit de tout le serveur (`ATLAS_PORTAL_ASSISTANT_ENABLED`, coupé en production jusqu'à la déclaration à la CNDP) ; la table ne remplace que l'interrupteur et le plafond du portail commun. Sans lui, les assistants des domaines d'agence pourraient s'ouvrir en production alors que l'assistant y est coupé pour une raison légale. Appliquée le 2027-01-02, à confirmer. | Lot 6.1 |
 
 ## 6. Ordonnancement
 
@@ -151,7 +152,7 @@ flowchart LR
 
 L'ordre nominal est celui des numéros : 0, 1, 2, 3, 4, 5, 6, 7, 8. Trois règles permettent de ne jamais attendre :
 
-1. Si les modèles ne sont pas approuvés par Meta à la fin du lot 4, le lot 6 passe avant le lot 5.
+1. Si les modèles ne sont pas approuvés par Meta à la fin du lot 4, le lot 6 passe avant le lot 5. Appliquée le 2027-01-02 : aucune approbation de Meta n'est connue à la fin du lot 4, le lot 6 est commencé avant le lot 5.
 2. Si la relecture de l'arabe n'est pas rendue pendant le lot 2, seule la dernière demande de fusion du lot (2.3) attend ; les lots 3 et 4 commencent.
 3. Le lot 7 ne commence pas sans le récépissé de la CNDP, l'annexe IA relue et l'essai avec la clé européenne. S'il manque une pièce, le lot 8 passe avant lui : il s'appuie sur l'accord d'IA de SF-27 (`AiSettings`), déjà dans le code, et ne sert qu'aux agences qui l'ont donné.
 
@@ -390,7 +391,7 @@ Ce qui passe d'une organisation à l'autre : les annonces publiées, lues pour l
 - **Règles.** R-AGT-26.
 - **Maquette.** `#plateforme` dans ses quatre états (`normal`, `budget`, `ecart`, `eteint`) ; rôles `superadmin` (tout), `moderateur` (file des signalements, pas ce réglage), `admin` (refus). Ouverture et fermeture d'un accès support depuis la ligne d'une agence. `#notifications/normal/superadmin` : « Écart de neutralité au-delà du seuil ».
 - **Serveur.**
-  - Migration : table `portal_assistant_settings`, une ligne (`enabled`, `daily_cap`, `monthly_budget`, `changed_by`), qui remplace les propriétés du serveur (T-AGT-03).
+  - Migration : table `portal_assistant_settings`, une ligne (`enabled`, `daily_cap`, `monthly_budget`, `changed_by`), qui remplace les propriétés du serveur (T-AGT-03) pour l'interrupteur et le plafond du portail commun ; le coupe-circuit du serveur reste (T-AGT-09).
   - Routes : `GET` et `PUT /api/v1/admin/portal-assistant` (PUT journalisé par `@PlatformAction`), `GET /api/v1/admin/portal-assistant/neutrality?days`.
   - Neutralité : par agence, part des visiteurs transmis rapportée à sa part d'annonces sur les mêmes recherches, sur 30 jours, et l'écart. Le calcul demande de compter, sans donnée personnelle, les annonces citées par recherche : ce compteur est à ajouter à `portal_assistant_day` ou à une table voisine dans cette migration.
   - Volumes et coûts par agence, sans contenu ; le contenu ne se lit qu'en accès support, en lecture seule.
@@ -399,6 +400,8 @@ Ce qui passe d'une organisation à l'autre : les annonces publiées, lues pour l
 - **Tests.** Nouveau `PlatformPortalAssistantBackendE2ETest` : CA-AGT-053, 054. `SupportAccessBackendE2ETest` : fin de CA-AGT-055.
 - **Demandes de fusion.** 6.1 Table, routes, journal, écran des réglages (1,5 à 2,5 jours). 6.2 Neutralité, volumes et coûts, ligne « À traiter » (1,5 à 2,5 jours).
 - **Fini quand.** Éteindre l'assistant du portail commun rend `enabled` faux hors des domaines d'agence et laisse une ligne au journal de la plateforme ; un administrateur d'agence reçoit 403 sur la mesure de neutralité.
+- **Avancement au 2027-01-02, 6.1.** Écrite. Serveur : migration `V280` (`portal_assistant_settings`, une ligne au plus, écrite au premier enregistrement ; colonnes du plan plus `changed_by_name`), `PortalAssistantCommonSettings` (tant que rien n'est enregistré : allumé, plafond de `atlas.portal-assistant.daily-cap` ; bornes : plafond de 100 à 20 000 conversations par jour, budget de 0 à 100 000 DH, 400 `PORTAL_ASSISTANT_SETTINGS` sinon et rien n'est écrit), `PlatformPortalAssistantController` (`GET` et `PUT /api/v1/admin/portal-assistant`, `SUPER_ADMIN` seul, action `PORTAL_ASSISTANT_SET` au journal de la plateforme avec un texte lisible : « Éteint », « Allumé », « Plafond : 2000 conversations par jour »), `PortalAssistantService` (portail commun éteint : `config` rend `enabled` faux, ouverture, recherche et passage de main répondent 404 hors des domaines d'agence ; les domaines d'agence ne changent pas ; le plafond du mode `ATLAS` vient de la table). Écran : `pages/plateforme/assistant-portail.component`, route `/plateforme/assistant-portail`, entrée « Assistant du portail » du groupe Plateforme ; interrupteur avec confirmation avant d'éteindre, plafond et budget, conversations ouvertes aujourd'hui, dernières lignes du journal ; bandeau quand le serveur est coupé. Tests : `PlatformPortalAssistantBackendE2ETest` (6 tests, CA-AGT-053), `assistant-portail.component.spec.ts` (13 tests), parcours 58. Écarts au plan : `atlas.portal-assistant.enabled` n'est pas remplacé, il reste le coupe-circuit du serveur (T-AGT-09, à confirmer) ; le budget du mois est gardé mais ne limite rien, faute d'IA sur le portail commun (lot 7) et de D-AGT-15 ; un budget enregistré se remplace mais ne s'efface pas ; chaque enregistrement écrit une ligne au journal, même à valeurs identiques ; les chiffres en `kpi-card` arrivent avec 6.2.
+- **Reste, 6.2.** Mesure de neutralité et compteur des annonces citées (EX-AGT-111, CA-AGT-054), volumes et coûts par agence (EX-AGT-112, fin de CA-AGT-055), ligne « À traiter ». D-AGT-17 (seuil de neutralité) est à arrêter avant.
 
 ### Lot 7 — IA sur le portail commun, puis sur le domaine de l'agence ; jeu d'essai (8 à 12 jours)
 

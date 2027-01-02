@@ -133,9 +133,13 @@ final class MarkedRows {
         if (columns.isEmpty()) {
             throw new IllegalStateException("table introuvable : " + table);
         }
+        // Une table à ligne unique impose son identifiant (portal_assistant_settings : id = 1).
         long id =
-                900_000_000L
-                        + Math.floorMod(UUID.randomUUID().getLeastSignificantBits(), 99_999_999L);
+                overrides.get("id") instanceof Number fixed
+                        ? fixed.longValue()
+                        : 900_000_000L
+                                + Math.floorMod(
+                                        UUID.randomUUID().getLeastSignificantBits(), 99_999_999L);
         List<String> names = new ArrayList<>();
         List<Object> values = new ArrayList<>();
         for (Map<String, Object> column : columns) {
@@ -246,7 +250,9 @@ final class MarkedRows {
                             Map.of("type", "CLIENT", "status", "ACTIF", "legal_status", "SOCIETE"),
                     "referral_attribution", Map.of("source", "LIEN", "status", "EN_ATTENTE"),
                     "referral_reward", Map.of("type", "AVOIR", "status", "ACQUISE"),
-                    "referral_payout", Map.of("status", "PREPARE", "quarter", "2027-T1"));
+                    "referral_payout", Map.of("status", "PREPARE", "quarter", "2027-T1"),
+                    // une seule ligne, d'identifiant 1 (V280) ; plafond dans les bornes de l'écran
+                    "portal_assistant_settings", Map.of("id", 1, "daily_cap", 1500));
 
     private static boolean isText(String type) {
         return type.contains("char") || type.contains("text") || type.contains("clob");

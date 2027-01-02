@@ -153,6 +153,7 @@ public class PortalAssistantService {
             String sort) {}
 
     private final PortalAssistantSettings settings;
+    private final PortalAssistantCommonSettings common;
     private final CustomDomainService domains;
     private final AgencyBrandService brands;
     private final PublicLeadService leads;
@@ -163,6 +164,7 @@ public class PortalAssistantService {
 
     public PortalAssistantService(
             PortalAssistantSettings settings,
+            PortalAssistantCommonSettings common,
             CustomDomainService domains,
             AgencyBrandService brands,
             PublicLeadService leads,
@@ -171,6 +173,7 @@ public class PortalAssistantService {
             PortalAnnonceSearch search,
             @Value("${atlas.portal.platform-org-id:ORG-001}") String platformOrgId) {
         this.settings = settings;
+        this.common = common;
         this.domains = domains;
         this.brands = brands;
         this.leads = leads;
@@ -184,7 +187,8 @@ public class PortalAssistantService {
      * La propriété du serveur reste le coupe-circuit général. Sur le domaine d'une agence, la
      * fenêtre n'apparaît que si son administrateur a allumé l'assistant du portail et que rien ne
      * l'arrête (module, forfait, lecture seule, suspension : SF-33, EX-AGT-008, 039, 120 et 122).
-     * Sur le portail commun, l'équipe Atlas pilote l'assistant (lot 6).
+     * Sur le portail commun, l'équipe Atlas pilote l'assistant depuis la console de la plateforme
+     * (EX-AGT-110) : son interrupteur et son plafond ne touchent pas les domaines des agences.
      *
      * <p>Plafond du jour atteint (EX-AGT-040) : la fenêtre n'est plus proposée, le formulaire de
      * contact des fiches reste.
@@ -196,7 +200,7 @@ public class PortalAssistantService {
         }
         Optional<AgencyBrand> agency = agencyOfDomain(host);
         if (agency.isEmpty()) {
-            return days.reached(platformOrgId, settings.dailyCap())
+            return !common.enabled() || days.reached(platformOrgId, common.dailyCap())
                     ? AssistantConfig.off()
                     : new AssistantConfig(true, MODE_ATLAS, false, null, null, FRENCH_AND_ARABIC);
         }
@@ -218,9 +222,10 @@ public class PortalAssistantService {
      * (EX-AGT-040). Sur le domaine d'une agence, elle compte pour l'agence ; ailleurs, pour le
      * portail commun, porté par l'organisation de la plateforme.
      *
-     * <p>Refus : 404 quand l'assistant est coupé ; 409 {@code ASSISTANT_OFF} quand l'agence du
-     * domaine l'a éteint ou ne peut pas le faire travailler ; 429 {@code ASSISTANT_DAILY_CAP} quand
-     * le plafond du jour est atteint. Un refus ne compte rien.
+     * <p>Refus : 404 quand l'assistant est coupé, ou éteint sur le portail commun par l'équipe
+     * Atlas ; 409 {@code ASSISTANT_OFF} quand l'agence du domaine l'a éteint ou ne peut pas le
+     * faire travailler ; 429 {@code ASSISTANT_DAILY_CAP} quand le plafond du jour est atteint. Un
+     * refus ne compte rien.
      */
     @Transactional
     public void open(String host) {
@@ -236,7 +241,10 @@ public class PortalAssistantService {
             }
             cap = agents.portalDailyCap(orgId);
         } else {
-            cap = settings.dailyCap();
+            if (!common.enabled()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+            cap = common.dailyCap();
         }
         if (!days.open(orgId, cap)) {
             throw new ResponseStatusException(
@@ -253,9 +261,7 @@ public class PortalAssistantService {
      */
     @Transactional(readOnly = true)
     public Page<PublicAnnonceResponse> search(SearchRequest request, String host) {
-        if (!settings.enabled()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
+        refuseWhenOff(host);
         String agencyOrgId =
                 domainOrgId(host).orElseGet(() -> search.agencyOrgId(request.agency()));
         return search.search(
@@ -286,9 +292,7 @@ public class PortalAssistantService {
      */
     @Transactional(readOnly = true)
     public boolean handoffOpen(Long annonceId, String host) {
-        if (!settings.enabled()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
+        refuseWhenOff(host);
         return receives(visibleOn(annonceId, host));
     }
 
@@ -305,9 +309,7 @@ public class PortalAssistantService {
      */
     @Transactional
     public Handoff handoff(HandoffRequest request, String host, String ip, String userAgent) {
-        if (!settings.enabled()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
+        refuseWhenOff(host);
         Annonce annonce = visibleOn(request.annonceId(), host);
         if (!receives(annonce)) {
             throw assistantOff();
@@ -351,6 +353,17 @@ public class PortalAssistantService {
                 ConsentProof.assistantContact(
                         ConsentProof.language(request.language()), agency, owner),
                 ConsentProof.ASSISTANT_CONTACT_VERSION);
+    }
+
+    /**
+     * 404 quand l'assistant ne travaille pas ici : coupe-circuit du serveur, ou portail commun
+     * éteint par l'équipe Atlas (EX-AGT-110). L'interrupteur du portail commun ne vaut pas sur le
+     * domaine d'une agence.
+     */
+    private void refuseWhenOff(String host) {
+        if (!settings.enabled() || (domainOrgId(host).isEmpty() && !common.enabled())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
     }
 
     /**

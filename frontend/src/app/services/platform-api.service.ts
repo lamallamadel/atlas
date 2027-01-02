@@ -31,6 +31,30 @@ export interface JournalEntry {
   reason: string | null;
 }
 
+/**
+ * Assistant du portail commun, piloté par l'équipe Atlas (SF-33, EX-AGT-110).
+ * `serverEnabled` : le coupe-circuit du serveur ; coupé, l'assistant ne travaille nulle part.
+ * `saved` : faux tant que rien n'a été enregistré ici, les réglages du serveur valent alors.
+ */
+export interface PortalAssistantSettings {
+  enabled: boolean;
+  serverEnabled: boolean;
+  running: boolean;
+  dailyCap: number;
+  /** En dirhams ; `null` tant qu'il n'est pas réglé. */
+  monthlyBudget: number | null;
+  openedToday: number;
+  saved: boolean;
+  changedBy: string | null;
+  changedAt: string | null;
+}
+
+export interface PortalAssistantChange {
+  enabled?: boolean;
+  dailyCap?: number;
+  monthlyBudget?: number;
+}
+
 export interface PlatformPage<T> {
   content: T[];
   totalElements: number;
@@ -234,6 +258,15 @@ export class PlatformApiService {
 
   reactivate(orgId: string, reason: string): Observable<PlatformOrganization> {
     return this.http.post<PlatformOrganization>(`/api/v1/admin/organizations/${encodeURIComponent(orgId)}/reactivate`, { reason });
+  }
+
+  portalAssistant(): Observable<PortalAssistantSettings> {
+    return this.http.get<PortalAssistantSettings>('/api/v1/admin/portal-assistant', silent());
+  }
+
+  /** Une valeur absente n'est pas touchée. Chaque changement est inscrit au journal de la plateforme. */
+  setPortalAssistant(change: PortalAssistantChange): Observable<PortalAssistantSettings> {
+    return this.http.put<PortalAssistantSettings>('/api/v1/admin/portal-assistant', change, silent());
   }
 
   journal(f: { orgId?: string; action?: string; page?: number }): Observable<PlatformPage<JournalEntry>> {

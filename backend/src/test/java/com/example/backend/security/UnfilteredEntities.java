@@ -149,6 +149,12 @@ final class UnfilteredEntities {
                 Kind.KEYED_BY_ORG_OR_USER,
                 "compteur du jour de l'assistant du portail (SF-33) : PortalAssistantDays, lu et"
                         + " écrit par organisation, sans donnée personnelle");
+        add(
+                "PortalAssistantCommonSettingsEntity",
+                Kind.PLATFORM,
+                "réglages de l'assistant du portail commun (SF-33, EX-AGT-110) : une seule ligne,"
+                        + " écrite par SUPER_ADMIN sur /api/v1/admin/portal-assistant, sans donnée"
+                        + " d'agence");
         add("RateLimitTier", Kind.PLATFORM, "quotas, /api/v1/admin/**");
         add("TenantProvisioningEntity", Kind.PLATFORM, "provisionnement, SUPER_ADMIN");
         add("TenantUsageEntity", Kind.PLATFORM, "consommation par agence");

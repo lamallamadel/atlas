@@ -5,6 +5,7 @@ export const JOURNAL_ACTIONS: Readonly<Record<string, string>> = {
   ORG_SUSPENDED: 'Organisation suspendue',
   MCP_PLATFORM_READ: 'Console lue depuis un assistant',
   LLM_PLATFORM_SET: 'Fournisseur d’IA par défaut changé',
+  PORTAL_ASSISTANT_SET: 'Assistant du portail commun réglé',
   ORG_REACTIVATED: 'Organisation réactivée',
   AGENCY_CREATED: 'Agence créée',
   INVITATION_SENT: 'E-mail de mot de passe envoyé',

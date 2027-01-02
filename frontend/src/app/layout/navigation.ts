@@ -133,6 +133,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'integrations-plateforme', label: 'Applications reliées', route: '/plateforme/integrations', icon: 'globe', hint: 'Suspendre une application, la réserver aux testeurs, journal des connexions', keywords: ['intégrations', 'google', 'microsoft', 'testeurs', 'oauth'], visible: platform },
       { id: 'reglages', label: 'Réglages du serveur', route: '/plateforme/reglages', icon: 'sliders', hint: 'Réglages remplis ou manquants : paiement, agendas, signature', keywords: ['configuration', 'stripe', 'rib'], visible: platform },
       { id: 'mcp-ia', label: 'MCP et IA', route: '/plateforme/mcp', icon: 'code', hint: 'Consulter la console depuis Claude ou ChatGPT, et fournisseur d’IA par défaut', keywords: ['fournisseur', 'llm', 'claude', 'chatgpt', 'openai', 'clé'], visible: (c) => c.superAdmin || !!c.moderator },
+      { id: 'assistant-portail', label: 'Assistant du portail', route: '/plateforme/assistant-portail', icon: 'sparkle', hint: 'Allumer ou éteindre l’assistant du portail commun, plafond du jour et budget du mois', keywords: ['agent ia', 'chat', 'fenêtre', 'plafond', 'budget', 'portail commun'], visible: platform },
       { id: 'journal', label: 'Journal de la plateforme', route: '/plateforme/journal', icon: 'clock', hint: 'Actions de l’équipe Atlas : qui, quand et pourquoi', keywords: ['audit', 'historique', 'traçabilité'], visible: platform },
     ],
   },

@@ -27,6 +27,13 @@ export const PLATEFORME_ROUTES: Routes = [
     data: { animation: 'PlatformMcpPage', roles: ['SUPER_ADMIN', 'MODERATOR'] }
   },
   {
+    // Assistant du portail commun (SF-33, EX-AGT-110) : interrupteur, plafond du jour, budget du mois.
+    path: 'assistant-portail',
+    loadComponent: () => import('./assistant-portail.component').then(m => m.AssistantPortailComponent),
+    canActivate: [RoleGuard],
+    data: { animation: 'PlatformPortalAssistantPage', roles: ['SUPER_ADMIN'] }
+  },
+  {
     path: 'moderation',
     loadComponent: () => import('../moderation/owner-moderation.component').then(m => m.OwnerModerationComponent),
     canActivate: [RoleGuard],

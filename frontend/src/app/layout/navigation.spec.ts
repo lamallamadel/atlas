@@ -63,7 +63,7 @@ describe('navigation', () => {
 
   it('montre la plateforme au super administrateur seulement', () => {
     expect(ids({ ...base, superAdmin: true, admin: true, manager: true })).toEqual(
-      expect.arrayContaining(['a-traiter', 'reglages', 'moderation', 'organisations', 'demandes-agences', 'zones', 'abonnements', 'usage-agences', 'journal']),
+      expect.arrayContaining(['a-traiter', 'reglages', 'moderation', 'organisations', 'demandes-agences', 'zones', 'abonnements', 'usage-agences', 'assistant-portail', 'journal']),
     );
     const platform = NAV_GROUPS.find((g) => g.id === 'plateforme')!;
     expect(platform.items.every((i) => i.route.startsWith('/plateforme/'))).toBe(true);
