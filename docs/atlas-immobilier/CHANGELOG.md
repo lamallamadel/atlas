@@ -4,6 +4,14 @@
 - Textes Avito et Mubawab : une proposition qui cite un chiffre absent de l'annonce (prix, surface, pièces, chambres) est écartée, et l'écran le dit. Les petits nombres en toutes lettres ne sont pas contrôlés.
 - `V285`, pas encore appliquée : dates avec fuseau horaire.
 
+# Changelog — dossiers-par-type-revue-2027-01-02
+
+- Prospect précisé en Achat ou en Location : la fiche relit aussitôt le projet et cherche de nouveau les biens. Le type de transaction des critères suit ce choix. Les biens de l'autre projet quittent les rapprochements du client, sauf ceux que l'agent a écartés, proposés ou fait visiter.
+- Rapprochement : un type de transaction écrit dans les critères prime sur le type du dossier, dans les deux sens. Un dossier d'achat dont le client dit chercher une location reçoit de nouveau des locations.
+- Mandat conclu hors d'Atlas : la liste, le tableau, l'en-tête et la carte « Bien confié » montrent le prix, le titre et la surface de l'annonce de l'agence (celle en ligne d'abord), et non plus la copie faite le jour où le bien a été confié.
+- Rôles : l'ancien rôle d'un client inscrit avant la qualification apparaît sur sa fiche contact ; un ancien rôle dans le même dossier n'empêche plus d'effacer un e-mail ou un téléphone faux.
+- SF-03 : EX-CRM-055 et EX-CRM-057 complétées. Nouvel invariant de données `role-avec-personne`. Aucune migration.
+
 # Changelog — agents-ia-sf33-lot-5-1-plan-de-suivi-2027-01-02
 
 - « Suivi des leads » allumé, Atlas ne prépare plus un brouillon de relance isolé pour un acheteur sans nouvelles depuis 3 jours : il propose un plan de suivi, une fois par dossier.
@@ -1892,7 +1900,6 @@ Ajouts post `docs_merged_normalized` :
 
 ## Documentation — 2026-01-10
 - Ajout de la page unique **Arborescence & déploiement (MVP)** : `docs/atlas-immobilier/03_technique/14_repo_layout_deploiement.md`
-
 
 ## Documentation — 2026-01-11
 - Ajout de la spécification **Biz — SEO & Tracking (MVP)** : `docs/atlas-immobilier/02_fonctionnel/11_biz_seo_tracking.md`

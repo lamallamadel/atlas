@@ -113,6 +113,14 @@ public class AnnonceDossierMatch extends BaseEntity {
     @Column(name = "follow_up_done_at")
     private LocalDateTime followUpDoneAt;
 
+    /**
+     * Écartée par l'agent, proposée au client ou suivie d'une visite : elle se garde même si elle
+     * ne correspond plus.
+     */
+    public boolean hasHistory() {
+        return STATUS_DISMISSED.equals(status) || pitchedAt != null || visitAppointmentId != null;
+    }
+
     public String getFollowUpKind() {
         return followUpKind;
     }

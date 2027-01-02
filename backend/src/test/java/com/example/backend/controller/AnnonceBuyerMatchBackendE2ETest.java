@@ -172,6 +172,31 @@ class AnnonceBuyerMatchBackendE2ETest extends BaseBackendE2ETest {
                 .containsExactlyInAnyOrder(buyer, prospect, buyerId);
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void un_acquereur_qui_dit_chercher_une_location_reste_candidat() throws Exception {
+        Annonce rent = annonceRepository.findById(annonceId).orElseThrow();
+        rent.setType(AnnonceType.RENT);
+        annonceRepository.save(rent);
+        Long buyer = seeker("Hicham", "CRM_LEAD_BUY");
+        Dossier d = dossierRepository.findById(buyer).orElseThrow();
+        d.setSearchCriteria(
+                Map.of("cities", List.of("Tanger"), "transactionTypes", List.of("RENT")));
+        dossierRepository.save(d);
+        ArgumentCaptor<Map<String, Object>> sent = ArgumentCaptor.forClass(Map.class);
+        when(brainClientService.matchBuyers(sent.capture()))
+                .thenReturn(Optional.of(Map.of("resultats", List.of(result(buyer, 95)))));
+
+        mockMvc.perform(withTenantHeaders(post(base() + "/refresh"), ORG1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].dossierId").value(buyer));
+
+        assertThat(
+                        ((List<Map<String, Object>>) sent.getValue().get("acheteurs"))
+                                .stream().map(m -> m.get("client_id")))
+                .contains(buyer);
+    }
+
     private Long seeker(String name, String caseType) {
         Dossier d = new Dossier();
         d.setOrgId(ORG1);

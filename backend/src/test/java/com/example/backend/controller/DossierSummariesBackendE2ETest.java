@@ -374,6 +374,16 @@ class DossierSummariesBackendE2ETest extends BaseBackendE2ETest {
         assertThat(paper.get("amount").get("value").decimalValue()).isEqualByComparingTo("1150000");
         assertThat(paper.get("subject").has("address")).isFalse();
 
+        // Le prix de l'annonce baisse : la liste montre le prix affiché, pas celui du premier jour.
+        Annonce lowered = annonceRepository.findById(flat.getId()).orElseThrow();
+        lowered.setPrice(new BigDecimal("1050000"));
+        lowered.setTitle("Appartement Iberia rénové");
+        annonceRepository.saveAndFlush(lowered);
+        paper = summaries(amine, id).get(id);
+        assertThat(paper.get("amount").get("value").decimalValue()).isEqualByComparingTo("1050000");
+        assertThat(paper.get("subject").get("title").asText())
+                .isEqualTo("Appartement Iberia rénové");
+
         // Sans mandat signé, seul un bien saisi par cette agence se lit (R-CRM-08).
         Long propertyId = annonceRepository.findById(flat.getId()).orElseThrow().getPropertyId();
         // La colonne ne se modifie pas par l'entité : écriture directe.

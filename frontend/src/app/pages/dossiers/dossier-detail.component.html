@@ -81,7 +81,7 @@
               <app-dossier-type-choice [dossierId]="dossier.id" [clientName]="dossier.leadName ?? null" (changed)="onTypeSpecified($event)"></app-dossier-type-choice>
             }
             @if (seeksProperty) {
-              <app-dossier-project [dossierId]="dossier.id" (criteriaChange)="criteria = $event"></app-dossier-project>
+              <app-dossier-project [dossierId]="dossier.id" [caseType]="dossier.caseType ?? null" (criteriaChange)="criteria = $event"></app-dossier-project>
             }
             <!-- Financement de l'acquéreur, solvabilité du locataire : absente des autres types et module éteint (SF-03 EX-CRM-064). -->
             <app-dossier-finance [dossierId]="dossier.id" [caseType]="dossier.caseType" [budget]="criteria?.budgetMax ?? null" (changed)="loadAuditEvents()"></app-dossier-finance>

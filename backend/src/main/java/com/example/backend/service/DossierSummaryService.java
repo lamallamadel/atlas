@@ -6,6 +6,7 @@ import com.example.backend.dto.DossierSummaryResponse.Amount;
 import com.example.backend.dto.DossierSummaryResponse.NextStep;
 import com.example.backend.dto.DossierSummaryResponse.PieceProgress;
 import com.example.backend.dto.DossierSummaryResponse.Subject;
+import com.example.backend.entity.enums.AnnonceStatus;
 import com.example.backend.entity.enums.AnnonceType;
 import com.example.backend.entity.enums.AppointmentStatus;
 import com.example.backend.entity.enums.TaskStatus;
@@ -18,6 +19,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -48,6 +50,10 @@ public class DossierSummaryService {
 
     private static final Set<AnnonceType> RENT_TYPES =
             Set.of(AnnonceType.RENT, AnnonceType.RENTAL, AnnonceType.LEASE, AnnonceType.SEASONAL);
+
+    private static final String LISTING =
+            "SELECT a.id, a.title, a.category, a.surface, a.rooms, a.bedrooms, a.city,"
+                    + " a.district, a.price, a.currency, a.type";
 
     private final EntityManager entityManager;
     private final ObjectMapper objectMapper;
@@ -153,7 +159,8 @@ public class DossierSummaryService {
     /**
      * Bien confié de chaque mandat : l'annonce du dossier d'abord (le prix affiché), sinon le bien
      * du mandat signé sur Atlas (le prix attendu par le propriétaire), sinon le bien de l'affaire
-     * quand l'agence l'a saisi elle-même (mandat papier, accord verbal).
+     * quand l'agence l'a saisi elle-même (mandat papier, accord verbal), tel que son annonce le
+     * montre aujourd'hui.
      */
     private Map<Long, Good> goods(Collection<Row> rows) {
         Map<Long, Good> goods = new HashMap<>();
@@ -169,27 +176,11 @@ public class DossierSummaryService {
             List<Object[]> found =
                     entityManager
                             .createQuery(
-                                    "SELECT a.id, a.title, a.category, a.surface, a.rooms,"
-                                            + " a.bedrooms, a.city, a.district, a.price,"
-                                            + " a.currency, a.type"
-                                            + " FROM Annonce a WHERE a.id IN :ids",
-                                    Object[].class)
+                                    LISTING + " FROM Annonce a WHERE a.id IN :ids", Object[].class)
                             .setParameter("ids", annonceIds)
                             .getResultList();
             for (Object[] a : found) {
-                byAnnonce.put(
-                        (Long) a[0],
-                        new Good(
-                                (String) a[1],
-                                (String) a[2],
-                                (Double) a[3],
-                                (Integer) a[4],
-                                (Integer) a[5],
-                                (String) a[6],
-                                (String) a[7],
-                                (BigDecimal) a[8],
-                                (String) a[9],
-                                a[10] != null && RENT_TYPES.contains((AnnonceType) a[10])));
+                byAnnonce.put((Long) a[0], listing(a));
             }
         }
 
@@ -282,14 +273,61 @@ public class DossierSummaryService {
                     }
                 });
         String orgId = TenantContext.getOrgId();
+        // Le bien a été copié de l'annonce une fois : c'est elle qui suit le prix et le titre.
+        Map<Long, Good> listed = listed(orgId, entrustedOfDossier.values());
         entrustedOfDossier.forEach(
                 (dossierId, propertyId) -> {
-                    Good good = byProperty.get(propertyId);
+                    Good good = listed.getOrDefault(propertyId, byProperty.get(propertyId));
                     if (good != null && orgId != null && orgId.equals(enteredBy.get(propertyId))) {
                         goods.put(dossierId, good);
                     }
                 });
         return goods;
+    }
+
+    private static Good listing(Object[] a) {
+        return new Good(
+                (String) a[1],
+                (String) a[2],
+                (Double) a[3],
+                (Integer) a[4],
+                (Integer) a[5],
+                (String) a[6],
+                (String) a[7],
+                (BigDecimal) a[8],
+                (String) a[9],
+                a[10] != null && RENT_TYPES.contains((AnnonceType) a[10]));
+    }
+
+    /** L'annonce de l'agence pour chaque bien, celle en ligne d'abord ; jamais une archivée. */
+    private Map<Long, Good> listed(String orgId, Collection<Long> propertyIds) {
+        Map<Long, Good> goods = new HashMap<>();
+        if (orgId == null || propertyIds.isEmpty()) {
+            return goods;
+        }
+        List<Object[]> found =
+                entityManager
+                        .createQuery(
+                                LISTING
+                                        + ", a.propertyId, a.status FROM Annonce a"
+                                        + " WHERE a.propertyId IN :ids AND a.orgId = :orgId"
+                                        + " AND a.status <> :archived"
+                                        + " ORDER BY a.id",
+                                Object[].class)
+                        .setParameter("ids", new LinkedHashSet<>(propertyIds))
+                        .setParameter("orgId", orgId)
+                        .setParameter("archived", AnnonceStatus.ARCHIVED)
+                        .getResultList();
+        found.sort(Comparator.comparingInt(a -> rank((AnnonceStatus) a[12])));
+        for (Object[] a : found) {
+            goods.putIfAbsent((Long) a[11], listing(a));
+        }
+        return goods;
+    }
+
+    /** Ordre des annonces d'un même bien : en ligne d'abord. */
+    static int rank(AnnonceStatus status) {
+        return AnnonceStatus.normalize(status) == AnnonceStatus.PUBLISHED ? 0 : 1;
     }
 
     /**
