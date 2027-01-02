@@ -1,3 +1,11 @@
+# Changelog — agents-ia-sf33-jeu-d-essai-des-textes-2027-01-02
+
+- Jeu d'essai du suivi des leads, de l'estimation et de la diffusion : l'IA rédige de vrais textes sur des biens et des clients fictifs, avec les mêmes demandes et les mêmes contrôles qu'en service. L'écran montre chaque texte à relire et dit pourquoi un texte est écarté. Le contrôle porte sur les chiffres, les contacts et la langue ; le style reste à juger par l'agence. L'assistant du portail garde ses questions et ses refus.
+- Estimation du bien : une IA allumée avant le jeu d'essai continue sans interruption. Un essai manqué la retient ; l'allumer exige un essai réussi.
+- Un agent IA s'allume sans IA même après un essai manqué.
+- Textes Avito et Mubawab, et réponses proposées au client : un texte qui n'est pas dans la langue demandée est écarté.
+- Aucune migration.
+
 # Changelog — agents-ia-sf33-portail-diffusion-corrections-2027-01-02
 
 - Assistant du portail avec IA : plusieurs visiteurs sont servis en même temps. Aucun verrou ne reste posé pendant l'appel au modèle ; huit appels à la fois au plus, au-delà le visiteur suit le parcours guidé.

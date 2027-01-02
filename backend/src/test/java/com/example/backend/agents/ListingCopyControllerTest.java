@@ -47,7 +47,8 @@ class ListingCopyControllerTest {
 
     private ListingCopyController.Proposal suggest(String written) {
         when(brain.agentText(any(), anyMap())).thenReturn(Optional.of(written));
-        return api.suggest(1L, new ListingCopyController.Request("AVITO", "fr"));
+        String language = written.matches("(?s).*\\p{IsArabic}.*") ? "ar" : "fr";
+        return api.suggest(1L, new ListingCopyController.Request("AVITO", language));
     }
 
     @ParameterizedTest
@@ -60,6 +61,13 @@ class ListingCopyControllerTest {
             })
     void figuresOfTheListingAreKept(String written) {
         assertThat(suggest(written).title()).isNotBlank();
+    }
+
+    @Test
+    void aTextInTheWrongLanguageIsRefused() {
+        when(brain.agentText(any(), anyMap())).thenReturn(Optional.of("شقة\nغرفتان"));
+        assertThatThrownBy(() -> api.suggest(1L, new ListingCopyController.Request("AVITO", "fr")))
+                .hasMessageContaining("COPY_REFUSED");
     }
 
     @ParameterizedTest

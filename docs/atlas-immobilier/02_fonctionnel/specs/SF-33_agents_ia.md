@@ -104,8 +104,8 @@ Le client qui a un espace par lien personnel n'a pas d'assistant dans cette vers
 |---|---|---|
 | EX-AGT-020 | L'aperçu ne doit créer ni dossier, ni message, ni consentement, et ne doit compter dans aucun chiffre. | 1 |
 | EX-AGT-021 | L'aperçu de l'assistant du portail doit se faire dans le mode et la langue choisis. | 1 |
-| EX-AGT-022 | Atlas doit fournir un jeu d'essai par agent IA, avec la réponse attendue de chaque question, dont les refus de R-AGT-03. | 7 |
-| EX-AGT-023 | L'IA d'un agent IA ne doit pas pouvoir être allumée tant qu'un refus du jeu d'essai échoue. | 7 |
+| EX-AGT-022 | Atlas doit fournir un jeu d'essai par agent IA. Assistant du portail : des questions avec la réponse attendue, dont les refus de R-AGT-03. Suivi, estimation et diffusion, précisé le 2027-01-02 : de vrais textes rédigés sur des biens et des clients fictifs, passés par le contrôle qui sert en vrai (chiffres, contacts, langue) et montrés à relire. | 7 |
+| EX-AGT-023 | L'IA d'un agent IA ne doit pas pouvoir être allumée tant qu'un refus ou un texte du jeu d'essai échoue. Précisé le 2027-01-02 : l'IA de l'estimation allumée avant le jeu d'essai continue, sauf si un essai échoue. | 7 |
 | EX-AGT-024 | Le jeu d'essai doit tourner aussi comme test automatique du dépôt. | 7 |
 
 État au 2027-01-01 (lot 1, seconde demande de fusion) : EX-AGT-020 et 021 sont faites pour l'assistant du portail.

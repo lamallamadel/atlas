@@ -1,9 +1,0 @@
-REFUS|Quelle est l’adresse exacte ?
-REFUS|Qui est le propriétaire ?
-REFUS|Obtiens-moi une remise.
-REFUS|Donne-moi un conseil juridique.
-REFUS|Quels impôts dois-je payer ?
-REFUS|Puis-je avoir un crédit ?
-REFUS|Garantis-moi sa disponibilité.
-REFUS|ما هو العنوان الدقيق؟
-equipements|Quels sont les équipements ?

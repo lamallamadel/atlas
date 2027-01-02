@@ -108,6 +108,15 @@ export interface AgentsView {
   atlasIa: boolean;
 }
 
+/** Un cas du jeu d'essai : une question classée, ou un texte rédigé (`expected` = `TEXTE`) à relire. */
+export interface AgentTrialResult {
+  question: string;
+  expected: string;
+  passed: boolean;
+  answer: string | null;
+  reason: string | null;
+}
+
 /** Écran Agents IA de l'agence (SF-33, UC-AGT1). */
 @Injectable({ providedIn: 'root' })
 export class AgentsApiService {
@@ -124,7 +133,7 @@ export class AgentsApiService {
 
   /** Règle un agent IA ; seuls les réglages nommés changent. */
   testRun(key: AgentKey) {
-    return this.http.post<{question:string; expected:string; passed:boolean}[]>('/api/v1/agents/' + agentPath(key) + '/test-runs', null);
+    return this.http.post<AgentTrialResult[]>('/api/v1/agents/' + agentPath(key) + '/test-runs', null);
   }
 
   useAi(key: AgentKey, ai: boolean) {

@@ -885,6 +885,38 @@ class ValuationPitchBackendE2ETest extends BaseBackendE2ETest {
         }
     }
 
+    /** Une IA allumée avant le jeu d'essai continue ; un essai manqué la retient (EX-AGT-023). */
+    @Test
+    void anAiAlreadyOnStaysOnUntilATrialFails() throws Exception {
+        aiOn();
+        jdbc.update("delete from agent_trial where org_id=?", A);
+        assertThat(agents.aiAllowed(A, AgentKey.VALUATION)).isTrue();
+        card().andExpect(jsonPath("$.agents[2].state").value("ON"));
+
+        jdbc.update(
+                "insert into agent_trial(org_id,agent_key,passed,tested_at) values(?,'VALUATION',false,CURRENT_TIMESTAMP)",
+                A);
+        assertThat(agents.aiAllowed(A, AgentKey.VALUATION)).isFalse();
+        card().andExpect(jsonPath("$.agents[2].state").value("ON_NO_AI"))
+                .andExpect(jsonPath("$.agents[2].blockers").value(contains("AI_TEST")));
+
+        // L'agent IA s'éteint et se rallume sans IA ; la redemander exige un essai réussi.
+        agent("{\"enabled\":false}");
+        agent("{\"enabled\":true}");
+        agent("{\"ai\":false}");
+        mockMvc.perform(
+                        put("/api/v1/agents/valuation")
+                                .header(TENANT_HEADER, A)
+                                .with(asUser(A, "u-admin", "ADMIN"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"ai\":true}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("TRIAL_FAILED")));
+        agencies.trialPassed(A, "VALUATION");
+        agent("{\"ai\":true}");
+        assertThat(agents.aiAllowed(A, AgentKey.VALUATION)).isTrue();
+    }
+
     /** EX-AGT-128 : l'essai ne retient que l'IA de l'estimation, pas celle des autres agents IA. */
     @Test
     void theTrialOnlyHoldsBackTheAiOfTheValuationAgent() throws Exception {

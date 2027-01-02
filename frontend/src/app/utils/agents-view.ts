@@ -156,7 +156,7 @@ export function agentNotes(card: AgentCard, editable: boolean): AgentNote[] {
   }
   // Agence en essai : l'estimation marche, sans IA générative (EX-AGT-128).
   if (card.state === 'ON_NO_AI' && card.blockers.includes('AI_TEST')) {
-    notes.push({tone: 'plain', text: 'L’agent continue sans IA. Lancez le jeu d’essai dans ses réglages et vérifiez les refus.', links: []});
+    notes.push({tone: 'plain', text: 'L’agent continue sans IA. Lancez le jeu d’essai dans ses réglages et vérifiez les réponses.', links: []});
   }
   if (card.state === 'ON_NO_AI' && card.blockers.includes('AI_TRIAL')) {
     notes.push({
@@ -166,6 +166,22 @@ export function agentNotes(card: AgentCard, editable: boolean): AgentNote[] {
     });
   }
   return notes;
+}
+
+/** Pourquoi le contrôle écarte un texte du jeu d'essai. */
+const TRIAL_REASONS: Record<string, string> = {
+  NO_ANSWER: 'le modèle n’a pas répondu, l’essai s’est arrêté là',
+  NUMBER: 'le texte cite un chiffre absent du bien',
+  AMOUNT: 'le texte cite un nombre absent du calcul',
+  CONTACT: 'le texte contient un lien, un contact ou un chiffre interdit',
+  ADVERTISER: 'le texte cite un autre annonceur ou un portail',
+  LANGUAGE: 'le texte n’est pas dans la langue demandée',
+  FORMAT: 'il manque un titre court ou une description',
+  LENGTH: 'le texte est vide ou trop long',
+};
+
+export function trialReason(reason: string | null): string {
+  return reason ? (TRIAL_REASONS[reason] ?? 'le contrôle écarte ce texte') : '';
 }
 
 /** Un interrupteur que rien, côté agence, ne peut débloquer reste figé. */

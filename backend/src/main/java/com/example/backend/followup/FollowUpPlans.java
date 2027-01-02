@@ -520,17 +520,8 @@ public class FollowUpPlans {
         if (d == null || !permitted(d, WHATSAPP, FollowUpStep.FOLLOW_UP)) return;
         brain.agentText(
                         com.example.backend.ai.AiFunction.FOLLOW_UP,
-                        Map.of(
-                                "task",
-                                "reply",
-                                "language",
-                                p.getLanguage(),
-                                "facts",
-                                Map.of("event", "message_received")))
-                .filter(
-                        text ->
-                                text.length() <= 500
-                                        && !text.matches("(?is).*(https?:|www[.]|@|[<>]|[0-9]).*"))
+                        FollowUpReply.body(p.getLanguage()))
+                .filter(text -> FollowUpReply.check(text, p.getLanguage()) == null)
                 .ifPresent(
                         text ->
                                 proposals.propose(
