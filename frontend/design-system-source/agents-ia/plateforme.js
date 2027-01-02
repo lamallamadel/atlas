@@ -114,7 +114,7 @@ const NOT_SHOWN = ['Les écrans existants que SF-33 ne change pas : réglages d�
   'Les contrats d’API, le modèle de données et les tests du § 13 : ils ne se dessinent pas.',
   'La preuve d’humain réelle : la maquette la remplace par une case à cocher.',
   'Les réponses libres de l’IA : la maquette joue des réponses écrites d’avance et les refus imposés.',
-  'Les décisions ouvertes (D-AGT) : les forfaits, le seuil de neutralité de 20 points et le nom « Assistant du portail » sont montrés comme des propositions.'];
+  'Les décisions ouvertes (D-AGT) : les forfaits et le nom « Assistant du portail » sont montrés comme des propositions. Le seuil de neutralité de 20 points sur 30 jours est arrêté (D-AGT-17, 2027-01-02).'];
 VIEWS.plan = () => {
   const keys = Object.keys(SCREENS).filter((k) => k !== 'plan'), all = Object.keys(SF33_EX);
   const where = (id) => keys.filter((k) => SCREENS[k].ex.includes(id));

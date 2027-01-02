@@ -155,6 +155,13 @@ final class UnfilteredEntities {
                 "réglages de l'assistant du portail commun (SF-33, EX-AGT-110) : une seule ligne,"
                         + " écrite par SUPER_ADMIN sur /api/v1/admin/portal-assistant, sans donnée"
                         + " d'agence");
+        add(
+                "PortalAssistantAdvertiserDayEntity",
+                Kind.PLATFORM,
+                "compteur du jour de l'assistant du portail commun par annonceur (SF-33,"
+                        + " EX-AGT-111) : écrit par les routes publiques de l'assistant, lu par"
+                        + " SUPER_ADMIN sur /api/v1/admin/portal-assistant, sans donnée"
+                        + " personnelle ; aucune agence ne le lit");
         add("RateLimitTier", Kind.PLATFORM, "quotas, /api/v1/admin/**");
         add("TenantProvisioningEntity", Kind.PLATFORM, "provisionnement, SUPER_ADMIN");
         add("TenantUsageEntity", Kind.PLATFORM, "consommation par agence");

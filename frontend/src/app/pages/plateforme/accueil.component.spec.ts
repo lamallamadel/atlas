@@ -40,6 +40,19 @@ describe('AccueilComponent', () => {
     expect(text()).toContain('Essai terminé le 1 janvier 2020');
   });
 
+  it('écart de neutralité : la ligne nomme l’annonceur, donne les deux parts et mène à l’assistant du portail', () => {
+    const GAP = item({
+      kind: 'NEUTRALITY_GAP', orgId: 'AG-A', targetId: null, title: 'Agence Détroit',
+      detail: '60 % des visiteurs transmis pour 20 % des annonces, soit 40 points d’écart sur 30 jours',
+    });
+    const { el, text } = create({ items: [GAP], counts: { NEUTRALITY_GAP: 1 } });
+    expect(text()).toContain('60 % des visiteurs transmis pour 20 % des annonces, soit 40 points d’écart sur 30 jours');
+    expect(text()).toContain('Écart de neutralité');
+    const link = el.querySelector('.pf-todo a')!;
+    expect(link.textContent).toContain('Agence Détroit');
+    expect(link.getAttribute('href')).toBe('/plateforme/assistant-portail');
+  });
+
   it('filtre par type, avec les nombres du serveur', () => {
     const { cmp, el, text } = create({ items: [item({}), TRANSFER], counts: { REPORT: 1, TRANSFER: 1, LISTING_REVIEW: 0 } });
     expect(cmp.filters().map((f) => `${f.label} ${f.count}`)).toEqual(['Tout 2', 'Signalements 1', 'Virements à valider 1']);

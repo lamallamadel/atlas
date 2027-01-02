@@ -12,6 +12,7 @@ import com.example.backend.mandate.AgencyVerificationService;
 import com.example.backend.mandate.VerificationService;
 import com.example.backend.owner.OwnerModerationService;
 import com.example.backend.platform.ReportedListingService.ReportView;
+import com.example.backend.portal.assistant.PortalAssistantNeutrality;
 import com.example.backend.util.CurrentUser;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -40,7 +41,9 @@ public class PlatformTodoService {
         REPORT,
         AGENCY_REQUEST,
         TRANSFER,
-        TRIAL_ENDING
+        TRIAL_ENDING,
+        /** Écart de neutralité de l'assistant du portail commun (SF-33, EX-AGT-111). */
+        NEUTRALITY_GAP
     }
 
     /** Un essai apparaît quand il lui reste 7 jours, et jusqu'à la fin de son délai de grâce. */
@@ -81,6 +84,7 @@ public class PlatformTodoService {
     private final AgencyInvoiceRepository invoices;
     private final SubscriptionService subscriptions;
     private final SuspendedOrganizations suspended;
+    private final PortalAssistantNeutrality neutrality;
 
     public PlatformTodoService(
             AgencyVerificationService agencies,
@@ -90,7 +94,8 @@ public class PlatformTodoService {
             AgencyRequestService requests,
             AgencyInvoiceRepository invoices,
             SubscriptionService subscriptions,
-            SuspendedOrganizations suspended) {
+            SuspendedOrganizations suspended,
+            PortalAssistantNeutrality neutrality) {
         this.agencies = agencies;
         this.properties = properties;
         this.moderation = moderation;
@@ -99,6 +104,7 @@ public class PlatformTodoService {
         this.invoices = invoices;
         this.subscriptions = subscriptions;
         this.suspended = suspended;
+        this.neutrality = neutrality;
     }
 
     @Transactional(readOnly = true)
@@ -119,11 +125,17 @@ public class PlatformTodoService {
         listingReviews(items);
         reports(items, now);
         if (CurrentUser.hasAnyRole("SUPER_ADMIN")) {
-            for (Kind k : List.of(Kind.AGENCY_REQUEST, Kind.TRANSFER, Kind.TRIAL_ENDING)) {
+            for (Kind k :
+                    List.of(
+                            Kind.AGENCY_REQUEST,
+                            Kind.TRANSFER,
+                            Kind.TRIAL_ENDING,
+                            Kind.NEUTRALITY_GAP)) {
                 counts.put(k, 0);
             }
             requests(items);
             subscriptions(items, now);
+            neutralityGaps(items, now);
         }
         items.forEach(i -> counts.merge(i.kind(), 1, Integer::sum));
         items.sort(
@@ -254,6 +266,36 @@ public class PlatformTodoService {
                                 null,
                                 null));
             }
+        }
+    }
+
+    /**
+     * Un annonceur au-delà du seuil de neutralité sur 30 jours (D-AGT-17). Calculé à la lecture :
+     * la ligne part quand l'écart repasse sous le seuil. Elle date du début du jour, la mesure
+     * étant tenue par jour ; les particuliers, comptés ensemble, n'ont pas d'organisation.
+     */
+    private void neutralityGaps(List<Item> items, LocalDateTime now) {
+        PortalAssistantNeutrality.Measure measure =
+                neutrality.measure(PortalAssistantNeutrality.PERIOD_DAYS);
+        for (PortalAssistantNeutrality.Row r : measure.rows()) {
+            if (!r.beyond()) {
+                continue;
+            }
+            items.add(
+                    item(
+                            Kind.NEUTRALITY_GAP,
+                            r.advertiser(),
+                            null,
+                            r.owners() ? "Particuliers" : r.name(),
+                            r.handoffShare()
+                                    + " % des visiteurs transmis pour "
+                                    + r.citedShare()
+                                    + " % des annonces, soit "
+                                    + Math.abs(r.gap())
+                                    + " points d'écart sur "
+                                    + measure.days()
+                                    + " jours",
+                            now.toLocalDate().atStartOfDay()));
         }
     }
 

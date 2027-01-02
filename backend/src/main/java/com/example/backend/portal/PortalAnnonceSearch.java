@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -86,6 +87,15 @@ public class PortalAnnonceSearch {
     }
 
     public Page<PublicAnnonceResponse> search(Query query) {
+        return search(query, null);
+    }
+
+    /**
+     * La même recherche, qui remet à {@code seen} les annonces de la page rendue : l'assistant du
+     * portail commun y compte les annonces citées par annonceur (SF-33, EX-AGT-111). Ni les
+     * critères, ni l'ordre, ni la page ne changent.
+     */
+    public Page<PublicAnnonceResponse> search(Query query, Consumer<List<Annonce>> seen) {
         String[] sortParams = (query.sort() == null ? "id,desc" : query.sort()).split(",");
         String sortField = SORTABLE.contains(sortParams[0]) ? sortParams[0] : "id";
         Sort.Direction direction =
@@ -121,6 +131,9 @@ public class PortalAnnonceSearch {
                         pageable,
                         agencyOrgId == null,
                         filters);
+        if (seen != null) {
+            seen.accept(results.getContent());
+        }
         Map<Long, List<Long>> photos =
                 annonceMediaService.uploadedPhotoIds(
                         results.getContent().stream().map(Annonce::getId).toList());
